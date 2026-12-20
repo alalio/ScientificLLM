@@ -58,7 +58,6 @@ def ensure_llama():
 
 # ============================== 4 tools ==============================
 ALLOWED = (W, Path("/tmp"))
-READ_ONLY = (MASTER, ROOT / "exp_" )
 BLOCKED = [
     (re.compile(r"\b(pkill|killall|kill)\b[^|;&]*llama"), "never touch llama-server"),
     (re.compile(r"\btorchrun\b"), "train only through `lab confirm`"),
@@ -386,8 +385,8 @@ def main():
         print(f"  initial sync failed: {exc}", flush=True)
 
     ensure_master()
-    ensure_lab_wrapper()
     ensure_state_symlink()
+    seal_existing()                    # ← add
     reset_if_harness_changed()
     ensure_baseline()
     init_memory()
@@ -396,6 +395,7 @@ def main():
     log(f"qwen engine: train GPUs={TRAIN_GPUS} ctx={CTX}")
 
     deadline = time.time() + HOURS * 3600
+    (STATE / "deadline.json").write_text(json.dumps({"deadline": deadline}))
     seen_f = STATE / "seen.json"
     seen = set(json.loads(seen_f.read_text())) if seen_f.exists() else set()
     prepared = set()

@@ -227,7 +227,6 @@ def build_qwen_memory_seed():
 
 ## Run costs
 - 2 GPUs (DDP): ~32 s/epoch, ~22 min/run.
-- 1 GPU: ~40-45 min/run.
 
 ## Gotchas
 - Checkpoints: torch.load(p, map_location="cpu", weights_only=False); keys start with "model0.".

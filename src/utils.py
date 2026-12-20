@@ -241,6 +241,7 @@ def seal_test(out):
     out = Path(out)
     if out.exists():
         (out / ".sealed").write_text("sealed\n")
+        seal_append({"out": str(out.resolve())})     # ← add this line
 
 
 def seal_existing():
@@ -393,3 +394,31 @@ def push_safe(reason):
         sync.push_state(reason=reason)
     except Exception as exc:
         print(f"  sync: {exc}", flush=True)
+
+
+# ============================== sealed records ==============================
+# `seal_test(out)` writes a `.sealed` marker file inside each finished run dir.
+# `seal_append` / `sealed_records` maintain a global JSONL log used by
+# promote.py to redirect paths when a run becomes the new master.
+SEALED_LOG = SEALED / "records.jsonl"
+
+
+def sealed_records():
+    """Return the list of sealed-path records. Each is a dict with at least
+    an 'out' key (path to a run dir). Used by promote.py to redirect paths."""
+    if not SEALED_LOG.exists():
+        return []
+    out = []
+    for line in SEALED_LOG.read_text().splitlines():
+        try:
+            out.append(json.loads(line))
+        except Exception:
+            pass
+    return out
+
+
+def seal_append(rec):
+    """Append a sealed-path record. Creates STATE/.sealed/ on first use."""
+    SEALED.mkdir(parents=True, exist_ok=True)
+    with open(SEALED_LOG, "a") as f:
+        f.write(json.dumps({**rec, "ts": int(time.time())}) + "\n")
