@@ -1,0 +1,34 @@
+
+
+
+/kaggle/working/
+├── harness.py     ← main entry point
+├── utils.py
+├── prompt.py
+├── profiler.py
+├── claude.py
+├── tools.py
+├── promote.py     (existing)
+├── pretty.py      (existing, optional)
+├── orchestrator.py  ← delete after this split
+└── lab/           ← ROOT
+    ├── master/
+    ├── exp_N/
+    ├── agent_state → /kaggle/working/agent_state   (symlink, FIX 2)
+    ├── CLAUDE.md  (written by build_manual)
+    └── facts.md / memory.md / NEXT.md
+
+
+Usage:
+
+# Start a session (default N_ROUNDS_BEFORE_RESET=1; FIX 4 keeps conversation warm)
+python /kaggle/working/harness.py
+
+# Or with a longer horizon / single-session mode
+HARNESS_N_ROUNDS_BEFORE_RESET=-1 HARNESS_HOURS=12 \
+  python /kaggle/working/harness.py
+
+# CLI (what the agent calls)
+lab status
+lab probe 4 --why "..." --predict "+0.8" --hyp H7 --from 30 --epochs 10 --seeds 0,1
+lab new 5 --why "random erasing H8"

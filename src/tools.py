@@ -1,0 +1,753 @@
+"""Training tools and lab commands: Job/run_jobs, probe/confirm helpers,
+and every cmd_* subcommand wired into COMMANDS."""
+
+import argparse, json, os, re, shutil, signal, statistics, subprocess, sys, time
+from pathlib import Path
+
+import promote
+from utils import *
+
+
+# ============================== Job / run_jobs ==============================
+class Job:
+    def __init__(self, name, code_dir, out_dir, env, kill_ref=None):
+        self.name, self.code_dir, self.out, self.env = name, Path(code_dir), Path(out_dir), env
+        self.kill_ref = kill_ref
+        self.proc, self.rc, self.killed, self.logf = None, None, False, None
+        self.t0, self.dur = None, None
+
+    def launch(self, gpus):
+        restore_owned(self.code_dir)
+        if self.out.exists():
+            shutil.rmtree(self.out)
+        self.out.mkdir(parents=True)
+        (self.out / "CODE_HASH").write_text(code_hash(self.code_dir))
+        n = len(gpus.split(","))
+        env = dict(os.environ, CUDA_VISIBLE_DEVICES=gpus, PYTHONUNBUFFERED="1",
+                   OMP_NUM_THREADS="2", HARNESS_OUT=str(self.out), **self.env)
+        cmd = ([sys.executable, "-m", "torch.distributed.run", "--standalone",
+                f"--nproc_per_node={n}", "train.py"] if n > 1
+               else [sys.executable, "train.py"])
+        self.logf = open(self.out / "train.log", "w")
+        self.t0 = time.time()
+        self.proc = subprocess.Popen(cmd, cwd=self.code_dir, env=env, stdout=self.logf,
+                                     stderr=subprocess.STDOUT, start_new_session=True)
+        print(f"  started {self.name} on GPU {gpus}", flush=True)
+
+    def finish(self):
+        self.rc = self.proc.returncode
+        self.dur = time.time() - self.t0
+        self.logf.close()
+        seal_test(self.out)
+
+    def kill(self, why):
+        if self.proc and self.proc.poll() is None:
+            kill_tree(self.proc.pid)
+            self.proc.wait()
+        self.killed = True
+        self.rc = self.proc.returncode if self.proc else None
+        if self.t0:
+            self.dur = time.time() - self.t0
+        self.out.mkdir(parents=True, exist_ok=True)
+        (self.out / "KILLED").write_text(why)
+        if self.logf and not self.logf.closed:
+            self.logf.close()
+        seal_test(self.out)
+
+    def losing(self):
+        if not self.kill_ref:
+            return None
+        curve = (read_json(self.out / "metrics.json") or {}).get("curve_val_acc", [])
+        n = len(curve)
+        if n < KILL_FROM_EPOCH or n > len(self.kill_ref):
+            return None
+        gaps = [self.kill_ref[i] - curve[i] for i in range(n - KILL_PATIENCE, n)]
+        if all(g > KILL_MARGIN for g in gaps):
+            return (f"epochs {n - KILL_PATIENCE + 1}-{n} were "
+                    + ", ".join(f"-{g:.1f}" for g in gaps) + " pts vs master")
+        return None
+
+
+def run_jobs(jobs):
+    """Run jobs one after another, each on all training GPUs, with early kill and time limit."""
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit("interrupted"))
+    STATE.mkdir(parents=True, exist_ok=True)
+    GPU_BUSY.write_text(str(os.getpid()))
+    t0 = time.time()
+    current = None
+    try:
+        with gpus_free():
+            try:
+                for i, j in enumerate(jobs):
+                    if time.time() - t0 > JOB_LIMIT_S:
+                        print(f"  time limit reached, not started: "
+                              f"{', '.join(x.name for x in jobs[i:])}", flush=True)
+                        break
+                    current = j
+                    j.launch(TRAIN_GPUS)
+                    while True:
+                        time.sleep(10)
+                        if j.proc.poll() is not None:
+                            j.finish()
+                            print(f"  finished {j.name}: exit {j.rc} "
+                                  f"({j.dur / 60:.1f} min)", flush=True)
+                            if j.rc != 0:
+                                tail_log(j.out)
+                            break
+                        why = j.losing()
+                        if why:
+                            j.kill(why)
+                            print(f"  killed {j.name} early: {why}", flush=True)
+                            break
+                        if time.time() - t0 > JOB_LIMIT_S:
+                            j.kill("time limit")
+                            print(f"  time limit reached, {j.name} stopped", flush=True)
+                            break
+                    current = None
+            finally:
+                if current is not None and current.rc is None and not current.killed:
+                    current.kill("interrupted")
+    finally:
+        GPU_BUSY.unlink(missing_ok=True)
+    with open(STATE / "train_times.jsonl", "a") as f:
+        for j in jobs:
+            if j.dur is not None:
+                f.write(json.dumps({"dur": round(j.dur, 1), "job": j.name,
+                                    "gpus": TRAIN_GPUS, "rc": j.rc, "killed": j.killed}) + "\n")
+    return jobs
+
+
+# ============================== probe helpers ==============================
+def probe_env(frm, epochs, seed, overrides):
+    env = {"HARNESS_SEED": str(seed), "HARNESS_STOP_EPOCH": str(frm + epochs)}
+    if frm:
+        env["HARNESS_RESUME"] = str(MASTER / "run" / f"ckpt_ep{frm}.pt")
+    if overrides:
+        env["HARNESS_SET"] = json.dumps(overrides)
+    return env
+
+
+def control_job(frm, epochs, seed):
+    out = ROOT / "controls" / f"{code_hash(MASTER)}_f{frm}_e{epochs}_s{seed}"
+    m = read_json(out / "metrics.json")
+    if m and m.get("epochs_done") == frm + epochs and not (out / "KILLED").exists():
+        return out, None
+    return out, Job(f"control (master, seed {seed})", MASTER, out,
+                    probe_env(frm, epochs, seed, {}))
+
+
+def compare(ctrl_out, cand_out):
+    a, b = read_json(Path(ctrl_out) / "metrics.json"), read_json(Path(cand_out) / "metrics.json")
+    if not a or not b:
+        return None
+    n = min(len(a["curve_val_acc"]), len(b["curve_val_acc"]))
+    gap = lambda m, i: m["curve_train_clean_acc"][i] - m["curve_val_acc"][i]
+    return [{"epoch": a["start_epoch"] + i + 1,
+             "d_val_acc": round(b["curve_val_acc"][i] - a["curve_val_acc"][i], 2),
+             "d_val_loss": round(b["curve_val_loss"][i] - a["curve_val_loss"][i], 4),
+             "d_clean_train_loss": round(b["curve_train_clean_loss"][i]
+                                         - a["curve_train_clean_loss"][i], 4),
+             "d_gap": round(gap(b, i) - gap(a, i), 2)} for i in range(n)]
+
+
+def last3(rows, key="d_val_acc"):
+    xs = [r[key] for r in rows[-3:]]
+    return round(sum(xs) / len(xs), 2)
+
+
+def verdict(delta, floor, dgap=None):
+    if floor is None:
+        v = "no noise floor yet"
+    elif abs(delta) <= floor:
+        v = f"within noise (floor ±{floor})"
+    else:
+        v = ("better" if delta > 0 else "worse") + f" beyond noise (floor ±{floor})"
+    if dgap is not None and delta > 0 and dgap > GAP_TOL:
+        v += f"; gap widened {dgap:+.2f} > {GAP_TOL}: a fit gain, not generalisation"
+    return v
+
+
+def print_rows(rows):
+    print("  epoch  Δval_acc  Δval_loss  Δclean_train_loss  Δgap(pts)")
+    for r in rows:
+        print(f"  {r['epoch']:5d}  {r['d_val_acc']:+8.2f}  {r['d_val_loss']:+9.4f}  "
+              f"{r['d_clean_train_loss']:+17.4f}  {r['d_gap']:+9.2f}")
+
+
+# ============================== cmd_probe ==============================
+def cmd_probe(argv):
+    ap = argparse.ArgumentParser(prog="probe")
+    ap.add_argument("target")
+    ap.add_argument("--why", required=True)
+    ap.add_argument("--predict", required=True)
+    ap.add_argument("--hyp", required=True)
+    ap.add_argument("--from", dest="frm", type=int, default=20)
+    ap.add_argument("--epochs", type=int, default=5)
+    ap.add_argument("--seed", type=int, default=None)
+    ap.add_argument("--seeds", default="0")
+    ap.add_argument("--set", default="{}")
+    a = ap.parse_args(argv)
+
+    seeds = [a.seed] if a.seed is not None else [int(s) for s in a.seeds.split(",")]
+
+    errors, overrides = [], {}
+    if "," in a.target:
+        errors.append("one idea per probe: give a single target (master or N)")
+    if a.frm not in (0,) + BRANCH_EPOCHS:
+        errors.append(f"--from must be one of {(0,) + BRANCH_EPOCHS}")
+    if not 1 <= a.epochs <= MAX_PROBE_EPOCHS:
+        errors.append(f"--epochs must be 1..{MAX_PROBE_EPOCHS} (use confirm for full runs)")
+    if a.frm + a.epochs > EPOCHS:
+        errors.append(f"--from + --epochs must be <= {EPOCHS}")
+    if a.frm and not (MASTER / "run" / f"ckpt_ep{a.frm}.pt").exists():
+        errors.append(f"master has no ckpt_ep{a.frm}.pt")
+    try:
+        overrides = json.loads(a.set)
+        assert isinstance(overrides, dict)
+    except Exception:
+        errors.append("--set must be a JSON object")
+        overrides = {}
+    master_fz = frozen_values(MASTER / "config.py")
+    errors += [f"--set may not change frozen {k}" for k in overrides
+               if k in FROZEN or k in master_fz]
+    t = a.target
+    if not errors:
+        d = code_dir_of(t)
+        if not d.exists():
+            errors.append(f"{d.name} missing (run: new {t})")
+        else:
+            errors += [f"{d.name}: {v}" for v in precheck(d)]
+            if not errors and code_hash(d) == code_hash(MASTER) and not overrides:
+                errors.append(f"{d.name} is identical to master and there is no --set: nothing to test")
+    if errors:
+        print("PRECHECK FAILED:\n" + "\n".join("  - " + e for e in errors) + "\nNothing was run.")
+        sys.exit(1)
+
+    pid = time.strftime("%m%d-%H%M%S")
+    probe_dir = ROOT / "probes" / pid
+    probe_dir.mkdir(parents=True, exist_ok=True)
+    diff = code_diff(code_dir_of(t))
+    (probe_dir / "code.diff").write_text(diff)
+
+    name = "master" if t == "master" else f"exp_{t}"
+    jobs_to_run, ctrl_cached, cand_jobs = [], {}, []
+    for s in seeds:
+        ctrl_out, ctrl_job = control_job(a.frm, a.epochs, s)
+        ctrl_cached[s] = (ctrl_out, ctrl_job)
+        if ctrl_job:
+            jobs_to_run.append(ctrl_job)
+        cand_out = probe_dir / f"{name}_s{s}"
+        cand = Job(name, code_dir_of(t), cand_out, probe_env(a.frm, a.epochs, s, overrides))
+        cand_jobs.append((s, cand))
+        jobs_to_run.append(cand)
+
+    rec = {"id": pid, "hyp": a.hyp, "target": t, "why": a.why,
+           "predict": a.predict, "from": a.frm, "epochs": a.epochs, "seeds": seeds,
+           "set": overrides, "code_hash": code_hash(code_dir_of(t)),
+           "diff_lines": len(diff.splitlines()), "out": str(probe_dir.relative_to(ROOT))}
+    ledger({"kind": "probe_started", **rec})
+
+    print(f"PRECHECK OK. probe {pid}: branch epoch {a.frm}, {a.epochs} epochs, seeds {seeds}, "
+          f"GPUs {TRAIN_GPUS}, control "
+          f"{'cached' if all(v[1] is None for v in ctrl_cached.values()) else 'runs first'}",
+          flush=True)
+    run_jobs(jobs_to_run)
+
+    floor = noise_floor()
+    pred = predicted_value(a.predict)
+    rec["kind"] = "probe"
+
+    all_rows, deltas = [], []
+    for s, cand in cand_jobs:
+        ctrl_out, _ = ctrl_cached[s]
+        if cand.rc != 0:
+            print(f"seed {s}: no result (crash)")
+            continue
+        rows = compare(ctrl_out, cand.out)
+        if not rows:
+            continue
+        print(f"\n== {cand.name} seed {s} vs control ==")
+        print_rows(rows)
+        all_rows.append((s, rows))
+        deltas.append(last3(rows))
+
+    if not all_rows:
+        print("no result (crash, or the control failed)")
+        ledger({**rec, "status": "crashed"})
+        return
+
+    k = len(deltas)
+    d_mean = statistics.mean(deltas)
+    per_seed = ", ".join(f"{x:+.2f}" for x in deltas)
+    dgap_mean = statistics.mean(last3(rows, "d_gap") for _, rows in all_rows)
+    floor_k = None if floor is None else round(floor / k ** 0.5, 2)
+    v = verdict(d_mean, floor_k, dgap_mean)
+    sign_ok = None if pred is None else (pred > 0) == (d_mean > 0)
+    print(f"\n== summary over {k} seed(s): Δval_acc {d_mean:+.2f} "
+          f"(per seed: {per_seed}), Δgap {dgap_mean:+.2f} (limit +{GAP_TOL}) -> {v}; "
+          f"you predicted {a.predict}"
+          + ("" if sign_ok is None else f" (direction {'right' if sign_ok else 'WRONG'})"))
+    ledger({**rec, "status": "ok",
+            "d_val_acc_last3": round(d_mean, 2), "d_val_acc_seeds": deltas,
+            "d_gap_last3": round(dgap_mean, 2), "gap_ok": dgap_mean <= GAP_TOL,
+            "verdict": v, "direction_right": sign_ok})
+
+
+# ============================== noise ==============================
+def measure_noise(frm=20, epochs=5, n_seeds=NOISE_SEEDS):
+    print(f"Measuring the paired probe noise floor (branch {frm}, {epochs} epochs, "
+          f"seeds 1..{n_seeds} vs control seed 0)...")
+    ctrl_out, ctrl_job = control_job(frm, epochs, 0)
+    nulls = [Job(f"null seed {s}", MASTER, ROOT / "noise" / f"f{frm}_e{epochs}_s{s}",
+                 probe_env(frm, epochs, s, {})) for s in range(1, n_seeds + 1)]
+    run_jobs(([ctrl_job] if ctrl_job else []) + nulls)
+    samples = []
+    for j in nulls:
+        if j.rc != 0:
+            continue
+        rows = compare(ctrl_out, j.out)
+        if rows:
+            samples.append(last3(rows))
+    if len(samples) < 3:
+        print(f"noise measurement failed or too few samples (need >= 3): {samples}")
+        return
+    ns = len(samples)
+    rms = (sum(x * x for x in samples) / ns) ** 0.5
+    sigma_hi = rms * SIGMA_UB80.get(ns, 1.2)
+    floor = max(2 * sigma_hi, 0.15)
+    n = read_json(NOISE_FILE) or {}
+    n.update({"from": frm, "epochs": epochs, "probe_samples": samples, "n_samples": ns,
+              "paired_rms": round(rms, 3), "floor": round(floor, 2),
+              "note": "paired delta vs control seed 0; floor = max(2 * rms * SIGMA_UB80[n], 0.15), "
+                      "for ONE seed (a k-seed mean is compared with floor/sqrt(k))"})
+    NOISE_FILE.write_text(json.dumps(n, indent=1))
+    print(f"noise floor: ±{floor:.2f} pts (rms {rms:.2f} over {ns} samples, "
+          f"x{SIGMA_UB80.get(ns, 1.2)} upper bound; samples {samples})")
+
+
+def cmd_noise(argv):
+    ap = argparse.ArgumentParser(prog="noise")
+    ap.add_argument("--from", dest="frm", type=int, default=20)
+    ap.add_argument("--epochs", type=int, default=5)
+    ap.add_argument("--seeds", type=int, default=NOISE_SEEDS)
+    a = ap.parse_args(argv)
+    measure_noise(a.frm, a.epochs, a.seeds)
+
+
+# ============================== confirm ==============================
+def hyp_fallback(target):
+    for r in reversed(ledger_tail(100)):
+        if r.get("kind") == "probe" and str(r.get("target")) == str(target):
+            return r.get("hyp", "")
+    return ""
+
+
+def grey_zone(rec, thr):
+    d, dg = rec.get("delta"), rec.get("d_gap")
+    if rec.get("status") != "done" or d is None:
+        return False
+    if dg is not None and dg > GAP_TOL:
+        return False
+    return 0 < d < thr
+
+
+def confirm_run(t, s, a, master_m):
+    mf, mgap = master_m.get("final_val_acc"), tail_gap(master_m)
+    j = Job(f"exp_{t} seed {s}", code_dir_of(t), code_dir_of(t) / "runs" / f"full_s{s}",
+            {"HARNESS_SEED": str(s)}, kill_ref=master_m.get("curve_val_acc"))
+    run_jobs([j])
+    m = read_json(j.out / "metrics.json") or {}
+    status = "killed" if j.killed else (
+        "done" if m.get("epochs_done") == EPOCHS and j.rc == 0 else "crashed")
+    g = tail_gap(m)
+    rec = {"kind": "confirm", "hyp": a.hyp, "target": t, "seed": s, "why": a.why,
+           "predict": a.predict, "status": status, "code_hash": code_hash(code_dir_of(t)),
+           "out": str(j.out.relative_to(ROOT)),
+           "final_val_acc": m.get("final_val_acc"), "val_acc": m.get("val_acc"),
+           "master_final_val_acc": mf,
+           "gap": None if g is None else round(g, 2),
+           "master_gap": None if mgap is None else round(mgap, 2)}
+    if status == "done" and mf is not None:
+        rec["delta"] = round(m["final_val_acc"] - mf, 2)
+        if g is not None and mgap is not None:
+            rec["d_gap"] = round(g - mgap, 2)
+    ledger(rec)
+    print(f"exp_{t} seed {s}: {status}; final_val_acc {m.get('final_val_acc')} "
+          f"(master {mf}, Δ {rec.get('delta')}); best {m.get('val_acc')} @ep{m.get('best_epoch')}; "
+          f"gap {rec['gap']} (master {rec['master_gap']}, Δgap {rec.get('d_gap')})")
+    return rec
+
+
+def cmd_confirm(argv):
+    ap = argparse.ArgumentParser(prog="confirm")
+    ap.add_argument("targets")
+    ap.add_argument("--why", required=True)
+    ap.add_argument("--predict", required=True)
+    ap.add_argument("--hyp", default="")
+    ap.add_argument("--seeds", default="auto")
+    a = ap.parse_args(argv)
+    targets = a.targets.split(",")
+    auto = a.seeds == "auto"
+    seeds = [0, 1] if auto else [int(s) for s in a.seeds.split(",")]
+    if not a.hyp:
+        a.hyp = hyp_fallback(targets[0])
+    errors = []
+    if auto and len(targets) > 1:
+        errors.append("--seeds auto takes a single target; list seeds explicitly for several")
+    for t in targets:
+        if t == "master":
+            errors.append("confirm an exp_N, not master")
+            continue
+        d = code_dir_of(t)
+        if not d.exists():
+            errors.append(f"{d.name} missing")
+            continue
+        errors += [f"{d.name}: {v}" for v in precheck(d)]
+        if not errors and code_hash(d) == code_hash(MASTER):
+            errors.append(f"{d.name} is identical to master (put --set values into its config.py)")
+    if errors:
+        print("PRECHECK FAILED:\n" + "\n".join("  - " + e for e in errors) + "\nNothing was run.")
+        sys.exit(1)
+
+    master_m = read_json(MASTER / "run" / "metrics.json") or {}
+    thr = full_run_threshold()
+    print(f"PRECHECK OK. {'seed 0, then seed 1 only if 0 < Δ < ' + str(thr) if auto else str(len(targets) * len(seeds)) + ' full run(s)'}"
+          f", one after another on GPUs {TRAIN_GPUS}; early kill if {KILL_PATIENCE} epochs in a row are "
+          f"> {KILL_MARGIN} pts below master from epoch {KILL_FROM_EPOCH}", flush=True)
+    for t in targets:
+        for s in seeds:
+            rec = confirm_run(t, s, a, master_m)
+            if auto and s == seeds[0] and not grey_zone(rec, thr):
+                print(f"seed 0 decides it (not in the grey zone 0 < Δ < {thr}); no second seed.")
+                break
+    print(promote.promotion_rule())
+
+
+# ============================== analyze / summary / status / new / smoke / hyp ==============================
+def cmd_analyze(argv):
+    ap = argparse.ArgumentParser(prog="analyze")
+    ap.add_argument("target", nargs="?", default="master")
+    ap.add_argument("--ckpt", default="state.pt")
+    ap.add_argument("--images", type=int, default=5000)
+    a = ap.parse_args(argv)
+    if a.target == "master":
+        run, code = MASTER / "run", MASTER
+    elif re.fullmatch(r"\d+", a.target):
+        code = ROOT / f"exp_{a.target}"
+        runs = sorted((code / "runs").glob("*"), key=lambda p: p.stat().st_mtime)
+        if not runs:
+            sys.exit(f"exp_{a.target} has no full run; pass a run dir instead")
+        run = runs[-1]
+    else:
+        run = Path(a.target)
+        run = run if run.is_absolute() else ROOT / run
+        m = read_json(run / "metrics.json") or {}
+        code = Path(m.get("code_dir", MASTER))
+        if not code.exists():
+            print(f"(code folder {code} is gone; using master's code)")
+            code = MASTER
+    if not (run / a.ckpt).exists():
+        sys.exit(f"{run / a.ckpt} not found")
+    restore_owned(code)
+    p = subprocess.run([sys.executable, "analyze.py", str(run), "--ckpt", a.ckpt,
+                        "--images", str(a.images)],
+                       cwd=code, env=dict(os.environ, CUDA_VISIBLE_DEVICES=""),
+                       capture_output=True, text=True, timeout=1800)
+    if p.returncode != 0:
+        print(p.stderr[-3000:])
+        sys.exit("analyze failed")
+    out = STATE / "analysis" / (re.sub(r"[^\w.-]", "_",
+                                       str(run.relative_to(ROOT) if run.is_relative_to(ROOT)
+                                           else run.name) + ".json"))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(p.stdout)
+    print(p.stdout)
+    print(f"(saved to {out})")
+
+
+def summarize(rec):
+    k = rec.get("kind")
+    if k == "probe":
+        return (f"probe {rec.get('id')} {rec.get('target')} {json.dumps(rec.get('set') or {})} "
+                f"from {rec.get('from')}+{rec.get('epochs')}: Δ {rec.get('d_val_acc_last3')} "
+                f"Δgap {rec.get('d_gap_last3')} [{rec.get('verdict', rec.get('status'))}] "
+                f"predicted {rec.get('predict')} | {rec.get('why', '')[:80]}")
+    if k == "confirm":
+        return (f"confirm exp_{rec.get('target')} seed {rec.get('seed')}: {rec.get('status')} "
+                f"final {rec.get('final_val_acc')} Δ {rec.get('delta')} Δgap {rec.get('d_gap')} "
+                f"| {rec.get('why', '')[:80]}")
+    if k == "promote":
+        return (f"PROMOTE exp_{rec.get('target')} gain {rec.get('gain')} Δgap {rec.get('d_gap')} "
+                f"-> master {rec.get('new_master_final_val_acc')}")
+    if k == "reset":
+        return f"RESET: {rec.get('why')} (numbers above this line are not comparable)"
+    if k == "new":
+        w = rec.get("why", "")
+        return f"new exp_{rec.get('target')} code {rec.get('code_hash')}" + (f" | {w[:80]}" if w else "")
+    return json.dumps(rec)[:160]
+
+
+def unprobed_exps():
+    """FIX 3 — exp_N dirs that differ from master and have no probe in the ledger."""
+    probes = set()
+    if LEDGER.exists():
+        for line in LEDGER.read_text().splitlines():
+            try:
+                r = json.loads(line)
+                if r.get("kind") == "probe" and r.get("target") and str(r["target"]) != "master":
+                    probes.add(str(r["target"]))
+            except Exception:
+                pass
+    unprobed = []
+    for d in sorted(ROOT.glob("exp_*")):
+        try:
+            n = d.name.split("_", 1)[1]
+        except IndexError:
+            continue
+        if n in probes:
+            continue
+        if code_hash(d) == code_hash(MASTER):
+            continue
+        unprobed.append(f"exp_{n}")
+    return unprobed
+
+
+def cmd_status(argv):
+    m = read_json(MASTER / "run" / "metrics.json") or {}
+    n = read_json(NOISE_FILE) or {}
+    dl = (read_json(STATE / "deadline.json") or {}).get("deadline")
+    g = tail_gap(m)
+    print(f"master: final_val_acc {m.get('final_val_acc')} | best {m.get('val_acc')} "
+          f"@ep{m.get('best_epoch')} | train-val gap {'n/a' if g is None else f'{g:.2f}'} pts "
+          f"(last 3 ep) | code {code_hash(MASTER)}")
+    # FIX 2 — absolute paths so the agent stops guessing relative locations.
+    print(f"state: {STATE} | ledger: {LEDGER} | hypotheses: {HYP}")
+    print(f"noise: probe floor ±{n.get('floor')} pts (branch {n.get('from')}, {n.get('epochs')} epochs, "
+          f"paired rms {n.get('paired_rms')} over {n.get('n_samples')}); "
+          f"full-run seed Δ {n.get('full_run_seed_delta')}; "
+          f"promotion threshold {full_run_threshold()}; gap may widen at most +{GAP_TOL}")
+    if dl:
+        print(f"time left: {(dl - time.time()) / 3600:.2f} h")
+    print(f"expected: probe ~2 min, full run ~11.7 min, confirm ~12 min per seed "
+          f"(second seed only if needed) (GPUs {TRAIN_GPUS})")
+    tt = STATE / "train_times.jsonl"
+    if tt.exists():
+        recent = []
+        for line in tt.read_text().splitlines()[-6:]:
+            try:
+                r = json.loads(line)
+                if "job" in r:
+                    recent.append(f"{r['job']} {r['dur'] / 60:.1f} min")
+            except Exception:
+                pass
+        if recent:
+            print("recent job durations: " + "; ".join(recent))
+    hs = read_json(HYP) or []
+    if hs:
+        open_n = sum(1 for h in hs if h.get("status") == "open")
+        print(f"hypotheses: {len(hs)} total, {open_n} open (see: hyp new / hyp set)")
+    # FIX 3 — surface unprobed exps before the agent creates another one.
+    unprobed = unprobed_exps()
+    if unprobed:
+        print(f"UNPROBED experiments (differ from master, never probed): {unprobed}")
+        for x in unprobed:
+            w = ROOT / x / "WHY.txt"
+            if w.exists():
+                print(f"  {x}: {w.read_text().strip()[:100]}")
+    lines = LEDGER.read_text().splitlines()[-15:] if LEDGER.exists() else []
+    print("recent experiments:" if lines else "no experiments yet")
+    for line in lines:
+        try:
+            print("  " + summarize(json.loads(line)))
+        except Exception:
+            pass
+    if NEXT.exists():
+        print("NEXT.md says: " + NEXT.read_text().strip()[:200])
+
+
+def cmd_summary(argv):
+    m = read_json(MASTER / "run" / "metrics.json") or {}
+    g = tail_gap(m)
+    print(f"master: final_val_acc {m.get('final_val_acc')} best {m.get('val_acc')}"
+          f"@ep{m.get('best_epoch')} gap {fmt(g)} code {code_hash(MASTER)}")
+    dyn = MASTER / "run" / "dynamics.jsonl"
+    if dyn.exists():
+        rows = []
+        for line in dyn.read_text(errors="replace").splitlines():
+            try:
+                rows.append(json.loads(line))
+            except Exception:
+                pass
+        if rows:
+            last = rows[-1]
+            for k in ("ece", "dead_channels", "upd_ratio", "branch_ratio",
+                      "attn_entropy", "logit_std"):
+                if k in last:
+                    v = last[k]
+                    if isinstance(v, dict):
+                        worst = sorted(((kk, vv) for kk, vv in v.items()
+                                        if isinstance(vv, (int, float))),
+                                       key=lambda t: abs(t[1]), reverse=True)[:8]
+                        print(f"  {k}: " + ", ".join(f"{kk}={vv:.3g}" for kk, vv in worst))
+                    else:
+                        print(f"  {k}: {v}")
+    if (STATE / "analysis").exists():
+        for f in sorted((STATE / "analysis").glob("*.json"))[-2:]:
+            print(f"-- {f.name}: {f.read_text()[:800]}")
+
+
+def cmd_new(argv):
+    ap = argparse.ArgumentParser(prog="new")
+    ap.add_argument("n", help="experiment number")
+    ap.add_argument("--why", default="", help="one-line description of what this exp tests")
+    a = ap.parse_args(argv)
+    if not re.fullmatch(r"\d+", a.n):
+        sys.exit("usage: new N [--why W]")
+    d = ROOT / f"exp_{a.n}"
+    shutil.rmtree(d, ignore_errors=True)
+    d.mkdir(parents=True)
+    for f in EDITABLE:                               # was EDITABLE + ("CLAUDE.md",)
+        shutil.copy(MASTER / f, d / f)
+    # CLAUDE.md lives at ROOT; copy it into exp_N if it exists so agent cwd
+    # inside exp_N still sees it
+    if (ROOT / "CLAUDE.md").exists():
+        shutil.copy(ROOT / "CLAUDE.md", d / "CLAUDE.md")
+    restore_owned(d)
+    h = code_hash(d)
+    ledger({"kind": "new", "target": a.n, "code_hash": h,
+            "from": code_hash(MASTER), "why": a.why})
+    if a.why:
+        (d / "WHY.txt").write_text(a.why + "\n")
+    print(f"{d.relative_to(ROOT)} = master code {h}; "
+          f"edit its config.py/model.py/engine.py/data.py")
+    if a.why:
+        print(f"  why: {a.why}")
+    unprobed = [x for x in unprobed_exps() if x != f"exp_{a.n}"]
+    if unprobed:
+        print(f"  WARNING: unprobed experiments exist: {unprobed}; "
+              f"consider probing them before creating a new one")
+
+
+def cmd_smoke(argv):
+    if not argv or not re.fullmatch(r"\d+", argv[0]):
+        sys.exit("usage: smoke N")
+    t = argv[0]
+    d = ROOT / f"exp_{t}"
+    if not d.exists():
+        sys.exit(f"exp_{t} missing (run: new {t})")
+    errors = precheck(d)
+    if errors:
+        print("PRECHECK FAILED:\n" + "\n".join("  - " + e for e in errors))
+        sys.exit(1)
+    out = d / "runs" / f"smoke_{int(time.time())}"
+    j = Job(f"smoke exp_{t}", d, out, {"HARNESS_SEED": "0", "HARNESS_STOP_EPOCH": "2"})
+    run_jobs([j])
+    m = read_json(out / "metrics.json") or {}
+    va = m.get("val_acc")
+    ok = j.rc == 0 and va is not None and va > 3.0
+    print(f"\nsmoke {'PASS' if ok else 'FAIL'}: rc={j.rc} val_acc={va} (need >3.0)")
+    sys.exit(0 if ok else 1)
+
+
+def cmd_hyp(argv):
+    if not argv:
+        sys.exit("usage: hyp new \"claim\" | hyp set H# --status open|confirmed|refuted|inconclusive [--ledger ID ...]")
+    hs = read_json(HYP) or []
+    if argv[0] == "new":
+        claim = " ".join(argv[1:]).strip()
+        if not claim:
+            sys.exit("hyp new requires a claim")
+        n = 1
+        while any(h.get("id") == f"H{n}" for h in hs):
+            n += 1
+        hid = f"H{n}"
+        hs.append({"id": hid, "claim": claim, "status": "open", "ledger": [],
+                   "created": int(time.time())})
+        HYP.write_text(json.dumps(hs, indent=1))
+        print(hid)
+        return
+    if argv[0] == "set":
+        ap = argparse.ArgumentParser(prog="hyp set")
+        ap.add_argument("id")
+        ap.add_argument("--status", required=True,
+                        choices=["open", "confirmed", "refuted", "inconclusive"])
+        ap.add_argument("--ledger", action="append", default=[])
+        a = ap.parse_args(argv[1:])
+        for h in hs:
+            if h.get("id") == a.id:
+                h["status"] = a.status
+                h["ledger"] = list(dict.fromkeys(h.get("ledger", []) + a.ledger))
+                HYP.write_text(json.dumps(hs, indent=1))
+                print(f"{a.id} -> {a.status}")
+                return
+        sys.exit(f"{a.id} not found")
+    sys.exit(f"unknown hyp subcommand: {argv[0]}")
+
+
+# ============================== reconcile_probes ==============================
+def reconcile_probes():
+    """Record probes that completed training but whose ledger write was interrupted."""
+    recorded = {r["id"] for r in ledger_tail(500)
+                if r.get("kind") == "probe" and r.get("id")}
+    started_by_id = {}
+    for r in ledger_tail(500):
+        if r.get("kind") == "probe_started" and r.get("id"):
+            started_by_id[r["id"]] = r
+    probes_dir = ROOT / "probes"
+    if not probes_dir.exists():
+        return
+    for pd in sorted(probes_dir.glob("*")):
+        if not pd.is_dir():
+            continue
+        pid = pd.name
+        if pid in recorded:
+            continue
+        started = started_by_id.get(pid)
+        if not started:
+            continue
+        target = started.get("target", "")
+        name = "master" if target == "master" else f"exp_{target}"
+        seeds = started.get("seeds", [0])
+        from_f = started.get("from", 20)
+        epochs = started.get("epochs", 5)
+        floor = noise_floor()
+        deltas, dgaps = [], []
+        for s in seeds:
+            cand_out = pd / f"{name}_s{s}"
+            if not (cand_out / "metrics.json").exists():
+                continue
+            ctrl_out = ROOT / "controls" / f"{code_hash(MASTER)}_f{from_f}_e{epochs}_s{s}"
+            rows = compare(ctrl_out, cand_out)
+            if rows:
+                deltas.append(last3(rows))
+                dgaps.append(last3(rows, "d_gap"))
+        if not deltas:
+            continue
+        d_mean = statistics.mean(deltas)
+        dgap_mean = statistics.mean(dgaps)
+        v = verdict(d_mean, floor, dgap_mean)
+        rec = dict(started)
+        rec.pop("ts", None)
+        rec.update({"kind": "probe", "status": "ok_recovered",
+                    "d_val_acc_last3": round(d_mean, 2),
+                    "d_gap_last3": round(dgap_mean, 2),
+                    "gap_ok": dgap_mean <= GAP_TOL,
+                    "verdict": v + " (recovered from disk)"})
+        ledger(rec)
+        print(f"  reconciled orphan probe {pid}: Δval {d_mean:+.2f}, Δgap {dgap_mean:+.2f}, "
+              f"{len(deltas)}/{len(seeds)} seeds", flush=True)
+
+
+# ============================== COMMANDS ==============================
+COMMANDS = {
+    "status": cmd_status,
+    "summary": cmd_summary,
+    "new": cmd_new,
+    "smoke": cmd_smoke,
+    "analyze": cmd_analyze,
+    "probe": cmd_probe,
+    "noise": cmd_noise,
+    "confirm": cmd_confirm,
+    "promote": promote.cmd_promote,
+    "hyp": cmd_hyp,
+}
