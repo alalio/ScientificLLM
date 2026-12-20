@@ -266,10 +266,29 @@ def kill_tree(pid):
 
 
 class gpus_free:
+    """Stop llama-server to free GPU memory for training, wait until memory
+    is actually released, then restart llama-server on exit."""
     def __enter__(self):
+        stop()
+        # Killing the process is not enough — the driver holds the memory
+        # for a few seconds. Wait until nvidia-smi reports it free.
+        for _ in range(90):
+            r = subprocess.run(
+                ["nvidia-smi", "--query-gpu=memory.used",
+                 "--format=csv,noheader,nounits"],
+                capture_output=True, text=True)
+            used = [int(x) for x in r.stdout.split() if x.strip().isdigit()]
+            if used and all(u < 500 for u in used):
+                return self
+            time.sleep(2)
+        print("  WARNING: GPU memory not freed within 180s", flush=True)
         return self
+
     def __exit__(self, *exc):
-        pass
+        try:
+            start()
+        except Exception as exc:
+            print(f"  llama restart failed: {exc}", flush=True)
 
 
 def training_active():
