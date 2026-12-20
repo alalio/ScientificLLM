@@ -8,6 +8,8 @@ export GITHUB_REMOTE="${GITHUB_REMOTE:?set GITHUB_REMOTE}"
 export GITHUB_TOKEN="${GITHUB_TOKEN:?set GITHUB_TOKEN}"
 export GITHUB_BRANCH="${GITHUB_BRANCH:-main}"
 
+# Select engine: claude-code (default) or qwen
+export HARNESS_ENGINE="${HARNESS_ENGINE:-claude-code}"
 REPO="${REPO:-/kaggle/working/ScientificLLM}"
 
 # If not cloned yet, clone (bootstrap); else rely on setup's own pull.

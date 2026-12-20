@@ -74,6 +74,9 @@ INCLUDE_GLOBS = [
     "Runtime/lab/noise/*/CODE_HASH",
     # THE CONVERSATION — what `claude-code --resume <sid>` reads
     "Runtime/claude-qwen/claude-config/projects/**/*",
+    # Autohar aditional metadata
+    "Runtime/agent_state/episodes/*.json"
+
 ]
 
 # Belt-and-suspenders: even if a glob expands too far, these are dropped.

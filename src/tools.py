@@ -10,9 +10,13 @@ from utils import *
 
 # ============================== Job / run_jobs ==============================
 class Job:
-    def __init__(self, name, code_dir, out_dir, env, kill_ref=None):
+    def __init__(self, name, code_dir, out_dir, env, kill_ref=None,
+                 gpus=None, target=None, seed=None):
         self.name, self.code_dir, self.out, self.env = name, Path(code_dir), Path(out_dir), env
         self.kill_ref = kill_ref
+        self.gpus = gpus
+        self.target = target          # "5" for exp_5, "master"
+        self.seed = seed
         self.proc, self.rc, self.killed, self.logf = None, None, False, None
         self.t0, self.dur = None, None
 
@@ -68,8 +72,18 @@ class Job:
         return None
 
 
-def run_jobs(jobs):
-    """Run jobs one after another, each on all training GPUs, with early kill and time limit."""
+def _resolve_gpus(g):
+    """'1'/'2' (autohar style) or '0'/'0,1' → CUDA_VISIBLE_DEVICES string."""
+    if not g:
+        return TRAIN_GPUS
+    g = str(g).strip()
+    if g in ("1", "2", "3", "4"):
+        return ",".join(str(i) for i in range(int(g)))
+    return g
+
+
+def run_jobs(jobs, gpus=None):
+    gpus = _resolve_gpus(gpus) or TRAIN_GPUS
     signal.signal(signal.SIGTERM, lambda *_: sys.exit("interrupted"))
     STATE.mkdir(parents=True, exist_ok=True)
     GPU_BUSY.write_text(str(os.getpid()))
@@ -84,13 +98,19 @@ def run_jobs(jobs):
                               f"{', '.join(x.name for x in jobs[i:])}", flush=True)
                         break
                     current = j
-                    j.launch(TRAIN_GPUS)
+                    # metadata for `lab status` / `lab wait` / `lab kill`
+                    GPU_BUSY_JSON.write_text(json.dumps({
+                        "pid": os.getpid(), "name": j.name,
+                        "target": j.target, "seed": j.seed,
+                        "gpus": gpus, "started": time.time(),
+                    }))
+                    j.launch(gpus)
                     while True:
                         time.sleep(10)
                         if j.proc.poll() is not None:
                             j.finish()
-                            print(f"  finished {j.name}: exit {j.rc} "
-                                  f"({j.dur / 60:.1f} min)", flush=True)
+                            print(f"  finished {j.name}: exit {j.rc} ({j.dur / 60:.1f} min)",
+                                  flush=True)
                             if j.rc != 0:
                                 tail_log(j.out)
                             break
@@ -109,11 +129,12 @@ def run_jobs(jobs):
                     current.kill("interrupted")
     finally:
         GPU_BUSY.unlink(missing_ok=True)
+        GPU_BUSY_JSON.unlink(missing_ok=True)
     with open(STATE / "train_times.jsonl", "a") as f:
         for j in jobs:
             if j.dur is not None:
                 f.write(json.dumps({"dur": round(j.dur, 1), "job": j.name,
-                                    "gpus": TRAIN_GPUS, "rc": j.rc, "killed": j.killed}) + "\n")
+                                    "gpus": gpus, "rc": j.rc, "killed": j.killed}) + "\n")
     return jobs
 
 
@@ -178,6 +199,7 @@ def print_rows(rows):
 def cmd_probe(argv):
     ap = argparse.ArgumentParser(prog="probe")
     ap.add_argument("target")
+    ap.add_argument("--gpus", default=None, help="1|2 (override HARNESS_GPUS)")
     ap.add_argument("--why", required=True)
     ap.add_argument("--predict", required=True)
     ap.add_argument("--hyp", required=True)
@@ -237,7 +259,8 @@ def cmd_probe(argv):
         if ctrl_job:
             jobs_to_run.append(ctrl_job)
         cand_out = probe_dir / f"{name}_s{s}"
-        cand = Job(name, code_dir_of(t), cand_out, probe_env(a.frm, a.epochs, s, overrides))
+        gpus_str = _resolve_gpus(a.gpus)
+        cand = Job(name, code_dir_of(t), cand_out, probe_env(a.frm, a.epochs, s, overrides), target=str(t), seed=s, gpus=gpus_str)
         cand_jobs.append((s, cand))
         jobs_to_run.append(cand)
 
@@ -251,7 +274,7 @@ def cmd_probe(argv):
           f"GPUs {TRAIN_GPUS}, control "
           f"{'cached' if all(v[1] is None for v in ctrl_cached.values()) else 'runs first'}",
           flush=True)
-    run_jobs(jobs_to_run)
+    run_jobs(jobs_to_run, gpus=gpus_str)
 
     floor = noise_floor()
     pred = predicted_value(a.predict)
@@ -351,11 +374,13 @@ def grey_zone(rec, thr):
     return 0 < d < thr
 
 
-def confirm_run(t, s, a, master_m):
+def confirm_run(t, s, a, master_m, gpus_override=None):
     mf, mgap = master_m.get("final_val_acc"), tail_gap(master_m)
     j = Job(f"exp_{t} seed {s}", code_dir_of(t), code_dir_of(t) / "runs" / f"full_s{s}",
-            {"HARNESS_SEED": str(s)}, kill_ref=master_m.get("curve_val_acc"))
-    run_jobs([j])
+            {"HARNESS_SEED": str(s)},
+            kill_ref=master_m.get("curve_val_acc"),
+            target=str(t), seed=s, gpus=gpus_override)
+    run_jobs([j], gpus=gpus_override)
     m = read_json(j.out / "metrics.json") or {}
     status = "killed" if j.killed else (
         "done" if m.get("epochs_done") == EPOCHS and j.rc == 0 else "crashed")
@@ -381,11 +406,18 @@ def confirm_run(t, s, a, master_m):
 def cmd_confirm(argv):
     ap = argparse.ArgumentParser(prog="confirm")
     ap.add_argument("targets")
-    ap.add_argument("--why", required=True)
-    ap.add_argument("--predict", required=True)
+    ap.add_argument("--why", default="")
+    ap.add_argument("--predict", default="")
     ap.add_argument("--hyp", default="")
     ap.add_argument("--seeds", default="auto")
+    ap.add_argument("--seed", type=int, default=None,
+                    help="single seed (shortcut for --seeds)")
+    ap.add_argument("--gpus", default=None, help="1|2 (override HARNESS_GPUS)")
     a = ap.parse_args(argv)
+    if a.seed is not None:
+        if a.seeds != "auto":
+            ap.error("give --seed or --seeds, not both")
+        a.seeds = str(a.seed)
     targets = a.targets.split(",")
     auto = a.seeds == "auto"
     seeds = [0, 1] if auto else [int(s) for s in a.seeds.split(",")]
@@ -411,14 +443,15 @@ def cmd_confirm(argv):
 
     master_m = read_json(MASTER / "run" / "metrics.json") or {}
     thr = full_run_threshold()
-    print(f"PRECHECK OK. {'seed 0, then seed 1 only if 0 < Δ < ' + str(thr) if auto else str(len(targets) * len(seeds)) + ' full run(s)'}"
-          f", one after another on GPUs {TRAIN_GPUS}; early kill if {KILL_PATIENCE} epochs in a row are "
-          f"> {KILL_MARGIN} pts below master from epoch {KILL_FROM_EPOCH}", flush=True)
+    gpus_str = _resolve_gpus(a.gpus)
+    print(f"PRECHECK OK. {len(seeds)} seed(s) on GPUs {gpus_str}; "
+          f"early kill if {KILL_PATIENCE} epochs below master by > {KILL_MARGIN}…",
+          flush=True)
     for t in targets:
         for s in seeds:
-            rec = confirm_run(t, s, a, master_m)
-            if auto and s == seeds[0] and not grey_zone(rec, thr):
-                print(f"seed 0 decides it (not in the grey zone 0 < Δ < {thr}); no second seed.")
+            rec = confirm_run(t, s, a, master_m, gpus_override=gpus_str)
+            if auto and s == seeds[0] and not grey_zone(rec, full_run_threshold()):
+                print(f"seed 0 decides it; no second seed.")
                 break
     print(promote.promotion_rule())
 
@@ -684,6 +717,132 @@ def cmd_hyp(argv):
     sys.exit(f"unknown hyp subcommand: {argv[0]}")
 
 
+
+# ============================== new commands (autohar + convenience) ==============================
+
+def cmd_tail(argv):
+    """Tail the train.log of the latest (or specified) run for a target."""
+    ap = argparse.ArgumentParser(prog="tail")
+    ap.add_argument("target", help="exp_N, master, or a run dir")
+    ap.add_argument("--seed", type=int, default=None)
+    ap.add_argument("-n", type=int, default=30)
+    a = ap.parse_args(argv)
+    if a.target == "master":
+        runs = [MASTER / "run"]
+    elif a.target.startswith("exp_"):
+        n = a.target[4:]
+        d = ROOT / f"exp_{n}" / "runs"
+        runs = sorted(d.glob("*"), key=lambda p: p.stat().st_mtime, reverse=True) if d.exists() else []
+    else:
+        p = Path(a.target)
+        runs = [p if p.is_absolute() else ROOT / p]
+    if a.seed is not None:
+        runs = [r for r in runs if f"s{a.seed}" in r.name]
+    for run in runs:
+        log = run / "train.log"
+        if log.exists():
+            print(f"== {run.relative_to(ROOT) if run.is_relative_to(ROOT) else run} ==")
+            print("\n".join(log.read_text(errors="replace").splitlines()[-a.n:]))
+            return
+    print(f"no train.log found for {a.target}")
+
+
+def cmd_kill(argv):
+    """Kill the running training (or a specific target)."""
+    ap = argparse.ArgumentParser(prog="kill")
+    ap.add_argument("target", nargs="?", default="any")
+    a = ap.parse_args(argv)
+    if a.target == "--all":
+        if training_active() and GPU_BUSY.exists():
+            try:
+                kill_tree(int(GPU_BUSY.read_text().strip()))
+            except ValueError:
+                pass
+        GPU_BUSY.unlink(missing_ok=True)
+        GPU_BUSY_JSON.unlink(missing_ok=True)
+        print("killed all training")
+        return
+    d = read_json(GPU_BUSY_JSON)
+    if not training_active() or not d:
+        print("no training running")
+        return
+    if a.target == "any" or str(d.get("target")) == a.target or d.get("name") == a.target:
+        kill_tree(d["pid"])
+        GPU_BUSY.unlink(missing_ok=True)
+        GPU_BUSY_JSON.unlink(missing_ok=True)
+        print(f"killed {d.get('name', d.get('target'))}")
+    else:
+        print(f"no training for {a.target} (running: {d.get('name')})")
+
+
+def cmd_wait(argv):
+    """Block until the running training finishes (or timeout). Used by the autohar engine."""
+    ap = argparse.ArgumentParser(prog="wait")
+    ap.add_argument("target", nargs="?", default="any")
+    ap.add_argument("--timeout", type=int, default=7200)
+    a = ap.parse_args(argv)
+    t0 = time.time()
+    while time.time() - t0 < a.timeout:
+        if not training_active():
+            print("done")
+            return
+        d = read_json(GPU_BUSY_JSON) or {}
+        if a.target == "any" or str(d.get("target")) == a.target:
+            time.sleep(10)
+        else:
+            print(f"not training {a.target}")
+            return
+    sys.exit(f"timeout waiting for {a.target}")
+
+
+def cmd_diff(argv):
+    """Show the diff of exp_N (or master) vs master."""
+    ap = argparse.ArgumentParser(prog="diff")
+    ap.add_argument("target", help="master | exp_N | N")
+    a = ap.parse_args(argv)
+    t = a.target
+    if t.startswith("exp_"):
+        t = t[4:]
+    elif re.fullmatch(r"\d+", t):
+        pass
+    elif t != "master":
+        sys.exit("target must be master or exp_N")
+    print(code_diff(code_dir_of(t)) or "(no diff)")
+
+
+def cmd_compare(argv):
+    """Compare the latest full run of several targets."""
+    ap = argparse.ArgumentParser(prog="compare")
+    ap.add_argument("runs", nargs="+", help="exp_N, master (or 'master' for the baseline)")
+    a = ap.parse_args(argv)
+    rows = []
+    for spec in a.runs:
+        spec = spec.strip()
+        if spec == "master":
+            m = read_json(MASTER / "run" / "metrics.json")
+            if m:
+                rows.append(("master", m))
+            continue
+        n = spec[4:] if spec.startswith("exp_") else spec
+        d = code_dir_of(n)
+        runs = sorted((d / "runs").glob("*"), key=lambda p: p.stat().st_mtime, reverse=True) if d.exists() else []
+        if runs:
+            m = read_json(runs[0] / "metrics.json")
+            if m:
+                rows.append((f"exp_{n}", m))
+    if not rows:
+        print("no finished runs found")
+        return
+    print(f"{'target':16} {'final':>8} {'best@ep':>12} {'gap':>8}")
+    for name, m in rows:
+        gap = tail_gap(m)
+        print(f"{name:16} {m.get('final_val_acc', 0):8.2f} "
+              f"{m.get('val_acc', 0):6.2f}@{m.get('best_epoch', 0):<4} "
+              f"{gap if gap is None else round(gap, 2):>8}")
+
+
+ 
+
 # ============================== reconcile_probes ==============================
 def reconcile_probes():
     """Record probes that completed training but whose ledger write was interrupted."""
@@ -750,4 +909,9 @@ COMMANDS = {
     "confirm": cmd_confirm,
     "promote": promote.cmd_promote,
     "hyp": cmd_hyp,
+    "tail": cmd_tail,
+    "kill": cmd_kill,
+    "wait": cmd_wait,
+    "diff": cmd_diff,
+    "compare": cmd_compare,
 }

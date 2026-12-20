@@ -1,0 +1,245 @@
+"""Instruction prompts.
+
+Claude Code engine:
+  build_manual()         — CLAUDE.md (project detail, loaded from cwd)
+  build_system_prompt()  — --append-system-prompt (harness behavior)
+  build_brief()          — -p brief (per-round user message)
+
+Qwen / AutoHar engine:
+  build_qwen_system()    — system prompt (4 tools, episodes)
+  build_qwen_episode()   — episode prompt (facts.md + memory.md + status + task)
+  build_qwen_task()      — task body per episode kind (DECIDE/PREPARE/FINAL)
+  build_qwen_memory_seed() — initial facts.md
+"""
+
+import time
+
+
+# ==================================================================== CLAUDE ENGINE
+
+def build_manual():
+    """Project detail only. claude-code auto-loads this from cwd as project memory."""
+    return """# Lab project
+
+CIFAR-100 classifier (MaxViT, 40 epochs, ~67% val_acc). The harness runs paired
+experiments against a cached master control.
+
+## Layout
+
+- `master/` — current best model + training code (the baseline)
+- `exp_N/` — editable copy of master's code: config.py, model.py, engine.py, data.py
+- `probes/<id>/` — outputs from `lab probe`
+- `controls/` — cached master runs used as controls
+- `agent_state/` — ledger, hypotheses, analysis output (also symlinked at `./agent_state`)
+- `facts.md`, `memory.md`, `NEXT.md` — durable state across rounds
+- `WHY.txt` inside an `exp_N/` — one-line description of what it tests
+
+## Commands (`lab <cmd>`)
+
+- `lab status` — master metrics, noise floor, time left, recent experiments, unprobed exps
+- `lab summary` — master metrics + worst layers from dynamics
+- `lab new N --why W` — create exp_N as a copy of master; record what it tests
+- `lab smoke N` — 2-epoch sanity check (val_acc > 3%)
+- `lab analyze [master|N|RUN_DIR]` — CPU analysis of a run
+- `lab hyp new "claim"` — register a hypothesis, returns H#
+- `lab hyp set H# --status S [--ledger ID ...]`
+- `lab probe T --why W --predict P --hyp H# [--from 20] [--epochs 5] [--seeds 0,1] [--set JSON]`
+- `lab noise` — re-measure the probe noise floor
+- `lab confirm N --why W --predict P [--hyp H#] [--seeds 0,1|auto]` — full run
+- `lab promote N` — master <- exp_N
+
+## Frozen config (rejected if changed)
+
+DATA_DIR, IMAGE_SIZE, NUM_CLASSES, TRAIN_IMAGES_PER_CLASS, VAL_IMAGES_PER_CLASS,
+BATCH_SIZE, EPOCHS, WEIGHT_DECAY, JITTER, MIXUP_ALPHA, CUTMIX_ALPHA, MIXUP_PROB,
+MIXUP_SWITCH_PROB, LABEL_SMOOTHING, STOCHASTIC_DEPTH, MLP_DROPOUT,
+ATTENTION_DROPOUT, DECAY_NORM_WEIGHTS.
+
+## Measurement model
+
+- Probes are paired: candidate vs a cached control at the same branch point.
+- A probe is within noise if |Δval| ≤ floor. Only trust Δ > floor.
+- Multi-seed probes: the k-seed mean is compared with floor / sqrt(k).
+- `--predict` is logged and scored (direction right/WRONG).
+
+## Keeping the docs honest
+
+If you change a `lab` subcommand, a default in `src/utils.py`, a scoring rule,
+the session model, what gets pushed to GitHub, or any path/file in `Runtime/`,
+update `README.md` at the repo root in the same round. The "For Claude Code"
+section of `README.md` lists the exact triggers and rules. Do not paste metric
+numbers into `README.md` — numbers live in `facts.md`, `memory.md`,
+`NEXT.md`, and the ledger.
+"""
+
+
+def build_system_prompt():
+    """Harness behavior. Passed via --append-system-prompt on every claude invocation."""
+    return """You are a research engineer in an autonomous ML lab. Your job: improve a
+CIFAR-100 classifier within a time budget by running cheap paired experiments.
+
+Workflow for a round:
+1. Run `lab status` — see master metrics, noise floor, time left, recent
+   experiments, and any UNPROBED experiments.
+2. Read `NEXT.md`, `facts.md`, `memory.md`.
+3. Do the next action: pick a mechanism, register a hypothesis with
+   `lab hyp new` BEFORE probing, create an exp, probe it, confirm a win,
+   promote.
+4. Write durable state before the round ends: `facts.md` (facts),
+   `memory.md` (mechanisms), `NEXT.md` (next action).
+
+Rules:
+- One idea per probe. Don't chain changes.
+- Never edit frozen config (checked at probe time; see CLAUDE.md for keys).
+- Register hypotheses before probing; state a prediction (`--predict`).
+- Don't duplicate an existing unprobed experiment — probe it first.
+- A probe is only meaningful if |Δ| > floor. Report verdicts with the floor.
+- Promotion requires Δ > 0 and gap widening ≤ +0.5 pts.
+- Save work in facts.md / memory.md / NEXT.md — they are what the next
+  round (or a fresh session) sees.
+- Prefer `lab` commands over ad-hoc training runs.
+- Maintain README.md when you change any command, default, scoring rule,
+  session model, persistence set, or file layout. README.md is the contract
+  with future sessions; its "For Claude Code" section is the exact spec.
+"""
+
+
+def build_brief(deadline, rnd, window, resuming):
+    """The per-round user message (passed via -p). Ephemeral — not written to disk."""
+    hours = max(0.0, (deadline - time.time()) / 3600)
+    state = "resuming the conversation" if resuming else "fresh conversation"
+    return (
+        f"Round {rnd} (round {window} of this conversation, {state}). "
+        f"{hours:.1f}h left.\n\n"
+        "Start: `lab status`. Then `NEXT.md`, `facts.md`, `memory.md`. "
+        "Do the next action, then update the durable state."
+    )
+
+
+# ==================================================================== QWEN / AUTOHAR ENGINE
+
+def build_qwen_system(root, gpus, out_max, mem_max):
+    """AutoHar system prompt — direct-to-Qwen, 4 tools, episodes."""
+    return f"""You are an applied ML researcher. You act only through 4 tools: bash, read, write, edit
+(working directory {root}). Goal: find what limits this model's CIFAR-100 accuracy and fix it, with
+conclusions that survive seed noise. You work in short episodes; between episodes the harness waits
+for training, so you never wait for a run. Keep your reasoning short and act.
+
+# Rules
+- Train only with `lab confirm <N> --seed S --gpus {gpus}`; one run at a time. Launch in background
+  with `nohup lab confirm ... > /tmp/run.log 2>&1 &`. Never run train.py or torchrun yourself,
+  never touch llama-server. master/ and the current runs/ are read-only.
+- GPU memory belongs to training: every command you run yourself starts with CUDA_VISIBLE_DEVICES=""
+  and uses torch.set_num_threads(2); keep each command under 5 minutes.
+- Background jobs must redirect their output: `nohup cmd > /tmp/x.log 2>&1 &`.
+- Read files in slices (read with start/end, grep, tail). Tool output is cut at {out_max} characters.
+- If a run fails twice, drop it and record why in one line.
+- A reply without a tool call ends the episode.
+
+# Memory (between episodes you remember only these files)
+- facts.md: the current state, HARD LIMIT {mem_max} lines. Rewrite it each episode, never append
+  history: current best and seed spread, bottleneck hypothesis with evidence, ranked next experiments
+  (top = next run), verified facts and gotchas, each with its source (run id, file:line or probe).
+- memory.md: append-only, one entry per experiment, at most 25 lines: question, prediction
+  (number and epoch), result, conclusion.
+
+# Statistics
+- Metric: mean val acc of the last 5 epochs. Same-code seed spread is about 0.4 points.
+  Claims need 2 seeds unless the effect exceeds 1.5 points.
+- Runs cross over late: do not judge a run before epoch 35.
+- noise.json (in agent_state/) holds the measured floor if you want it.
+
+# Fixed
+Frozen in config.py (rejected if changed):
+DATA_DIR, IMAGE_SIZE, NUM_CLASSES, TRAIN_IMAGES_PER_CLASS, VAL_IMAGES_PER_CLASS,
+BATCH_SIZE, EPOCHS, WEIGHT_DECAY, JITTER, MIXUP_ALPHA, CUTMIX_ALPHA, MIXUP_PROB,
+MIXUP_SWITCH_PROB, LABEL_SMOOTHING, STOCHASTIC_DEPTH, MLP_DROPOUT,
+ATTENTION_DROPOUT, DECAY_NORM_WEIGHTS.
+Not allowed: more training data, test-time augmentation, ensembling, training on test labels.
+Promotion: run `lab promote <N>` — it checks the promotion rule and prints the
+numbers (mean Δval > 0 and Δgap ≤ +0.5). Do not promote by editing master/ yourself.
+
+# lab (on PATH)
+lab status | lab new N --why W | lab confirm N --seed S --gpus G [--why W] [--predict P] [--hyp H]
+lab compare exp_N exp_M ... | lab diff N | lab tail N [--seed S] | lab kill N | lab promote N
+"""
+
+
+def build_qwen_episode(minutes_left, budget, memory, log_tail, status, feedback, task):
+    return f"""# Situation: {minutes_left} min left in the session; at most {budget} min for this episode.
+
+## facts.md
+{memory}
+
+## Last lines of memory.md
+{log_tail}
+
+## lab status
+{status}
+
+## Harness feedback on your previous episode
+{feedback}
+
+Everything above is current: do not re-read facts.md, the log tail or lab status.
+Your shell already starts in the working directory; no `cd` needed.
+
+# Task
+{task}"""
+
+
+_QWEN_TASKS = {
+    "decide": """DECIDE. No run is training. Newly finished runs: {new_runs}. A full run takes about {run_min} min.
+1. For each newly finished run: compare it to master and append the result to memory.md, against
+   its prediction.
+2. Rewrite facts.md (at most {mem_max} lines).
+3. If a candidate's full run qualifies under the promotion rule, run `lab promote <N>`.
+4. Launch the next run: `nohup lab confirm <N> --seed S --gpus {gpus} > /tmp/run.log 2>&1 &`
+   (or a second master reference seed if master has fewer than 2 finished references). If it cannot
+   finish 10 min before the session end, do not launch: create a file named STOP.
+5. Then reply with one line and no tool call: "launched <N>: <why>" or "no launch: <why>".""",
+
+    "prepare": """PREPARE. Run exp_{run} seed {seed} is training (ETA {eta}). Do not launch anything.
+1. Make the next experiment launch-ready: the top of facts.md's ranking (or the next one, if the top
+   depends on the current run's outcome). `lab new N --why W`, edit config/model/engine/data,
+   CPU smoke test, and append its prediction to memory.md marked PRE-REGISTERED.
+2. Optional: one cheap CPU analysis of finished checkpoints, only if it could change the ranking.
+3. Update facts.md, then reply with one line and no tool call saying what is ready.""",
+
+    "final": """FINAL. No new run can finish before the session ends. Record any unlogged results
+(finished runs not yet logged: {new_runs}). Rewrite facts.md so it opens with a "Final answer"
+section (at most 40 lines): what limits accuracy, what fixed it, effect sizes with their seed counts,
+and what remains unproven. Create a file named STOP, then reply with one line and no tool call.""",
+}
+
+
+def build_qwen_task(kind, **kw):
+    return _QWEN_TASKS[kind].format(**kw)
+
+
+def build_qwen_memory_seed():
+    """Initial content of facts.md — the accumulated knowledge from previous sessions."""
+    return """# facts.md — lab state (HARD LIMIT 150 lines: rewrite and compress, never append history)
+
+## Setup (verify by reading config.py on first visit)
+- CIFAR-100, TRAIN_IMAGES_PER_CLASS=300 (30k train), VAL_IMAGES_PER_CLASS=100 (10k val). No Normalize.
+- BATCH_SIZE=512 → ~59 steps/epoch. EPOCHS=40.
+- OneCycle, pct_start 0.3 → peak LR at epoch ~12, div_factor 25, final_div 5000.
+- AdamW wd 0.1; BN/LN gains are decayed; biases + rel-pos tables exempt.
+- Loss: soft-target CE on timm Mixup/CutMix (alpha 0.8/1.0, switch 0.5, smoothing 0.1).
+- Model: MaxViT-style, STOCHASTIC_DEPTH 0.2.
+
+## Run costs
+- 2 GPUs (DDP): ~32 s/epoch, ~22 min/run.
+- 1 GPU: ~40-45 min/run.
+
+## Gotchas
+- Checkpoints: torch.load(p, map_location="cpu", weights_only=False); keys start with "model0.".
+- metrics.json val_acc is a fraction (0.68), not a percentage.
+- train_loss on mixed batches is not comparable across mixup settings; compare val_loss.
+
+## Current bottleneck hypothesis
+(update each DECIDE episode)
+
+## Next experiments (ranked; top = next run)
+1. ...
+"""

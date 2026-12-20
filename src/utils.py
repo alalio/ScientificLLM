@@ -6,12 +6,13 @@ from pathlib import Path
 
 
 # ============================== paths ==============================
-# ============================== paths ==============================
 W = Path("/kaggle/working")
 REPO = W / "ScientificLLM"                       # the cloned repo
 SRC = REPO / "src"                               # harness code lives here
 MASTER_SRC = REPO / "lol-baseline"               # master template (never edited)
 RUNTIME = REPO / "Runtime"                       # all session state
+
+
 
 # Runtime subdirs (mirror the old /kaggle/working/* layout, now under Runtime/)
 ROOT = RUNTIME / "lab"                           # master, exp_N, probes, controls, noise
@@ -20,7 +21,12 @@ STATE = RUNTIME / "agent_state"
 KEEP = RUNTIME / "claude-qwen"                   # claude-config, binaries
 KEEP_BIN = KEEP / "bin"
 LAUNCHER = KEEP_BIN / "claude-qwen"              # matches setup script
+# ============================== engine selection ==============================
+HARNESS_ENGINE = os.environ.get("HARNESS_ENGINE", "claude-code")
 
+# GPU_BUSY metadata (target/seed/gpus/started) — lets `lab status`/`lab wait`/
+# `lab kill` identify the current job across processes.
+GPU_BUSY_JSON = STATE / "gpu_busy.json"
 # Model GGUF — outside the repo (too big for git)
 WORK = Path("/kaggle/tmp/claude-qwen")
 
@@ -40,9 +46,13 @@ SEALED = STATE / ".sealed"
 
 # HARNESS_FILES is used by write_settings() and harness_hash() — update the
 # base dir. These are the .py files the agent must not edit.
-HARNESS_FILES = ("harness.py", "utils.py", "prompt.py", "profiler.py",
-                 "claude.py", "tools.py", "sync.py", "promote.py")
-
+# src/utils.py
+HARNESS_FILES = (
+    "harness.py", "utils.py", "prompt.py", "profiler.py",
+    "claude_code.py", "qwen_engine.py", "setup.py",
+    "tools.py", "sync.py", "promote.py",
+    "setup_claude_qwen.sh",
+)
 
 # ====================== hyperparameters ======================
 EPOCHS = 40
@@ -351,6 +361,7 @@ def progress_mark():
             max((p.stat().st_mtime for p in present), default=0))
 
 
+# src/utils.py — add at the bottom
 def _load_sid():
     p = STATE / "session.json"
     if p.exists():
@@ -359,14 +370,11 @@ def _load_sid():
         except Exception:
             return None
     return None
-# ============================== sid management ==============================
-
 
 def _save_sid(sid):
     if sid:
         (STATE / "session.json").write_text(
             json.dumps({"sid": sid, "ts": int(time.time())}))
-
 
 def _push_safe(reason):
     try:
