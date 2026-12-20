@@ -1,4 +1,3 @@
-%%writefile /kaggle/working/setup_claude_qwen.sh
 #!/usr/bin/env bash
 # Claude Code + quantised Qwen on a Kaggle "GPU T4 x2" session.
 # Notebook settings needed: Accelerator = GPU T4 x2, Internet = On.

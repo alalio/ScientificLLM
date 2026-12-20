@@ -91,6 +91,7 @@ def ensure_llama_ready(deadline):
     if GPU_BUSY.exists() and not training_active():
         print("  clearing stale GPU_BUSY", flush=True)
         GPU_BUSY.unlink(missing_ok=True)
+        GPU_BUSY_JSON.unlink(missing_ok=True)
     if not pids():
         print("  llama-server not running; starting", flush=True)
         try:
@@ -176,14 +177,12 @@ def main():
         HYP.write_text("[]\n")
     if not LEDGER.exists():
         LEDGER.write_text("")
-    if not FACTS.exists():
-        FACTS.write_text("# Facts\n")
     SEALED.parent.mkdir(parents=True, exist_ok=True)
     try:
         os.chmod(SEALED.parent, 0o700)
     except OSError:
         pass
-    (STATE / "deadline.json").write_text(json.dumps({"deadline": deadline}))
+    
 
     # Pull durable state BEFORE ensure_master / ensure_baseline so they see it
     # and skip 24 min of baseline retraining + 12 min of noise measurement.
@@ -192,6 +191,7 @@ def main():
         sync.pull_state()
     except Exception as exc:
         print(f"  initial sync failed: {exc}", flush=True)
+    (STATE / "deadline.json").write_text(json.dumps({"deadline": deadline}))
 
     ensure_master()
     ensure_state_symlink()       # FIX 2
@@ -222,8 +222,12 @@ def main():
     try:
         session_loop(deadline, settings)
     finally:
-        stop()
-        report_test()
-        push_safe(reason="session_end")
-
+        try:
+            subprocess.run([sys.executable, str(SRC / "harness.py"), "kill", "--all"],
+                           cwd=ROOT, timeout=30)
+        except Exception as exc:
+            print(f"  kill --all failed: {exc}", flush=True)
+         stop()
+         report_test()
+         push_safe(reason="session_end")
  

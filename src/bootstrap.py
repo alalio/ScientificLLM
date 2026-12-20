@@ -47,7 +47,7 @@ def reset_if_harness_changed():
     stale = [p for p in (MASTER / "run", ROOT / "controls", ROOT / "noise") if p.exists()]
     if stale or NOISE_FILE.exists():
         dst = Path("/tmp") / f"stale_runs_{int(time.time())}"
-        dst.mkdir(parents=True)
+        dst.mkdir(parents=True, exist_ok=True)
         for p in stale:
             shutil.move(str(p), str(dst / p.name))
         if NOISE_FILE.exists():
@@ -83,7 +83,7 @@ def ensure_noise():
 def init_memory():
     """Seed facts.md (autohar's MEMORY.md), memory.md (append-only log), NEXT.md."""
     from prompt import build_qwen_memory_seed
-    f = ROOT / "facts.md"
+    f = FACTS
     if not f.exists():
         f.write_text(build_qwen_memory_seed())
     m = ROOT / "memory.md"

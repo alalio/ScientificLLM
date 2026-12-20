@@ -6,6 +6,7 @@
   cmd_promote(argv)  the `lab promote N` command
 """
 import shutil, sys, time
+from pathlib import Path
 
 from utils import *
 
@@ -60,7 +61,7 @@ def decide(t):
 def apply(t, info):
     d, runs = code_dir_of(t), info["runs"]
     hist = ROOT / "history" / time.strftime("%m%d-%H%M%S")
-    hist.mkdir(parents=True)
+    hist.mkdir(parents=True, exist_ok=True)
     for f in EDITABLE:
         shutil.copy(MASTER / f, hist / f)
     for f in ("metrics.json", "dynamics.jsonl"):

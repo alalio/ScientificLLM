@@ -418,7 +418,7 @@ def cmd_confirm(argv):
             errors.append(f"{d.name} missing")
             continue
         errors += [f"{d.name}: {v}" for v in precheck(d)]
-        if not errors and code_hash(d) == code_hash(MASTER):
+        if code_hash(d) == code_hash(MASTER):
             errors.append(f"{d.name} is identical to master (put --set values into its config.py)")
     if errors:
         print("PRECHECK FAILED:\n" + "\n".join("  - " + e for e in errors) + "\nNothing was run.")
@@ -525,6 +525,17 @@ def unprobed_exps():
         unprobed.append(f"exp_{n}")
     return unprobed
 
+def full_run_minutes():
+    tt = STATE / "train_times.jsonl"
+    if tt.exists():
+        for line in reversed(tt.read_text().splitlines()):
+            try:
+                r = json.loads(line)
+                if r.get("job", "").startswith("exp_") and not r.get("killed"):
+                    return r["dur"] / 60
+            except Exception:
+                pass
+    return 22.0 if len(TRAIN_GPUS.split(",")) >= 2 else 45.0
 
 def cmd_status(argv):
     m = read_json(MASTER / "run" / "metrics.json") or {}
@@ -542,8 +553,8 @@ def cmd_status(argv):
           f"promotion threshold {full_run_threshold()}; gap may widen at most +{GAP_TOL}")
     if dl:
         print(f"time left: {(dl - time.time()) / 3600:.2f} h")
-    print(f"expected: probe ~2 min, full run ~11.7 min, confirm ~12 min per seed "
-          f"(second seed only if needed) (GPUs {TRAIN_GPUS})")
+    print(f"expected: probe ~2 min, full run ~{full_run_minutes():.1f} min, "
+          f"confirm same per seed (second seed only if needed) (GPUs {TRAIN_GPUS})")
     tt = STATE / "train_times.jsonl"
     if tt.exists():
         recent = []
@@ -618,6 +629,9 @@ def cmd_new(argv):
     if not re.fullmatch(r"\d+", a.n):
         sys.exit("usage: new N [--why W]")
     d = ROOT / f"exp_{a.n}"
+    busy = read_json(GPU_BUSY_JSON) or {}
+    if busy.get("target") and str(busy["target"]) == a.n and training_active():
+        sys.exit(f"exp_{a.n} is currently training; kill it first (`lab kill {a.n}`)")
     shutil.rmtree(d, ignore_errors=True)
     d.mkdir(parents=True)
     for f in EDITABLE:                               # was EDITABLE + ("CLAUDE.md",)

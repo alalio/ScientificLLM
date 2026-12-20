@@ -7,7 +7,7 @@ from utils import *
 import prompt
 import sync                          # ← add
 
-from bootstrap import (ensure_master, ensure_baseline, init_memory,
+from bootstrap import (ensure_master, ensure_baseline, init_memory,ensure_noise,
                    ensure_lab_wrapper, reset_if_harness_changed, ensure_state_symlink)
 
 
@@ -41,7 +41,10 @@ def healthy():
 
 def start_llama():
     log(f"starting llama-server with CTX={CTX}")
-    setup_sh = SRC / "setup_claude_qwen.sh"
+    setup_sh = next((p for p in (SRC / "setup_claude_qwen.sh",
+                                 REPO / "setup_claude_qwen.sh") if p.exists()), None)
+    if setup_sh is None:
+        raise RuntimeError("setup_claude_qwen.sh not found in src/ or repo root")
     with open(STATE / "setup.log", "a") as f:
         rc = subprocess.run(["bash", str(setup_sh)],
                             env=dict(os.environ, CTX=str(CTX), PORT=PORT,
@@ -322,10 +325,22 @@ def check(kind, snap, st):
             (MASTER / name).write_text(src)
         fb.append("master/ changed outside `lab promote`; restored.")
     # launch check
-    if kind == "decide" and not training_active() and not (ROOT / "STOP").exists():
-        fb.append("No run launched although GPUs free.")
-    if kind == "prepare" and training_active() and snap["active"] is False:
-        fb.append("PREPARE must not launch runs.")
+    # launch check. A `nohup lab confirm ... &` may not have written GPU_BUSY
+    # yet when the episode ends, so wait briefly before declaring failure.
+    if kind == "decide" and not (ROOT / "STOP").exists():
+        launched = training_active()
+        if not launched:
+            for _ in range(10):
+                time.sleep(1)
+                if training_active():
+                    launched = True
+                    break
+        if not launched:
+            # also treat "created a new exp_N with code != master" as intent to launch?
+            # no — require an actual launch.
+            fb.append("No run launched although GPUs free.")
+    if kind == "prepare" and snap["active"] and not training_active():
+        fb.append("PREPARE must not launch runs (or the training it was preparing for died).")
     if st.trims:
         fb.append(f"Old tool output removed {st.trims}x: read smaller slices.")
     if st.reason > 40000:
@@ -376,6 +391,8 @@ def episode(kind, deadline, feedback, **ctx):
 def main():
     (STATE / "episodes").mkdir(parents=True, exist_ok=True)
 
+    deadline = time.time() + HOURS * 3600
+    (STATE / "deadline.json").write_text(json.dumps({"deadline": deadline}))
     # Pull durable state BEFORE ensure_master / ensure_baseline so they see it
     # and skip baseline retraining + noise measurement.
     try:
@@ -390,17 +407,19 @@ def main():
     seal_existing()
     reset_if_harness_changed()
     ensure_baseline()
+    ensure_noise()
     init_memory()
     ensure_llama()
 
     log(f"qwen engine: train GPUs={TRAIN_GPUS} ctx={CTX}")
 
-    deadline = time.time() + HOURS * 3600
-    (STATE / "deadline.json").write_text(json.dumps({"deadline": deadline}))
     (ROOT / "STOP").unlink(missing_ok=True)          # ← add
 
     seen_f = STATE / "seen.json"
     seen = set(json.loads(seen_f.read_text())) if seen_f.exists() else set()
+    # Drop ids that are no longer in the ledger (harness reset / repo reset).
+    live = set(finished_runs())
+    seen &= live
     prepared = set()
     feedback = ""
 

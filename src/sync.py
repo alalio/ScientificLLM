@@ -113,12 +113,15 @@ def ensure_repo():
         return False
     if not (REPO / ".git").exists():
         _run("init", "-q")
-        _run("config", "user.email", "harness@local")
-        _run("config", "user.name", "harness")
         _run("remote", "add", "origin", url)
         print(f"  sync: initialised repo in {REPO}", flush=True)
     else:
         _run("remote", "set-url", "origin", url)
+
+    # Always set identity: a cloned repo (setup_claude_qwen.sh) has none,
+    # and `git commit` fails with "Author identity unknown".
+    _run("config", "user.email", "harness@local")
+    _run("config", "user.name", "harness")
     return True
 
 
@@ -164,7 +167,9 @@ def push_state(reason="round"):
         if not diff.stdout.strip():
             return False
         msg = f"harness: {reason} @ {time.strftime('%Y-%m-%d %H:%M:%S UTC', time.gmtime())}"
-        if _run("commit", "-q", "-m", msg).returncode != 0:
+        c = _run("commit", "-q", "-m", msg)
+        if c.returncode != 0:
+            print(f"  sync: commit failed: {c.stderr[:300]}", flush=True)
             return False
         p = _run("push", "origin", BRANCH)
         if p.returncode != 0:
