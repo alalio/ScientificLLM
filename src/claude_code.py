@@ -92,7 +92,7 @@ def ensure_llama_ready(deadline):
         print("  clearing stale GPU_BUSY", flush=True)
         GPU_BUSY.unlink(missing_ok=True)
         GPU_BUSY_JSON.unlink(missing_ok=True)
-    if not pids():
+    if not healthy():
         print("  llama-server not running; starting", flush=True)
         try:
             start()

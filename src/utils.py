@@ -2,6 +2,7 @@
 process/GPU management, llama-server control, config parsing."""
 
 import hashlib, json, os, re, shutil, signal, subprocess, sys, time
+import urllib.request
 from pathlib import Path
 
 
@@ -34,6 +35,7 @@ SELF = SRC / "harness.py"
 
 # ---- leaf paths (unchanged)
 SLOTS = STATE / "slots"
+LLAMA_SPEC = STATE / "llama.json"
 NOISE_FILE = STATE / "noise.json"
 LEDGER = STATE / "ledger.jsonl"
 HYP = STATE / "hypotheses.json"
@@ -74,7 +76,7 @@ if len(TRAIN_GPUS.split(",")) != 2:
     raise SystemExit(
         f"this lab trains on exactly 2 GPUs (DDP); HARNESS_GPUS={TRAIN_GPUS!r} has "
         f"{len(TRAIN_GPUS.split(','))} entries. Set HARNESS_GPUS=0,1 (or unset it).")
-        
+
 EDITABLE = ("config.py", "model.py", "engine.py", "data.py")
 FROZEN = {
     "DATA_DIR", "IMAGE_SIZE", "NUM_CLASSES", "TRAIN_IMAGES_PER_CLASS",
@@ -241,7 +243,7 @@ def seal_test(out):
     out = Path(out)
     if out.exists():
         (out / ".sealed").write_text("sealed\n")
-        seal_append({"out": str(out.resolve())})   
+        seal_append({"out": str(out.resolve())})
 
 
 def seal_existing():
@@ -266,29 +268,27 @@ def kill_tree(pid):
 
 
 class gpus_free:
-    """Stop llama-server to free GPU memory for training, wait until memory
-    is actually released, then restart llama-server on exit."""
+    """Save KV cache, kill llama, run training, restart llama, restore KV cache.
+
+    The swap is skipped in qwen mode — the LLM there IS llama, so it must stay
+    up (qwen trains with a smaller batch and 32k context instead of swapping).
+    """
     def __enter__(self):
-        stop()
-        # Killing the process is not enough — the driver holds the memory
-        # for a few seconds. Wait until nvidia-smi reports it free.
-        for _ in range(90):
-            r = subprocess.run(
-                ["nvidia-smi", "--query-gpu=memory.used",
-                 "--format=csv,noheader,nounits"],
-                capture_output=True, text=True)
-            used = [int(x) for x in r.stdout.split() if x.strip().isdigit()]
-            if used and all(u < 500 for u in used):
-                return self
-            time.sleep(2)
-        print("  WARNING: GPU memory not freed within 180s", flush=True)
+        self.swap = (HARNESS_ENGINE != "qwen"
+                     and bool(pids()) and LLAMA_SPEC.exists())
+        if self.swap:
+            slot("save")
+            stop()
+            time.sleep(5)
         return self
 
     def __exit__(self, *exc):
-        try:
-            start()
-        except Exception as exc:
-            print(f"  llama restart failed: {exc}", flush=True)
+        if getattr(self, "swap", False):
+            try:
+                start()
+                slot("restore")
+            except Exception as exc:
+                print(f"  llama restart/restore failed: {exc}", flush=True)
 
 
 def training_active():
@@ -311,37 +311,160 @@ def tail_log(out, n=30):
 
 # ============================== llama server ==============================
 def pids():
-    try:
-        out = subprocess.check_output(["pgrep", "-f", "llama-server"], text=True)
-        return [int(x) for x in out.split()]
-    except (subprocess.CalledProcessError, FileNotFoundError):
-        return []
+    """PIDs of running llama-server processes (via /proc/*/exe, exact match).
 
-
-def start():
-    """Start llama-server if not running. The setup script leaves it running;
-    this is a fallback for when it died between rounds."""
-    if pids():
-        return
-    print("  (llama-server not running; setup_claude_qwen.sh can restart it)", flush=True)
+    Avoids pgrep's -f substring match (which false-positives on `bash
+    setup_claude_qwen.sh` whose argv contains 'llama-server')."""
+    out = []
+    for p in Path("/proc").glob("[0-9]*"):
+        try:
+            if os.readlink(p / "exe").endswith("llama-server"):
+                out.append(int(p.name))
+        except OSError:
+            pass
+    return out
 
 
 def stop():
-    for pid in pids():
-        try:
-            os.kill(pid, signal.SIGTERM)
-        except OSError:
-            pass
+    """SIGTERM, wait up to 30s, then SIGKILL."""
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        for pid in pids():
+            try:
+                os.kill(pid, sig)
+            except ProcessLookupError:
+                pass
+        end = time.time() + 30
+        while pids() and time.time() < end:
+            time.sleep(1)
+
+
+def spec_valid():
+    """llama.json points to existing binaries and an existing model."""
+    try:
+        cmd = json.loads(LLAMA_SPEC.read_text())["cmd"]
+        if not Path(cmd[0]).exists():
+            return False
+        return "--model" not in cmd or Path(cmd[cmd.index("--model") + 1]).exists()
+    except Exception:
+        return False
+
+
+def llama_port():
+    try:
+        cmd = json.loads(LLAMA_SPEC.read_text())["cmd"]
+        if "--port" in cmd:
+            return cmd[cmd.index("--port") + 1]
+    except Exception:
+        pass
+    return "8001"
+
+
+def healthy():
+    """True if llama-server is up and answering /health."""
+    try:
+        with urllib.request.urlopen(
+                f"http://127.0.0.1:{llama_port()}/health", timeout=5) as r:
+            return b"ok" in r.read()
+    except Exception:
+        return False
 
 
 def run_setup():
-    if not LAUNCHER.exists():
-        print(f"  WARNING: launcher {LAUNCHER} missing; run setup_claude_qwen.sh first",
-              flush=True)
+    """Run setup_claude_qwen.sh. SKIP_HARNESS=1 prevents it exec'ing harness.py."""
+    setup_sh = SRC / "setup_claude_qwen.sh"
+    if not setup_sh.exists():
+        raise FileNotFoundError(f"setup script not found: {setup_sh}")
+    STATE.mkdir(parents=True, exist_ok=True)
+    with open(STATE / "setup.log", "a") as f:
+        rc = subprocess.run(
+            ["bash", str(setup_sh)],
+            env=dict(os.environ, SKIP_HARNESS="1"),
+            stdout=f, stderr=f, stdin=subprocess.DEVNULL,
+        ).returncode
+    if rc != 0:
+        raise RuntimeError(f"setup failed (rc={rc}); see {STATE / 'setup.log'}")
 
 
 def capture():
-    pass
+    """Save the running llama-server's cmdline + cwd + env to llama.json so
+    start() can restart it in seconds without re-running the whole setup."""
+    if LLAMA_SPEC.exists() and spec_valid():
+        return
+    LLAMA_SPEC.unlink(missing_ok=True)
+    if not pids():
+        run_setup()
+        end = time.time() + 600
+        while not pids() and time.time() < end:
+            time.sleep(2)
+    if not pids():
+        raise RuntimeError("llama-server is not running after setup")
+    proc = Path(f"/proc/{pids()[0]}")
+    cmd = [a.decode() for a in (proc / "cmdline").read_bytes().split(b"\0") if a]
+    cwd = os.readlink(proc / "cwd")
+    if "/" in cmd[0] and not os.path.isabs(cmd[0]):
+        cmd[0] = str(Path(cwd) / cmd[0])
+    env = dict(x.split("=", 1) for x in
+               (proc / "environ").read_bytes().decode(errors="ignore").split("\0")
+               if "=" in x)
+    LLAMA_SPEC.write_text(json.dumps({
+        "cmd": cmd, "cwd": cwd,
+        "env": {k: v for k, v in env.items()
+                if k in ("LD_LIBRARY_PATH", "CUDA_VISIBLE_DEVICES")},
+    }))
+
+
+def server():
+    """Load llama.json and inject the slot-related flags if missing."""
+    spec = json.loads(LLAMA_SPEC.read_text())
+    cmd = list(spec["cmd"])
+    for name, value in (("--slot-save-path", str(SLOTS)),
+                        ("--cache-ram", "8192"),
+                        ("--parallel", "1")):
+        if not any(a.split("=")[0] == name for a in cmd):
+            cmd += [name, value]
+    port = cmd[cmd.index("--port") + 1] if "--port" in cmd else "8001"
+    return spec, cmd, f"http://127.0.0.1:{port}"
+
+
+def slot(action):
+    """Save or restore the KV cache via llama's /slots/0 endpoint."""
+    try:
+        _, _, url = server()
+        req = urllib.request.Request(
+            f"{url}/slots/0?action={action}",
+            data=b'{"filename":"agent.bin"}',
+            headers={"Content-Type": "application/json"})
+        urllib.request.urlopen(req, timeout=120).read()
+        print(f"  slot {action}: ok", flush=True)
+    except Exception as exc:
+        print(f"  slot {action} failed: {exc}", flush=True)
+
+
+def start():
+    """Restart llama-server from llama.json — fast, preserves all flags.
+
+    Falls back to run_setup() + capture() if llama.json is missing."""
+    if not LLAMA_SPEC.exists() or not spec_valid():
+        run_setup()
+        capture()
+    stop()
+    spec, cmd, url = server()
+    SLOTS.mkdir(parents=True, exist_ok=True)
+    STATE.mkdir(parents=True, exist_ok=True)
+    env = dict(os.environ, **spec["env"])
+    with open(STATE / "llama.log", "a") as f:
+        p = subprocess.Popen(cmd, cwd=spec["cwd"], env=env,
+                             stdin=subprocess.DEVNULL, stdout=f, stderr=f,
+                             start_new_session=True)
+    end = time.time() + 900
+    while time.time() < end and p.poll() is None:
+        try:
+            urllib.request.urlopen(url + "/health", timeout=2).read()
+            print(f"  llama-server started (pid {p.pid})", flush=True)
+            return
+        except Exception:
+            time.sleep(2)
+    raise RuntimeError(f"llama-server failed to start, see {STATE / 'llama.log'}")
 
 
 def report_test():
