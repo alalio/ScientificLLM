@@ -385,8 +385,9 @@ def main():
         print(f"  initial sync failed: {exc}", flush=True)
 
     ensure_master()
+    ensure_lab_wrapper()          # ← add
     ensure_state_symlink()
-    seal_existing()                    # ← add
+    seal_existing()
     reset_if_harness_changed()
     ensure_baseline()
     init_memory()
@@ -396,6 +397,8 @@ def main():
 
     deadline = time.time() + HOURS * 3600
     (STATE / "deadline.json").write_text(json.dumps({"deadline": deadline}))
+    (ROOT / "STOP").unlink(missing_ok=True)          # ← add
+
     seen_f = STATE / "seen.json"
     seen = set(json.loads(seen_f.read_text())) if seen_f.exists() else set()
     prepared = set()
@@ -410,7 +413,11 @@ def main():
 
             if training_active():
                 d = read_json(GPU_BUSY_JSON) or {}
-                target = d.get("target", "?")
+                if not d.get("target"):
+                    # baseline or noise job in flight — no episode to prep
+                    wait_run("any", deadline - 5 * 60)
+                    continue
+                target = d["target"]
                 seed = d.get("seed", 0)
                 run_id = f"exp_{target}_s{seed}"
                 if run_id not in prepared and left > 25 * 60:

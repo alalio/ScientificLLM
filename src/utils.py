@@ -241,7 +241,7 @@ def seal_test(out):
     out = Path(out)
     if out.exists():
         (out / ".sealed").write_text("sealed\n")
-        seal_append({"out": str(out.resolve())})     # ← add this line
+        seal_append({"out": str(out.resolve())})   
 
 
 def seal_existing():

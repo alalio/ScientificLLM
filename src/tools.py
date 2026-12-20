@@ -395,17 +395,15 @@ def cmd_confirm(argv):
     ap.add_argument("--predict", default="")
     ap.add_argument("--hyp", default="")
     ap.add_argument("--seed", type=int, default=None)
-    ap.add_argument("--seeds", default="0")
+    ap.add_argument("--seeds", default="auto")
     a = ap.parse_args(argv)
-
     if a.seed is not None:
-        if a.seeds != "0":
+        if a.seeds != "auto":
             ap.error("give --seed or --seeds, not both")
         a.seeds = str(a.seed)
-    seeds = [int(s) for s in a.seeds.split(",")]
-    targets = a.targets.split(",")
     auto = a.seeds == "auto"
     seeds = [0, 1] if auto else [int(s) for s in a.seeds.split(",")]
+    targets = a.targets.split(",")
     if not a.hyp:
         a.hyp = hyp_fallback(targets[0])
     errors = []
