@@ -49,6 +49,15 @@ ATTENTION_DROPOUT, DECAY_NORM_WEIGHTS.
 - A probe is within noise if |Δval| ≤ floor. Only trust Δ > floor.
 - Multi-seed probes: the k-seed mean is compared with floor / sqrt(k).
 - `--predict` is logged and scored (direction right/WRONG).
+
+## Keeping the docs honest
+
+If you change a `lab` subcommand, a default in `src/utils.py`, a scoring rule,
+the session model, what gets pushed to GitHub, or any path/file in `Runtime/`,
+update `README.md` at the repo root in the same round. The "For Claude Code"
+section of `README.md` lists the exact triggers and rules. Do not paste metric
+numbers into `README.md` — numbers live in `facts.md`, `memory.md`,
+`NEXT.md`, and the ledger.
 """
 
 
@@ -78,6 +87,9 @@ Rules:
 - Save work in facts.md / memory.md / NEXT.md — they are what the next
   round (or a fresh session) sees.
 - Prefer `lab` commands over ad-hoc training runs.
+- Maintain README.md when you change any command, default, scoring rule,
+  session model, persistence set, or file layout. README.md is the contract
+  with future sessions; its "For Claude Code" section is the exact spec.
 """
 
 
