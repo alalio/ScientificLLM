@@ -117,16 +117,14 @@ def build_brief(deadline, rnd, window, resuming):
 
 
 # ==================================================================== QWEN / AUTOHAR ENGINE
-
-def build_qwen_system(root, gpus, out_max, mem_max):
-    """AutoHar system prompt — direct-to-Qwen, 4 tools, episodes."""
+def build_qwen_system(root, out_max, mem_max):
     return f"""You are an applied ML researcher. You act only through 4 tools: bash, read, write, edit
 (working directory {root}). Goal: find what limits this model's CIFAR-100 accuracy and fix it, with
 conclusions that survive seed noise. You work in short episodes; between episodes the harness waits
 for training, so you never wait for a run. Keep your reasoning short and act.
 
 # Rules
-- Train only with `lab confirm <N> --seed S --gpus {gpus}`; one run at a time. Launch in background
+- Train only with `lab confirm <N> --seed S` (2-GPU DDP); one run at a time. Launch in background
   with `nohup lab confirm ... > /tmp/run.log 2>&1 &`. Never run train.py or torchrun yourself,
   never touch llama-server. master/ and the current runs/ are read-only.
 - GPU memory belongs to training: every command you run yourself starts with CUDA_VISIBLE_DEVICES=""
@@ -160,10 +158,9 @@ Promotion: run `lab promote <N>` — it checks the promotion rule and prints the
 numbers (mean Δval > 0 and Δgap ≤ +0.5). Do not promote by editing master/ yourself.
 
 # lab (on PATH)
-lab status | lab new N --why W | lab confirm N --seed S --gpus G [--why W] [--predict P] [--hyp H]
+lab status | lab new N --why W | lab confirm N --seed S [--why W] [--predict P] [--hyp H]
 lab compare exp_N exp_M ... | lab diff N | lab tail N [--seed S] | lab kill N | lab promote N
 """
-
 
 def build_qwen_episode(minutes_left, budget, memory, log_tail, status, feedback, task):
     return f"""# Situation: {minutes_left} min left in the session; at most {budget} min for this episode.
@@ -193,7 +190,7 @@ _QWEN_TASKS = {
    its prediction.
 2. Rewrite facts.md (at most {mem_max} lines).
 3. If a candidate's full run qualifies under the promotion rule, run `lab promote <N>`.
-4. Launch the next run: `nohup lab confirm <N> --seed S --gpus {gpus} > /tmp/run.log 2>&1 &`
+4. Launch the next run: `nohup lab confirm <N> --seed S > /tmp/run.log 2>&1 &`
    (or a second master reference seed if master has fewer than 2 finished references). If it cannot
    finish 10 min before the session end, do not launch: create a file named STOP.
 5. Then reply with one line and no tool call: "launched <N>: <why>" or "no launch: <why>".""",

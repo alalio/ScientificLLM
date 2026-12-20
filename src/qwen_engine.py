@@ -3,17 +3,10 @@ Adapted from autohar.py to the ScientificLLM lab design."""
 
 import json, os, re, signal, subprocess, sys, time, urllib.error, urllib.request
 from pathlib import Path
-
+from utils import *
 import prompt
-from utils import (
-    W, REPO, ROOT, STATE, MASTER, SRC, TOOLS_DIR,
-    EDITABLE, TRAIN_GPUS, STATE,
-    ledger, ledger_tail, read_json, code_hash, training_active, kill_tree,
-    GPU_BUSY, GPU_BUSY_JSON, HARNESS_ENGINE,
-)
-from tools import (Job, run_jobs, COMMANDS, _resolve_gpus,
-                   cmd_confirm, cmd_promote)
-from setup import (ensure_master, ensure_baseline, init_memory,
+
+from bootstrap import (ensure_master, ensure_baseline, init_memory,
                    ensure_lab_wrapper, reset_if_harness_changed, ensure_state_symlink)
 
 
@@ -343,7 +336,7 @@ def check(kind, snap, st):
 EP_N = [0]
 
 
-def episode(kind, deadline, feedback, gpus, **ctx):
+def episode(kind, deadline, feedback, **ctx):
     left = deadline - time.time()
     budget = max(60, min(EP_MIN[kind] * 60, left - 120))
     facts = ROOT / "facts.md"
@@ -353,7 +346,7 @@ def episode(kind, deadline, feedback, gpus, **ctx):
     task = prompt.build_qwen_task(
         kind,
         new_runs=new_runs, run_min=ctx.get("run_min", 25),
-        gpus=gpus, mem_max=MEM_MAX,
+        mem_max=MEM_MAX,
         run=ctx.get("run", "?"), seed=ctx.get("seed", 0),
         eta=ctx.get("eta", "?"),
     )
@@ -364,7 +357,7 @@ def episode(kind, deadline, feedback, gpus, **ctx):
         status=status, feedback=feedback or "- none (first episode).",
         task=task,
     )
-    system = prompt.build_qwen_system(str(ROOT), gpus, OUT_MAX, MEM_MAX)
+    system = prompt.build_qwen_system(str(ROOT), OUT_MAX, MEM_MAX)
     EP_N[0] += 1
     ep_file = STATE / "episodes" / f"ep{EP_N[0]:03d}_{kind}.json"
     snap = snapshot()
@@ -390,9 +383,7 @@ def main():
     init_memory()
     ensure_llama()
 
-    gpu_ids = TRAIN_GPUS.split(",")
-    gpus = "2" if len(gpu_ids) >= 2 else "1"
-    log(f"qwen engine: gpus={gpus} ctx={CTX}")
+    log(f"qwen engine: train GPUs={TRAIN_GPUS} ctx={CTX}")
 
     deadline = time.time() + HOURS * 3600
     seen_f = STATE / "seen.json"
@@ -414,7 +405,7 @@ def main():
                 run_id = f"exp_{target}_s{seed}"
                 if run_id not in prepared and left > 25 * 60:
                     prepared.add(run_id)
-                    feedback = episode("prepare", deadline, feedback, gpus,
+                    feedback = episode("prepare", deadline, feedback,
                                        run=target, seed=seed, eta="?")
                     _push_safe(reason=f"episode_{EP_N[0]}_prepare")
                 else:
@@ -423,14 +414,14 @@ def main():
 
             # nothing running → decide
             new = [r for r in finished_runs() if r not in seen]
-            run_min = 25 if gpus == "2" else 45
+            run_min = 25 if len(TRAIN_GPUS.split(",")) >= 2 else 45 
             if left < (run_min + 12) * 60:
-                episode("final", deadline, feedback, gpus,
+                episode("final", deadline, feedback,
                         new_runs=", ".join(new) or "none")
                 _push_safe(reason="session_end")
                 break
 
-            feedback = episode("decide", deadline, feedback, gpus,
+            feedback = episode("decide", deadline, feedback, 
                                new_runs=", ".join(new) or "none",
                                run_min=run_min)
             _push_safe(reason=f"episode_{EP_N[0]}_decide")

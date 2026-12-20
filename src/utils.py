@@ -63,6 +63,11 @@ SIGMA_UB80 = {3: 2.5, 4: 2.0, 5: 1.7, 6: 1.5, 7: 1.4, 8: 1.3, 10: 1.2}
 
 # ====================== experiment mgmt ======================
 TRAIN_GPUS = os.environ.get("HARNESS_GPUS", "0,1")
+if len(TRAIN_GPUS.split(",")) != 2:
+    raise SystemExit(
+        f"this lab trains on exactly 2 GPUs (DDP); HARNESS_GPUS={TRAIN_GPUS!r} has "
+        f"{len(TRAIN_GPUS.split(','))} entries. Set HARNESS_GPUS=0,1 (or unset it).")
+        
 EDITABLE = ("config.py", "model.py", "engine.py", "data.py")
 FROZEN = {
     "DATA_DIR", "IMAGE_SIZE", "NUM_CLASSES", "TRAIN_IMAGES_PER_CLASS",
@@ -362,7 +367,7 @@ def progress_mark():
 
 
 # src/utils.py — add at the bottom
-def _load_sid():
+def load_sid():
     p = STATE / "session.json"
     if p.exists():
         try:
@@ -371,12 +376,12 @@ def _load_sid():
             return None
     return None
 
-def _save_sid(sid):
+def save_sid(sid):
     if sid:
         (STATE / "session.json").write_text(
             json.dumps({"sid": sid, "ts": int(time.time())}))
 
-def _push_safe(reason):
+def push_safe(reason):
     try:
         import sync
         sync.push_state(reason=reason)

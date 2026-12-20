@@ -1,0 +1,14 @@
+# Runtime — excluded by default; sync.py force-adds only what must survive.
+Runtime/**
+
+# Never pushed anywhere
+*.pt
+*.gguf
+*.tar.gz
+*.log
+
+# Outside the repo, but be defensive
+cifar-100-python/
+**/__pycache__/
+*.pyc
+.ipynb_checkpoints/

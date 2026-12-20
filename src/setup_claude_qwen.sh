@@ -55,7 +55,7 @@ EOF
 
 case "$PRESET" in
   qwen3.6)
-    REPO="unsloth/Qwen3.6-35B-A3B-GGUF"
+    HF_REPO="unsloth/Qwen3.6-35B-A3B-GGUF"
     INCLUDE="Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf"    # 22.4 GB
     PATTERN="Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf"
     NEED_GB=30
@@ -64,7 +64,7 @@ case "$PRESET" in
     SAMPLING=(--temp 0.6 --top-p 0.95 --top-k 20 --min-p 0.0)
     ;;
   qwen3.8)
-    REPO="unsloth/Qwen3.8-27B-GGUF"
+    HF_REPO="unsloth/Qwen3.8-27B-GGUF"
     INCLUDE="Qwen3.8-27B-UD-Q4_K_XL.gguf"       # 17.7 GB
     PATTERN="Qwen3.8-27B-UD-Q4_K_XL.gguf"
     NEED_GB=24
@@ -73,7 +73,7 @@ case "$PRESET" in
     SAMPLING=(--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0)
     ;;
   qwen4)
-    REPO="unsloth/Qwen4-35B-A3B-GGUF"
+    HF_REPO="unsloth/Qwen4-35B-A3B-GGUF"
     INCLUDE="UD-IQ4_XL/*"                       # ~32 GB download, ~20.5 GB resident
     PATTERN="*UD-IQ4_XL-00001-of-*.gguf"
     NEED_GB=34
@@ -95,7 +95,6 @@ esac
 # Clone/fetch ScientificLLM so that state from the previous session is
 # restored BEFORE the rest of setup runs. This makes claude/llama-server
 # reuse hit (skip rebuild) and the harness resume (skip baseline/noise).
-REPO="${REPO:-/kaggle/working/ScientificLLM}"
 if [ -n "${GITHUB_REMOTE:-}" ]; then
   URL="$GITHUB_REMOTE"
   if [ -n "${GITHUB_TOKEN:-}" ] && [[ "$URL" != *"@"* ]]; then
@@ -181,9 +180,9 @@ usable "$SERVER" || die "llama-server does not run. Retry with FRESH=1."
 
 # ---------------------------------------------------------------- model
 if [ -z "$HAVE_MODEL" ]; then
-  log "Downloading $REPO"
+  log "Downloading $HF_REPO"
   pip install -q -U huggingface_hub
-  hf download "$REPO" --include "$INCLUDE" --local-dir "$WORK/models/$PRESET"
+  hf download "$HF_REPO" --include "$INCLUDE" --local-dir "$WORK/models/$PRESET"
 fi
 MODEL=$(find "$WORK/models/$PRESET" -name "$PATTERN" -print -quit)
 [ -n "$MODEL" ] || die "Model file not found. Check the file list on huggingface.co/$REPO"

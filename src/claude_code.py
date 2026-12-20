@@ -4,12 +4,12 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import prompt
-from utils import (..., _load_sid, _save_sid, _push_safe)     # ← from utils
+from utils import *     # ← from utils
 
 from profiler import Profiler, make_view, pump
-from tools import (Job, run_jobs, reconcile_probes, measure_noise, COMMANDS,
-                   _load_sid, _save_sid, _push_safe)
-from setup import (ensure_master, ensure_baseline, ensure_noise, init_memory,
+from tools import (Job, run_jobs, reconcile_probes, measure_noise, COMMANDS)
+
+from bootstrap import (ensure_master, ensure_baseline, ensure_noise, init_memory,
                    ensure_lab_wrapper, reset_if_harness_changed, ensure_state_symlink)
 
 # --- from old claude.py ---
@@ -113,7 +113,9 @@ def session_loop(deadline, settings):
     max_tools = None if single else ROUND_TOOLS
     wall_s = None if single else ROUND_WALL_S
     stale = rnd = window = 0
-    sid = None
+    sid = load_sid()
+    if sid:
+        print(f"  resuming session {sid[:8]}…", flush=True)
     last_res = None
     while (time.time() < deadline - 600 and stale < ROUND_MAX_STALE
            and not (ROOT / "STOP").exists()):
@@ -129,9 +131,7 @@ def session_loop(deadline, settings):
                 reset_reason = f"ctx={last_res.last_ctx}>{CTX_RESET_THRESHOLD}"
             if reset_reason:
                 print(f"  conversation reset after {window} round(s) ({reset_reason})", flush=True)
-                sid = _load_sid()
-                if sid:
-                    print(f"  resuming session {sid[:8]}…", flush=True)
+                sid = None
                 window = 0
             elif last_res is not None:
                 print(f"  keeping conversation warm past {window} rounds "
@@ -154,14 +154,14 @@ def session_loop(deadline, settings):
         else:
             if res.session_id and res.session_id != sid:
                 sid = res.session_id
-                _save_sid(sid)
+                save_sid(sid)
         changed = progress_mark() != before
         stale = 0 if changed else stale + 1
         print(f"claude exited rc={res.rc} subtype={res.subtype or '-'} turns={res.turns} "
               f"changed={changed} stale={stale}", flush=True)
         last_res = res
         if changed:
-            _push_safe(reason=f"round_{rnd}")
+            push_safe(reason=f"round_{rnd}")
     print("session finished", flush=True)
 
 
@@ -225,6 +225,6 @@ def main():
     finally:
         stop()
         report_test()
-        _push_safe(reason="session_end")
+        push_safe(reason="session_end")
 
  

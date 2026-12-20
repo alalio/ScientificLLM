@@ -11,11 +11,10 @@ from utils import *
 # ============================== Job / run_jobs ==============================
 class Job:
     def __init__(self, name, code_dir, out_dir, env, kill_ref=None,
-                 gpus=None, target=None, seed=None):
+                 target=None, seed=None):
         self.name, self.code_dir, self.out, self.env = name, Path(code_dir), Path(out_dir), env
         self.kill_ref = kill_ref
-        self.gpus = gpus
-        self.target = target          # "5" for exp_5, "master"
+        self.target = target
         self.seed = seed
         self.proc, self.rc, self.killed, self.logf = None, None, False, None
         self.t0, self.dur = None, None
@@ -71,19 +70,9 @@ class Job:
                     + ", ".join(f"-{g:.1f}" for g in gaps) + " pts vs master")
         return None
 
+ 
 
-def _resolve_gpus(g):
-    """'1'/'2' (autohar style) or '0'/'0,1' → CUDA_VISIBLE_DEVICES string."""
-    if not g:
-        return TRAIN_GPUS
-    g = str(g).strip()
-    if g in ("1", "2", "3", "4"):
-        return ",".join(str(i) for i in range(int(g)))
-    return g
-
-
-def run_jobs(jobs, gpus=None):
-    gpus = _resolve_gpus(gpus) or TRAIN_GPUS
+def run_jobs(jobs):
     signal.signal(signal.SIGTERM, lambda *_: sys.exit("interrupted"))
     STATE.mkdir(parents=True, exist_ok=True)
     GPU_BUSY.write_text(str(os.getpid()))
@@ -98,13 +87,12 @@ def run_jobs(jobs, gpus=None):
                               f"{', '.join(x.name for x in jobs[i:])}", flush=True)
                         break
                     current = j
-                    # metadata for `lab status` / `lab wait` / `lab kill`
                     GPU_BUSY_JSON.write_text(json.dumps({
                         "pid": os.getpid(), "name": j.name,
                         "target": j.target, "seed": j.seed,
-                        "gpus": gpus, "started": time.time(),
+                        "gpus": TRAIN_GPUS, "started": time.time(),
                     }))
-                    j.launch(gpus)
+                    j.launch(TRAIN_GPUS)
                     while True:
                         time.sleep(10)
                         if j.proc.poll() is not None:
@@ -134,9 +122,8 @@ def run_jobs(jobs, gpus=None):
         for j in jobs:
             if j.dur is not None:
                 f.write(json.dumps({"dur": round(j.dur, 1), "job": j.name,
-                                    "gpus": gpus, "rc": j.rc, "killed": j.killed}) + "\n")
+                                    "gpus": TRAIN_GPUS, "rc": j.rc, "killed": j.killed}) + "\n")
     return jobs
-
 
 # ============================== probe helpers ==============================
 def probe_env(frm, epochs, seed, overrides):
@@ -199,7 +186,6 @@ def print_rows(rows):
 def cmd_probe(argv):
     ap = argparse.ArgumentParser(prog="probe")
     ap.add_argument("target")
-    ap.add_argument("--gpus", default=None, help="1|2 (override HARNESS_GPUS)")
     ap.add_argument("--why", required=True)
     ap.add_argument("--predict", required=True)
     ap.add_argument("--hyp", required=True)
@@ -259,8 +245,7 @@ def cmd_probe(argv):
         if ctrl_job:
             jobs_to_run.append(ctrl_job)
         cand_out = probe_dir / f"{name}_s{s}"
-        gpus_str = _resolve_gpus(a.gpus)
-        cand = Job(name, code_dir_of(t), cand_out, probe_env(a.frm, a.epochs, s, overrides), target=str(t), seed=s, gpus=gpus_str)
+        cand = Job(name, code_dir_of(t), cand_out, probe_env(a.frm, a.epochs, s, overrides), target=str(t), seed=s)
         cand_jobs.append((s, cand))
         jobs_to_run.append(cand)
 
@@ -271,10 +256,10 @@ def cmd_probe(argv):
     ledger({"kind": "probe_started", **rec})
 
     print(f"PRECHECK OK. probe {pid}: branch epoch {a.frm}, {a.epochs} epochs, seeds {seeds}, "
-          f"GPUs {TRAIN_GPUS}, control "
-          f"{'cached' if all(v[1] is None for v in ctrl_cached.values()) else 'runs first'}",
-          flush=True)
-    run_jobs(jobs_to_run, gpus=gpus_str)
+      f"GPUs {TRAIN_GPUS}, control "
+      f"{'cached' if all(v[1] is None for v in ctrl_cached.values()) else 'runs first'}",
+      flush=True)
+    run_jobs(jobs_to_run)
 
     floor = noise_floor()
     pred = predicted_value(a.predict)
@@ -374,13 +359,13 @@ def grey_zone(rec, thr):
     return 0 < d < thr
 
 
-def confirm_run(t, s, a, master_m, gpus_override=None):
+def confirm_run(t, s, a, master_m):
     mf, mgap = master_m.get("final_val_acc"), tail_gap(master_m)
     j = Job(f"exp_{t} seed {s}", code_dir_of(t), code_dir_of(t) / "runs" / f"full_s{s}",
             {"HARNESS_SEED": str(s)},
             kill_ref=master_m.get("curve_val_acc"),
-            target=str(t), seed=s, gpus=gpus_override)
-    run_jobs([j], gpus=gpus_override)
+            target=str(t), seed=s)
+    run_jobs([j])
     m = read_json(j.out / "metrics.json") or {}
     status = "killed" if j.killed else (
         "done" if m.get("epochs_done") == EPOCHS and j.rc == 0 else "crashed")
@@ -412,7 +397,6 @@ def cmd_confirm(argv):
     ap.add_argument("--seeds", default="auto")
     ap.add_argument("--seed", type=int, default=None,
                     help="single seed (shortcut for --seeds)")
-    ap.add_argument("--gpus", default=None, help="1|2 (override HARNESS_GPUS)")
     a = ap.parse_args(argv)
     if a.seed is not None:
         if a.seeds != "auto":
@@ -442,14 +426,12 @@ def cmd_confirm(argv):
         sys.exit(1)
 
     master_m = read_json(MASTER / "run" / "metrics.json") or {}
-    thr = full_run_threshold()
-    gpus_str = _resolve_gpus(a.gpus)
-    print(f"PRECHECK OK. {len(seeds)} seed(s) on GPUs {gpus_str}; "
-          f"early kill if {KILL_PATIENCE} epochs below master by > {KILL_MARGIN}…",
-          flush=True)
+    print(f"PRECHECK OK. {len(seeds)} seed(s) on GPUs {TRAIN_GPUS}; "
+      f"early kill if {KILL_PATIENCE} epochs below master by > {KILL_MARGIN}…",
+      flush=True)
     for t in targets:
         for s in seeds:
-            rec = confirm_run(t, s, a, master_m, gpus_override=gpus_str)
+            rec = confirm_run(t, s, a, master_m)
             if auto and s == seeds[0] and not grey_zone(rec, full_run_threshold()):
                 print(f"seed 0 decides it; no second seed.")
                 break
@@ -751,8 +733,9 @@ def cmd_kill(argv):
     """Kill the running training (or a specific target)."""
     ap = argparse.ArgumentParser(prog="kill")
     ap.add_argument("target", nargs="?", default="any")
+    ap.add_argument("--all", action="store_true", help="kill whatever is running")
     a = ap.parse_args(argv)
-    if a.target == "--all":
+    if a.all:
         if training_active() and GPU_BUSY.exists():
             try:
                 kill_tree(int(GPU_BUSY.read_text().strip()))
