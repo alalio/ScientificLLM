@@ -5,6 +5,7 @@ import json, os, re, signal, subprocess, sys, time, urllib.error, urllib.request
 from pathlib import Path
 from utils import *
 import prompt
+import sync                          # ← add
 
 from bootstrap import (ensure_master, ensure_baseline, init_memory,
                    ensure_lab_wrapper, reset_if_harness_changed, ensure_state_symlink)
@@ -43,7 +44,8 @@ def start_llama():
     setup_sh = SRC / "setup_claude_qwen.sh"
     with open(STATE / "setup.log", "a") as f:
         rc = subprocess.run(["bash", str(setup_sh)],
-                            env=dict(os.environ, CTX=str(CTX), PORT=PORT),
+                            env=dict(os.environ, CTX=str(CTX), PORT=PORT,
+                                     SKIP_HARNESS="1"),     # ← add this
                             stdout=f, stderr=f, stdin=subprocess.DEVNULL).returncode
     if rc != 0 or not healthy():
         raise RuntimeError(f"setup failed (rc={rc}); see {STATE / 'setup.log'}")
@@ -374,12 +376,20 @@ def episode(kind, deadline, feedback, **ctx):
 # ============================== main ==============================
 def main():
     (STATE / "episodes").mkdir(parents=True, exist_ok=True)
+
+    # Pull durable state BEFORE ensure_master / ensure_baseline so they see it
+    # and skip baseline retraining + noise measurement.
+    try:
+        sync.ensure_repo()
+        sync.pull_state()
+    except Exception as exc:
+        print(f"  initial sync failed: {exc}", flush=True)
+
     ensure_master()
     ensure_lab_wrapper()
     ensure_state_symlink()
     reset_if_harness_changed()
     ensure_baseline()
-    # NOTE: ensure_noise() skipped for qwen engine — autohar uses its own seed-spread heuristic.
     init_memory()
     ensure_llama()
 
@@ -407,7 +417,7 @@ def main():
                     prepared.add(run_id)
                     feedback = episode("prepare", deadline, feedback,
                                        run=target, seed=seed, eta="?")
-                    _push_safe(reason=f"episode_{EP_N[0]}_prepare")
+                    push_safe(reason=f"episode_{EP_N[0]}_prepare")
                 else:
                     wait_run(str(target), deadline - 5 * 60)
                 continue
@@ -418,13 +428,13 @@ def main():
             if left < (run_min + 12) * 60:
                 episode("final", deadline, feedback,
                         new_runs=", ".join(new) or "none")
-                _push_safe(reason="session_end")
+                push_safe(reason="session_end")
                 break
 
             feedback = episode("decide", deadline, feedback, 
                                new_runs=", ".join(new) or "none",
                                run_min=run_min)
-            _push_safe(reason=f"episode_{EP_N[0]}_decide")
+            push_safe(reason=f"episode_{EP_N[0]}_decide")
             seen.update(new)
             seen_f.write_text(json.dumps(sorted(seen)))
         log("session finished")
@@ -433,7 +443,7 @@ def main():
         try:
             subprocess.run([PY, str(SRC / "harness.py"), "kill", "--all"],
                            cwd=ROOT, timeout=30)
-            _push_safe(reason="session_end")            # ← even on crash/timeout
+            push_safe(reason="session_end")            # ← even on crash/timeout
         except Exception:
             pass
 

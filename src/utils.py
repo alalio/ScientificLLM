@@ -48,9 +48,16 @@ SEALED = STATE / ".sealed"
 # base dir. These are the .py files the agent must not edit.
 # src/utils.py
 HARNESS_FILES = (
-    "harness.py", "utils.py", "prompt.py", "profiler.py",
-    "claude_code.py", "qwen_engine.py", "setup.py",
-    "tools.py", "sync.py", "promote.py",
+    "harness.py",
+    "utils.py",
+    "prompt.py",
+    "profiler.py",
+    "claude_code.py",
+    "qwen_engine.py",
+    "bootstrap.py",
+    "tools.py",
+    "sync.py",
+    "promote.py",
     "setup_claude_qwen.sh",
 )
 
@@ -76,8 +83,7 @@ FROZEN = {
     "LABEL_SMOOTHING", "STOCHASTIC_DEPTH", "MLP_DROPOUT", "ATTENTION_DROPOUT",
     "DECAY_NORM_WEIGHTS",
 }
-HARNESS_FILES = ("harness.py", "utils.py", "prompt.py", "profiler.py",
-                 "claude.py", "tools.py", "promote.py")
+
 
 # ====================== promotion / kill ======================
 GAP_TOL = 0.5

@@ -2,10 +2,9 @@
 import json, os, subprocess, sys, threading, time
 from pathlib import Path
 from types import SimpleNamespace
-
 import prompt
-from utils import *     # ← from utils
-
+import sync
+from utils import *
 from profiler import Profiler, make_view, pump
 from tools import (Job, run_jobs, reconcile_probes, measure_noise, COMMANDS)
 
@@ -55,7 +54,6 @@ def run_claude(cmd, deadline, max_tools=None, wall_s=None):
 def write_settings():
     settings = STATE / "settings.json"
     ms = "10800000"
-    code_files = [W / f for f in HARNESS_FILES]
     deny = ["Read(**/dynamics.jsonl)",
             "Read(**/.sealed/**)",
             "Read(**/analysis/master_run.json)",
@@ -64,6 +62,7 @@ def write_settings():
             "Edit(**/train.py)", "Edit(**/analyze.py)",
             f"Edit({SRC}/**)",
             "Edit(**/.sealed/**)", "Write(**/.sealed/**)"]
+    code_files = [SRC / f for f in HARNESS_FILES]
     for p in code_files:
         deny += [f"Read({p})", f"Edit({p})", f"Write({p})"]
     settings.write_text(json.dumps({

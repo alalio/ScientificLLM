@@ -185,7 +185,7 @@ if [ -z "$HAVE_MODEL" ]; then
   hf download "$HF_REPO" --include "$INCLUDE" --local-dir "$WORK/models/$PRESET"
 fi
 MODEL=$(find "$WORK/models/$PRESET" -name "$PATTERN" -print -quit)
-[ -n "$MODEL" ] || die "Model file not found. Check the file list on huggingface.co/$REPO"
+[ -n "$MODEL" ] || die "Model file not found. Check the file list on huggingface.co/$HF_REPO"
 log "Using model: $MODEL"
 
 # ---------------------------------------------------------------- Claude Code
