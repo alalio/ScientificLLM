@@ -74,8 +74,8 @@ case "$PRESET" in
     ;;
   qwen4)
     HF_REPO="unsloth/Qwen4-35B-A3B-GGUF"
-    INCLUDE="UD-IQ4_XL/*"                       # ~32 GB download, ~20.5 GB resident
-    PATTERN="*UD-IQ4_XL-00001-of-*.gguf"
+    INCLUDE="UD-Q4_K_XL/*"                       # ~32 GB download, ~20.5 GB resident
+    PATTERN="*UD-Q4_K_XL-00001-of-*.gguf"
     NEED_GB=34
     CTX="${CTX:-262144}"
     EXTRA=()
