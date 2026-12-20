@@ -19,12 +19,12 @@ def ensure_master():
         shutil.move(str(ROOT), str(old))
         print(f"old lab layout moved to {old}")
     ROOT.mkdir(parents=True, exist_ok=True)
-    if not MASTER.exists():
-        MASTER.mkdir(parents=True)
-        for f in EDITABLE:
-            src = MASTER_SRC / f
-            if src.exists():
-                shutil.copy(src, MASTER / f)
+    MASTER.mkdir(parents=True, exist_ok=True)
+    for f in tuple(EDITABLE) + ("train.py", "analyze.py"):
+        src = MASTER_SRC / f
+        if src.exists() and not (MASTER / f).exists():
+            shutil.copy(src, MASTER / f)
+            print(f"  restored missing master/{f}", flush=True)
     restore_owned(MASTER)
     CODE_MAP.write_text(gen_code_map(MASTER))
 
