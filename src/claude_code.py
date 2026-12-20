@@ -227,7 +227,7 @@ def main():
                            cwd=ROOT, timeout=30)
         except Exception as exc:
             print(f"  kill --all failed: {exc}", flush=True)
-         stop()
-         report_test()
-         push_safe(reason="session_end")
+        stop()
+        report_test()
+        push_safe(reason="session_end")
  
