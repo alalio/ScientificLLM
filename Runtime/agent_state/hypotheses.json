@@ -16,8 +16,15 @@
  {
   "id": "H3",
   "claim": "Earlier LR peak (PCT_START 0.3->0.2, peak ep8 vs ep12) gives more annealing epochs (32 vs 28); since val is still rising at ep40, longer decay raises final val_acc by +0.3 to +0.8 while the shorter high-LR phase keeps delta_gap <= +0.5",
-  "status": "open",
+  "status": "refuted",
   "ledger": [],
   "created": 1797878284
+ },
+ {
+  "id": "H4",
+  "claim": "Cooler attention (ATTN_SCALE_BY_HEAD_DIM False = feat_dim^-0.5, ~2x softer than head_dim^-0.5) improves generalisation for a model at its fit-limited val ceiling: delta_val >= +0.3 with delta_gap <= +0.2",
+  "status": "open",
+  "ledger": [],
+  "created": 1797879854
  }
 ]

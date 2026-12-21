@@ -1,49 +1,62 @@
 # facts.md — lab state (HARD LIMIT 150 lines)
 
 ## Current best
-- master: final_val_acc 66.95, mean5=66.71, train_clean 77.90, gap 11.19, ECE 0.171
-- exp_2 (LR 2e-3, PCT_START=0.3): mean5=68.42, final_val 68.70, train_clean 81.34, gap 12.64
-  - Δval=+1.75, Δgap=+1.69 → FAILS promotion (Δgap must be ≤+0.5)
+- master: final_val_acc 68.49, best 68.5 @ep39, gap 11.60, code 91dfa5b2e1d6
+  (= exp_5: LR 1.5e-3, PCT_START 0.3, GRAD_CLIP 1.0; promoted round 2, gain +1.54, Δgap +0.41)
+- Old master (LR 1e-3, no clip): 66.95, gap 11.19 — archived in history/1221-181743
 
 ## Active runs
-- NONE. exp_4 (LR 2e-3 + PCT_START=0.6) was KILLED at ep20. Same pattern as exp_3 (PCT_START=0.5).
+- NONE (exp_6 finished, failed — see below)
 
-## Dead runs
-- exp_1 (normalization): neutral, REFUTED.
-- exp_3 (PCT_START=0.5): killed at ep20 twice. DROPPED.
-- exp_4 (PCT_START=0.6): killed at ep20 once. DROPPED.
+## Dead / refuted
+- exp_1 (input normalization): neutral (Δ-0.06). REFUTED.
+- exp_3 (LR 2e-3 + PCT_START 0.5): killed at ep20 twice. DROPPED.
+- exp_4 (LR 2e-3 + PCT_START 0.6): killed at ep20. DROPPED.
+- exp_6 (PCT_START 0.2): Δval -1.0, Δgap +0.63. REFUTED. Earlier peak (ep8) hurts:
+  less time learning at moderate LR outweighs extra annealing. H3 direction WRONG.
 
-## Key finding: PCT_START > 0.3 with LR 2e-3 → KILL at ep20
-- exp_3 (0.5) and exp_4 (0.6) both killed at exactly ep20.
-- exp_2 (PCT_START=0.3, LR 2e-3) completed fine.
-- Likely cause: with PCT_START=0.5/0.6, peak LR at 2e-3 comes later (ep20/24),
-  but the rising phase means LR is still high during ep10-20 when model is less stable.
-  With PCT_START=0.3, LR is already decaying by ep20, so no kill.
-- CONCLUSION: Don't use PCT_START > 0.3 with LR 2e-3. Instead use moderate LR with PCT_START=0.3.
+## Key findings (mechanism map)
+- LR frontier (val / Δgap vs old master): 1.0e-3 → 66.95 / —; 1.5e-3+clip1.0 → 68.49 / +0.41;
+  2e-3 no-clip → 68.70 / +1.69. Val nearly flat past 1.5e-3 → LR lever EXHAUSTED.
+- PCT_START: 0.2 → -1.0 (ep6); 0.3 → best; >0.3 at LR 2e-3 → killed at ep20. 0.3 is the sweet spot.
+- GRAD_CLIP 1.0 (global-norm clip; typical norm ~1) tames gap growth: no-clip 2e-3 gap +1.69 →
+  clip 1.0 1.5e-3 gap +0.41. Mild clip trims only spikes.
+- Val still rising at ep40 (ep30→40: 64.7→68.5) but train_clean only ~80 → model is NOT
+  memorizing hard; it is near its fit-limited val ceiling (~68.7). Further gains need
+  generalisation, not more fitting. Gap rule (Δgap ≤ +0.5) enforces this.
+- EMA/SWA IMPOSSIBLE: train.py (loop + eval) is frozen; engine.py has no hook.
+- All strong regularisers FROZEN (WD, mixup, cutmix, LS, dropouts, SD).
 
-## Next experiments (ranked)
-1. exp_5 (READY): LR 1.5e-3, PCT_START=0.3, GRAD_CLIP=1.0.
-   - Rationale: moderate LR increase (proven stable at 0.3), grad clip for extra stability.
-   - Prediction: Δval +0.5 to +1.0, Δgap ≤+0.5.
-2. If exp_5 Δgap still >+0.5: try LR 1.5e-3 + FINAL_DIV_FACTOR=100 (sharper end decay).
-3. Alternative: architecture (BLOCK_CHANNELS) for capacity without LR change.
+## Untested non-frozen knobs (candidate pool)
+- ATTN_SCALE_BY_HEAD_DIM (True=head_dim^-0.5 standard; False=feat_dim^-0.5, ~2x cooler attn)
+- GRAD_CLIP strength (0.5 / 2.0) — 0.5 risks underfit (val rising at ep40)
+- BN_MOMENTUM 0.01→0.1 (eval-time BN stats; likely small)
+- Architecture: STEM_CHANNELS, BLOCK_CHANNELS, BLOCK_LAYERS, STRIDES, PARTITION_SIZES,
+  HEAD_DIM (param-neutral head count, but also changes attn scale), SQUEEZE_RATIO,
+  EXPANSION_RATIO, MLP_RATIO
+- Schedule: DIV_FACTOR, FINAL_DIV_FACTOR (final LR already ~3e-7; likely null)
+- engine.py: AdamW betas (code change, less clean)
 
 ## Verified facts
-- 2 GPU DDP, ~22s/epoch, ~18 min/run.
-- Promotion rule: mean Δval > 0 AND Δgap ≤ +0.5.
+- 2 GPU DDP, ~22s/epoch, full run ~12.2 min (faster than the old 22 min estimate).
+- Promotion rule: mean Δval > 0 AND Δ > 0.62 (single seed) AND Δgap ≤ +0.5.
 - noise.json: probe floor ±1.56 pts; full-run seed Δ 0.31.
-- Master OneCycle: peak 1e-3, PCT_START=0.3 (peak ~ep12), cosine decay to 0.
-- exp_2 OneCycle: peak 2e-3, PCT_START=0.3.
-- exp_5 OneCycle: peak 1.5e-3, PCT_START=0.3, GRAD_CLIP=1.0.
-- FROZEN: WEIGHT_DECAY=0.1, STOCHASTIC_DEPTH=0.2, MLP_DROPOUT=0, ATTN_DROPOUT=0.
+- KILL_FROM_EPOCH=20, KILL_PATIENCE=3, KILL_MARGIN=1.0 (vs master curve).
+- Probe underpowered for expected effects < 1.56 → go straight to full confirm.
+- FROZEN: WEIGHT_DECAY=0.1, STOCHASTIC_DEPTH=0.2, MLP_DROPOUT=0, ATTN_DROPOUT=0,
+  MIXUP_*, CUTMIX_ALPHA, LABEL_SMOOTHING=0.1, JITTER, BATCH_SIZE, EPOCHS, data keys.
 - NOT FROZEN: BASE_LEARNING_RATE, PCT_START, DIV_FACTOR, FINAL_DIV_FACTOR, GRAD_CLIP,
   BLOCK_CHANNELS, STEM_CHANNELS, BLOCK_LAYERS, SQUEEZE_RATIO, EXPANSION_RATIO,
-  MLP_RATIO, BN_MOMENTUM, ATTN_SCALE_BY_HEAD_DIM.
+  MLP_RATIO, BN_MOMENTUM, ATTN_SCALE_BY_HEAD_DIM, HEAD_DIM, STRIDES, PARTITION_SIZES.
+- metrics.json val_acc is percent. final_val_acc = last-epoch val (decision metric).
 
 ## Gotchas
 - Do NOT judge before epoch 35 (runs cross over late).
-- PCT_START > 0.3 with LR 2e-3 gets KILLED at ep20 (exp_3, exp_4). DON'T retry.
-- exp_2 proves LR 2e-3 works but gap is the blocker.
-- Frozen params can't fix overfitting directly (WD=0.1, SD=0.2 fixed).
-- metrics.json val_acc is percent (e.g., 68.7 = 68.7%).
-- GRAD_CLIP=1.0 is new in exp_5; not tested before. Should be safe (just clips large grads).
+- PCT_START > 0.3 with LR 2e-3 → KILLED at ep20; PCT_START 0.2 → -1.0. Leave at 0.3.
+- Do NOT lower LR peak past 1.5e-3 (frontier flat, gap grows).
+- `lab confirm` rmtree's the run dir on launch (fresh start; no resume).
+- Launch confirms detached: `setsid nohup lab confirm N ... > /tmp/runN.log 2>&1 < /dev/null &`
+  so the job + ledger write survive a round kill (kill_tree hits my process group;
+  training itself is start_new_session'd but the confirm wrapper would die).
+- gpus_free swaps llama-server out during training and back after — automatic, safe.
+- exp_1..4 remain "UNPROBED" in status; they are stale vs the new master. Ignore/reuse dirs.

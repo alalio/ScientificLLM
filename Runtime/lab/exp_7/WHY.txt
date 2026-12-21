@@ -1,0 +1,1 @@
+ATTN_SCALE_BY_HEAD_DIM True->False: attention scale feat_dim^-0.5 (~2x cooler than head_dim^-0.5). Softer attention = less overfitting to sharp attention patterns; a generalisation lever for a model at its fit-limited val ceiling (~68.7). Does not slow optimisation (unlike stronger grad clip).

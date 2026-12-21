@@ -27,3 +27,26 @@
 - Rationale: exp_2 (LR 2e-3) completed fine with PCT_START=0.3 but overfit. 1.5e-3 is intermediate; GRAD_CLIP adds stability.
 - Prediction: Δval +0.5 to +1.0, Δgap ≤+0.5 (promotion-eligible).
 - Status: PRE-REGISTERED. Launch when GPUs free.
+
+## exp_5: LR 1.5e-3 + PCT_START 0.3 + GRAD_CLIP 1.0 (PROMOTED)
+- Prediction (H2): Δval +0.5..+1.0, Δgap ≤ +0.5. Actual: Δval +1.54, Δgap +0.41. Direction RIGHT, magnitude UNDER.
+- Mechanism: moderate LR gain (exp_2's +1.75 came with gap +1.69; at 1.5e-3 the val gain
+  nearly persists but the gap stays inside tolerance — clip 1.0 + moderate LR = flat-minima regime).
+- Promoted round 2: master 66.95 → 68.49. Old master archived history/1221-181743.
+
+## exp_6: PCT_START 0.3 → 0.2 (REFUTED)
+- Prediction (H3): +0.5 ("val still rising at ep40 → more annealing epochs → higher final val").
+  Actual: Δval -1.0, Δgap +0.63. Direction WRONG.
+- Lesson: the late-epoch val rise is convergence under the STANDARD schedule shape, not evidence
+  that an earlier peak helps. Peak at ep8 leaves less time learning at moderate LR; the model
+  ends worse AND overfits more (gap +0.63). PCT_START=0.3 is a genuine sweet spot
+  (0.2 → -1.0; >0.3 at 2e-3 → killed). Do not touch PCT_START again.
+
+## Mechanism map after round 3
+- Exhausted: LR magnitude (flat past 1.5e-3), PCT_START (0.3 optimal), input normalization (neutral).
+- Blocked: EMA/SWA (train.py frozen), all strong regularisers (frozen), longer training (EPOCHS frozen).
+- Model state: train_clean ~80 (not memorising), val ceiling from fitting ~68.7 → next gains must
+  come from generalisation/inductive bias, and the Δgap ≤ +0.5 rule enforces exactly that.
+- Candidate pool (untested): ATTN_SCALE_BY_HEAD_DIM False (2x cooler attention), GRAD_CLIP 0.5/2.0,
+  BN_MOMENTUM 0.1, HEAD_DIM 16 (param-neutral, scale-confounded), modest BLOCK/STEM capacity,
+  SQUEEZE_RATIO, EXPANSION/MLP_RATIO, AdamW betas via engine.py.
