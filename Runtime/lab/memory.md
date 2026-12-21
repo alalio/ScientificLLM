@@ -117,3 +117,18 @@
   generalisation" framing was WRONG — master val PLATEAUS at ~68.5 over the last 6 ep while
   train_clean creeps up; the model is at its fit ceiling. Both directions now closed: removing info
   (exp_12) underfits, adding capacity (exp_8) only widens the gap. Model is at ~68.5-68.6 ceiling.
+
+## exp_13: BN_MOMENTUM 0.01->0.005 (REFUTED, killed ep27)
+- Prediction (H10): smoother eval-time running stats (weights converged by ep40) -> delta_val >=
+  +0.1, delta_gap <= +0.3. Actual: KILLED ep27 (epochs 25-27 ran -2.0/-1.3/-3.3 vs master), val
+  59.3 vs 68.56, gap 7.91. Direction WRONG.
+- Mechanism (verified via dynamics): train_loss_mix is IDENTICAL to master at every epoch (3.1117
+  vs 3.1104 etc) -> the weight trajectory IS seed-identical, confirming BN momentum is an
+  eval-time-only lever. BUT both val AND train_clean ran 1-4 pts lower at matched epochs: the
+  0.005 momentum (~200-step EMA window) makes the running stats STALER, and at ep25-27 the weights
+  are still moving fast (train_clean +1.5/ep), so stale stats degrade eval-mode normalization for
+  both train and val. The kill fired on this eval artifact.
+- Lesson: BN momentum optimum is ~0.01 — a genuine balance. Fresher (0.1, exp_9) = too noisy at
+  eval; staler (0.005) = too stale while weights still move mid-training. Do NOT change it.
+  (Caveat: the kill was an eval artifact — weights were identical to master — so the ep40-only
+  effect was never reached; but 0.005 clearly hurts mid-training eval, so it is not promising.)

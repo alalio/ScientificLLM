@@ -8,8 +8,9 @@
 - Older master (LR 1e-3, no clip): 66.95, gap 11.19 — archived history/1221-181743
 
 ## Active runs
-- NONE. exp_12 (random erasing) killed/refuted round 10. Model at its ceiling — see NEXT.md
-  (recommendation: CONSOLIDATE; remaining levers all ≤~10% odds).
+- exp_14 (BLOCK_CHANNELS [64,128,128,128]→[64,128,160,160], conv capacity) — confirm seed 0
+  launching round 11. LAST untested lever (could raise the fit-limited ceiling). H11, predicted
+  "+0.2". Smoke PASS. See NEXT.md for the decision tree.
 
 ## Dead / refuted
 - exp_1 (input normalization): neutral (Δ-0.06). REFUTED.
@@ -33,6 +34,11 @@
   Erasing removed information the model could not afford: train_clean AND val both fell together
   (small gap) = UNDERFIT, not overfit. H9 direction WRONG. See Key findings: model is
   INFORMATION/FIT-LIMITED, not overfit-limited. Do NOT add occlusion/removal augmentations.
+- exp_13 (BN_MOMENTUM 0.01→0.005): KILLED ep27 (epochs 25-27 -2.0/-1.3/-3.3 vs master), val 59.3,
+  gap 7.91. REFUTED. train_loss IDENTICAL to master (weight trajectory seed-identical — BN momentum
+  IS eval-time-only), but staler running stats (0.005 ~200-step EMA) degrade eval-mode norm while
+  weights still move mid-training. BN momentum optimum ~0.01 (0.1 too noisy/exp_9, 0.005 too stale).
+  Do NOT change BN_MOMENTUM.
 
 ## Key findings (mechanism map)
 - LR frontier (val / Δgap): 1.0e-3 → 66.95; 1.5e-3+clip1.0 → 68.49/+0.41; 1.75e-3+clip1.0 →
@@ -62,11 +68,13 @@
   could raise the fit ceiling, but uncertain + crash risk (partition sizes must divide feature-map
   dims) + exp_8 showed capacity→gap not val. ~10%.
 - Schedule DIV_FACTOR/FINAL_DIV_FACTOR: final LR already ~1e-8; val plateaus → likely null. ~5%.
-- BN_MOMENTUM 0.005: exp_9 showed smoother(0.01)>fresher(0.1); 0.005 is a coin-flip extrapolation. ~5%.
+- BN_MOMENTUM 0.005: TESTED (exp_13, REFUTED — staler running stats hurt mid-training eval;
+  optimum is ~0.01). Weight init (model.py _init_weights std=0.02): speculative, ~5%.
 - EXHAUSTED (all at sweet spots, do NOT retry): LR 1.75e-3, PCT_START 0.3, ATTN_SCALE True,
   HEAD_DIM 32, GRAD_CLIP 1.0, BN_MOMENTUM 0.01, betas (0.9,0.999), input norm, augmentation.
-- Model is INFORMATION/FIT-LIMITED at ~68.5-68.6 (val plateau). 7 losses (exp_6..10,12) vs 1 win
-  (exp_11). Strongly suggests CONSOLIDATE: document the ceiling; do NOT fire single-knob shots.
+- Model is INFORMATION/FIT-LIMITED at ~68.5-68.6 (val plateau). 8 losses (exp_6,7,8,9,10,12,13 +
+  killed 3,4) vs 1 win (exp_11). Strongly suggests CONSOLIDATE: document the ceiling; do NOT fire
+  single-knob shots. No remaining lever has a genuine hypothesis (all ≤~10%, speculative).
 
 ## Verified facts
 - 2 GPU DDP, ~22s/epoch, full run ~12.2 min (faster than the old 22 min estimate).

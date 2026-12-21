@@ -65,8 +65,15 @@
  {
   "id": "H10",
   "claim": "MBConv BN momentum 0.01->0.005 (smoother eval-time running stats): master weights have essentially converged by end-of-training (train_clean 80.0->80.7 over last 6 ep), so a longer EMA window (momentum 0.005, ~200-step window vs ~100) reduces eval-stat noise with minimal staleness penalty. BN momentum only updates the running stats used at eval (training forward uses batch stats), so the weight trajectory is seed-identical and this isolates the eval-stat effect. exp_9 showed smoother(0.01) beat fresher(0.1) by 0.41, so the optimum is at <=0.01. Predicted delta_val >= +0.1 with delta_gap <= +0.3.",
-  "status": "open",
+  "status": "refuted",
   "ledger": [],
   "created": 1797892544
+ },
+ {
+  "id": "H11",
+  "claim": "Conv capacity (BLOCK_CHANNELS) is the last untested lever and the only one that could raise the fit ceiling. The model is fit-limited (train_clean 80, val plateau 68.5). exp_8 tested ATTENTION capacity (HEAD_DIM 16) giving gap +1.42 / val flat, but conv capacity is a different axis, never tested. If the MBConv blocks are under-capacitised for 100 classes, widening BLOCK_CHANNELS [64,128,128,128]->[64,128,160,160] raises representation capacity and val. Predicted delta_val >= +0.2 with delta_gap <= +0.5. Honest caveat: the model may be regularization-limited rather than capacity-limited, and exp_8 suggests capacity can go to gap.",
+  "status": "open",
+  "ledger": [],
+  "created": 1797894854
  }
 ]

@@ -1,0 +1,1 @@
+BLOCK_CHANNELS [64,128,128,128]->[64,128,160,160]: widen the last two MaxVit blocks' conv capacity. Conv capacity is the last untested lever and the only one that could raise the fit-limited ceiling (train_clean 80, val plateau 68.5). exp_8 tested attention capacity (HEAD_DIM)->gap, but conv capacity is a different axis.
