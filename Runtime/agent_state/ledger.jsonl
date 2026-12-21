@@ -1,1 +1,3 @@
 {"kind": "new", "target": "1", "code_hash": "539fc780b93b", "from": "539fc780b93b", "why": "Add per-channel input normalization (CIFAR-100 mean/std) to data.to_input()", "ts": 1797863281}
+{"kind": "confirm", "hyp": "", "target": "1", "seed": 0, "why": "", "predict": "", "status": "done", "code_hash": "ec205b13e3a0", "out": "exp_1/runs/full_s0", "final_val_acc": 66.74, "val_acc": 66.76, "master_final_val_acc": 66.95, "gap": 10.54, "master_gap": 11.19, "delta": -0.21, "d_gap": -0.65, "ts": 1797864982}
+{"kind": "new", "target": "2", "code_hash": "539fc780b93b", "from": "539fc780b93b", "why": "Raise peak LR from 1e-3 to 2e-3; model plateaus at ~67% with slow warmup, higher peak should reach better minimum", "ts": 1797865347}

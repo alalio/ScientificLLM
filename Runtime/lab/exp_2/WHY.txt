@@ -1,0 +1,1 @@
+Raise peak LR from 1e-3 to 2e-3; model plateaus at ~67% with slow warmup, higher peak should reach better minimum
