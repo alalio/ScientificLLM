@@ -1,0 +1,1 @@
+LR 2e-3 + PCT_START 0.5: keep higher peak LR benefit but extend warmup to reduce overfitting (gap was +1.69 in exp_2)

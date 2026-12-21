@@ -1,0 +1,9 @@
+[
+ {
+  "id": "H1",
+  "claim": "Higher LR (2e-3) improves val but overfits; longer warmup (PCT_START=0.5) will reduce gap to promotion-eligible level while keeping most of the val gain",
+  "status": "open",
+  "ledger": [],
+  "created": 1797868055
+ }
+]
