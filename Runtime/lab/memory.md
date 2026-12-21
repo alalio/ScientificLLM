@@ -61,3 +61,14 @@
 - Lesson: ATTN_SCALE_BY_HEAD_DIM must stay True. Attention sharpness is a strong lever —
   the model is attention-sensitive, which motivates exploring attention CAPACITY (head count)
   rather than weakening it. Do not retry cooler attention.
+
+## exp_8: HEAD_DIM 32→16 (REFUTED)
+- Prediction (H5): 2x heads (param-neutral), warmer scale 0.25 → Δval ≥ +0.4, Δgap ≤ +0.4.
+  Actual: Δval -0.1 (neutral), Δgap +1.42 (FAIL). Direction WRONG on gap.
+- Mechanism: extra attention expressiveness (more heads + sharper scale) went entirely into
+  FITTING — train_clean rose ~1.3 pts, val flat (68.39 vs 68.49). Param-neutral but the
+  sharper/more numerous attention memorises more without generalising. Confirms the model is
+  OVERFIT-LIMITED: added capacity/expressiveness → gap, not val.
+- Lesson: HEAD_DIM 32 (standard scale 0.177) is the sweet spot. With exp_7 (cooler→underfit)
+  and exp_8 (warmer/more→overfit), attention is fully mapped: leave HEAD_DIM=32,
+  ATTN_SCALE=True. Do NOT add attention capacity.

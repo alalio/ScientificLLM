@@ -30,8 +30,15 @@
  {
   "id": "H5",
   "claim": "Doubling attention head count (HEAD_DIM 32->16, param-neutral, warmer scale 0.25) raises the fit ceiling for an attention-sensitive model: delta_val >= +0.4 with delta_gap <= +0.4 (param-neutral so gap should stay controlled)",
-  "status": "open",
+  "status": "refuted",
   "ledger": [],
   "created": 1797880790
+ },
+ {
+  "id": "H6",
+  "claim": "MBConv BN running-stat momentum 0.01->0.1 (eval-time only; training trajectory identical) better matches the final weights at eval: delta_val >= +0.2 with delta_gap <= +0.3 (both train_clean and val use the same running stats, so gap should stay ~flat)",
+  "status": "open",
+  "ledger": [],
+  "created": 1797882389
  }
 ]

@@ -1,0 +1,1 @@
+BN_MOMENTUM 0.01->0.1 (PyTorch default): eval-time-only lever — momentum only updates the running BN stats used at eval, training trajectory unchanged. Fixes any train(batch-stats)/eval(running-stats) mismatch; could lift val and train_clean together with gap ~flat. Cannot cause under/overfit.
