@@ -2,7 +2,7 @@
 
 ## Current best
 - master: final_val_acc 66.95, mean5=66.71, train_clean 77.90, gap 11.19, ECE 0.171
-- exp_1 (normalization): mean5=66.65, test=67.30 → Δ=-0.06 vs baseline (NEUTRAL)
+- exp_1 (normalization): mean5=66.65, test=67.30 → Δ=-0.06 vs baseline (NEUTRAL, not promotable)
 
 ## Bottleneck hypothesis
 **H1 (normalization): REFUTED** — exp_1 mean5=66.65 vs baseline 66.71, within seed noise.
