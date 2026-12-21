@@ -4,14 +4,16 @@
 - master: final_val_acc 66.95, mean5=66.71, train_clean 77.90, gap 11.19, ECE 0.171
 - exp_1 (normalization): mean5=66.65, test=67.30 → Δ=-0.06 vs baseline (NEUTRAL, not promotable)
 
+## Active runs
+- exp_2 seed 0: LR 2e-3, launched this episode, ~22 min expected. Prediction +1 to +3 pts.
+
 ## Bottleneck hypothesis
 **H1 (normalization): REFUTED** — exp_1 mean5=66.65 vs baseline 66.71, within seed noise.
 **H2 (undertraining / LR too low): OPEN** — val curve still rising at ep40 (66.59→66.87→66.95);
   peak LR 1e-3 may be too conservative for a 3.7M-param ViT. Raising to 2e-3 should reach a better min.
 
 ## Next experiments (ranked)
-1. exp_2 seed 0: LR 2e-3 (config.py only, 1-line diff, smoke-tested). LAUNCH-READY.
-   Prediction: +1 to +3 pts over 66.71 by ep 40.
+1. exp_2 seed 0: LR 2e-3 — RUNNING NOW.
 2. If exp_2 < 0.62 pts: try PCT_START=0.4 (longer warmup) or LR=3e-3.
 3. After LR established: try STOCHASTIC_DEPTH 0.3 or BLOCK_CHANNELS [64,128,192,192].
 

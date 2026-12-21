@@ -10,7 +10,7 @@
 - Question: Is the model undertraining? Does a 2x higher OneCycleLR peak reach a better min by ep40?
 - Evidence: val still rising at ep40 (66.59→66.87→66.95); 3.7M ViT likely wants higher LR.
 - Prediction: +1 to +3 pts over baseline mean5 (66.71), by ep 40.
-- Status: config.py edited (1-line), CPU smoke test passed. Launch-ready, not yet launched.
+- Status: config.py edited (1-line), CPU smoke test passed. LAUNCHED seed 0 this episode.
 
 ## exp_1: Input normalization (CIFAR-100 per-channel mean/std)
 - Question: Does adding per-channel normalization improve val acc?
