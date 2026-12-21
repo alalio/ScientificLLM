@@ -72,7 +72,7 @@
  {
   "id": "H11",
   "claim": "Conv capacity (BLOCK_CHANNELS) is the last untested lever and the only one that could raise the fit ceiling. The model is fit-limited (train_clean 80, val plateau 68.5). exp_8 tested ATTENTION capacity (HEAD_DIM 16) giving gap +1.42 / val flat, but conv capacity is a different axis, never tested. If the MBConv blocks are under-capacitised for 100 classes, widening BLOCK_CHANNELS [64,128,128,128]->[64,128,160,160] raises representation capacity and val. Predicted delta_val >= +0.2 with delta_gap <= +0.5. Honest caveat: the model may be regularization-limited rather than capacity-limited, and exp_8 suggests capacity can go to gap.",
-  "status": "open",
+  "status": "refuted",
   "ledger": [],
   "created": 1797894854
  }

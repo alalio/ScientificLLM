@@ -132,3 +132,18 @@
   eval; staler (0.005) = too stale while weights still move mid-training. Do NOT change it.
   (Caveat: the kill was an eval artifact — weights were identical to master — so the ep40-only
   effect was never reached; but 0.005 clearly hurts mid-training eval, so it is not promising.)
+
+## exp_14: BLOCK_CHANNELS [64,128,128,128]->[64,128,160,160] (REFUTED, killed ep24)
+- Prediction (H11): widen last two blocks' conv capacity -> delta_val >= +0.2, delta_gap <= +0.5
+  (conv capacity is the last untested lever; exp_8 tested attention capacity->gap, conv is a
+  different axis). Actual: KILLED ep24 (epochs 22-24 -2.1/-2.2/-1.6 vs master), val 55.59 vs
+  68.56, gap 5.0 (master 12.08). Direction WRONG.
+- Mechanism (verified via dynamics): exp_14 has 4.70M params vs master 3.74M, and its train_loss_mix
+  is consistently HIGHER (2.95 vs 2.89 at ep24) with lower val AND train_clean. The larger model is
+  UNDERTRAINED with the fixed 40-epoch schedule — it cannot converge as far in the same 2320 steps,
+  so it UNDERFITS (small gap 5.0, not the overfit I predicted). Adding capacity breaks the
+  model<->schedule match.
+- Lesson: the model is OPTIMIZATION/SCHEDULE-LIMITED, not capacity-limited. The 3.74M model is
+  well-matched to the 40-epoch schedule; adding capacity makes it undertrained and worse. This
+  closes the capacity direction for good (exp_8 attention capacity->gap, exp_14 conv capacity->
+  underfit). Do NOT change BLOCK_CHANNELS/STEM/layers. The model is at its ceiling.
