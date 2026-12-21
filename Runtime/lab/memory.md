@@ -72,3 +72,13 @@
 - Lesson: HEAD_DIM 32 (standard scale 0.177) is the sweet spot. With exp_7 (cooler→underfit)
   and exp_8 (warmer/more→overfit), attention is fully mapped: leave HEAD_DIM=32,
   ATTN_SCALE=True. Do NOT add attention capacity.
+
+## exp_9: BN_MOMENTUM 0.01→0.1 (REFUTED)
+- Prediction (H6): fresher eval-time running stats → Δval ≥ +0.2, Δgap ≤ +0.3.
+  Actual: Δval -0.41, Δgap +0.74. Direction WRONG.
+- Mechanism: MBConv BN momentum only updates the running stats used at eval (training-mode
+  normalisation uses batch stats, so the weight trajectory is seed-identical). Momentum 0.1
+  (window ~10 steps) gives NOISIER running stats than 0.01 (window ~100) → worse eval
+  normalisation. BN running stats alone move val ~0.4 pts — a real factor, but the smoother
+  0.01 is better. The ideal fix (end-of-training BN recalibration) lives in frozen train.py.
+- Lesson: keep BN_MOMENTUM=0.01. Do not raise it. (0.005 untested but likely ~optimal/null.)

@@ -37,8 +37,15 @@
  {
   "id": "H6",
   "claim": "MBConv BN running-stat momentum 0.01->0.1 (eval-time only; training trajectory identical) better matches the final weights at eval: delta_val >= +0.2 with delta_gap <= +0.3 (both train_clean and val use the same running stats, so gap should stay ~flat)",
-  "status": "open",
+  "status": "refuted",
   "ledger": [],
   "created": 1797882389
+ },
+ {
+  "id": "H7",
+  "claim": "AdamW beta2 0.999->0.95 (faster 2nd-moment adaptation for the short 2320-step run) improves convergence: delta_val >= +0.3 with delta_gap <= +0.5 (GRAD_CLIP 1.0 guards instability)",
+  "status": "open",
+  "ledger": [],
+  "created": 1797883884
  }
 ]

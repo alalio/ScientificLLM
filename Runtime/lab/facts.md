@@ -20,6 +20,9 @@
 - exp_8 (HEAD_DIM 32→16): Δval -0.1, Δgap +1.42. REFUTED. 2x heads + warmer scale (0.25),
   param-neutral, but extra expressiveness → FITTING (train_clean +1.3), val flat. Model is
   OVERFIT-LIMITED. HEAD_DIM 32 + ATTN_SCALE True is the sweet spot; don't add attn capacity.
+- exp_9 (BN_MOMENTUM 0.01→0.1): Δval -0.41, Δgap +0.74. REFUTED. Noisier eval-time running
+  stats hurt; 0.01 (smoother) is better. BN stats alone move val ~0.4 pts but recalibration
+  is in frozen train.py. Keep BN_MOMENTUM=0.01.
 
 ## Key findings (mechanism map)
 - LR frontier (val / Δgap vs old master): 1.0e-3 → 66.95 / —; 1.5e-3+clip1.0 → 68.49 / +0.41;
@@ -36,20 +39,23 @@
   Model is attention-sensitive → explore attention CAPACITY (head count), not weakening.
 
 ## Untested non-frozen knobs (candidate pool, ranked)
-- BN_MOMENTUM 0.01→0.1: EVAL-TIME-ONLY lever (training trajectory unchanged; momentum only
-  updates the running BN stats used at eval). Fixes any train(batch-stats)/eval(running-stats)
-  mismatch → could lift val AND train_clean together, gap ~flat. Cannot cause under/overfit,
-  cannot be early-killed (curve tracks master). Lowest-risk untested knob. CURRENT PICK (exp_9).
+- AdamW betas (engine.py, beta2 0.999→0.95): ONLY remaining optimisation lever (where the
+  exp_5 win came from). Run is 2320 steps; beta2=0.999 (window ~1000) is still warming up for
+  much of it, so the 2nd moment / LR-scaling is slow to form. beta2=0.95 (window ~20) forms
+  faster → better convergence possible. GRAD_CLIP 1.0 guards instability. Code change, uncertain.
+  CURRENT PICK (exp_10).
+- BN_MOMENTUM: TESTED (exp_9, 0.1 worse). 0.005 untested but likely ~optimal/null. AVOID raising.
 - GRAD_CLIP: 0.5 likely KILLED (slower convergence → below master ep20-25, like exp_7);
   2.0 → more fitting → gap risk. 1.0 appears optimal. AVOID.
-- AdamW betas (engine.py, beta2 0.999→0.95): faster 2nd-moment adaptation for the short
-  2320-step run; uncertain, code change, may raise fitting.
 - Capacity/expressiveness (STEM/BLOCK_CHANNELS, EXPANSION/MLP_RATIO, BLOCK_LAYERS):
   DEAD END — exp_8 proved added capacity → fitting/gap, not val (overfit-limited).
-- Architecture shape (STRIDES, PARTITION_SIZES, SQUEEZE_RATIO): uncertain, bigger changes.
+- Architecture shape (STRIDES, PARTITION_SIZES, SQUEEZE_RATIO): uncertain, bigger changes,
+  partition sizes must divide feature-map dims (crash risk).
 - Schedule DIV_FACTOR/FINAL_DIV_FACTOR: final LR already ~3e-7; likely null.
 - EXHAUSTED: LR magnitude, PCT_START (0.3), ATTN_SCALE (True), HEAD_DIM (32), input norm,
-  GRAD_CLIP (1.0). Model is OVERFIT-LIMITED at ~68.5-68.7 with heavy regularisers frozen.
+  GRAD_CLIP (1.0), BN_MOMENTUM (0.01). Model is OVERFIT-LIMITED at ~68.5-68.7 with heavy
+  regularisers frozen. 4 straight losses (exp_6..9) after the exp_5 win → near a well-tuned
+  optimum. If exp_10 fails, CONSOLIDATE (confirm master seed 1) + document the ceiling.
 
 ## Verified facts
 - 2 GPU DDP, ~22s/epoch, full run ~12.2 min (faster than the old 22 min estimate).
