@@ -158,7 +158,44 @@ Promotion: run `lab promote <N>` — it checks the promotion rule and prints the
 numbers (mean Δval > 0 and Δgap ≤ +0.5). Do not promote by editing master/ yourself.
 
 # lab (on PATH)
-lab status | lab new N --why W | lab confirm N --seed S [--why W] [--predict P] [--hyp H]
+# Layout (working dir = {root})
+# master/                          copy of the baseline code + run
+#   config.py model.py engine.py data.py    editable via exp_N + promote
+#   train.py analyze.py                      harness-owned, read-only
+#   run/metrics.json                         baseline: final_val_acc, curve_val_acc, curve_train_clean_acc, ...
+#   run/dynamics.jsonl                       one JSON per epoch: ece, upd_ratio, branch_ratio, ...
+#   run/state.pt                             final weights (torch.load, map_location='cpu')
+#   run/ckpt_ep{10,20,30}.pt                 checkpoints for --from
+# exp_N/                           a copy of master to edit (create: lab new N --why "...")
+#   runs/full_s0/, runs/full_s1/             created by lab confirm N
+# probes/<id>/exp_N_s0/            created by lab probe N
+# controls/<hash>/...              cached master control runs (never touch)
+# noise/                           null-seed runs (never touch)
+# agent_state/                     symlinked as ./agent_state (also ../agent_state)
+#   ledger.jsonl                   every experiment, one JSON per line
+#   noise.json                     floor, full_run_seed_delta
+#   hypotheses.json                H1..Hn registry
+#   deadline.json                  session deadline (unix ts)
+# CODE_MAP.md facts.md memory.md NEXT.md    your own notes
+#
+# Only master/run exists after the baseline. exp_N/runs/ appears after `lab confirm N`.
+#
+# lab (on PATH; --help on any subcommand)
+#   lab status                                    master metrics + noise + time left + recent jobs
+#   lab summary                                   master dynamics (last epoch)
+#   lab analyze [master|N|RUN_DIR] [--ckpt F]     CPU diagnostics, no GPU
+#   lab new N [--why "text"]                      exp_N = copy of master
+#   lab probe T --why "..." --predict "+0.5" --hyp H1 [--from 20|10|30|0] [--epochs 5] [--seeds 0]
+#                                                 one idea; T = master or N
+#   lab confirm N --why "..." --predict "+0.6" [--hyp H1] [--seeds auto|0|0,1]
+#                                                 full 40 epochs, one seed per call
+#   lab promote N                                 master <- exp_N (rules printed by the command)
+#   lab compare master exp_1 exp_2                latest full run of each target (needs >= 1 arg)
+#   lab diff N                                    diff exp_N vs master (needs 1 arg)
+#   lab tail N [--seed S] [-n 30]                 tail train.log
+#   lab kill N|--all                              stop a running training
+#   lab hyp new "claim" -> H#                     register a hypothesis
+#   lab hyp set H# --status open|confirmed|refuted|inconclusive [--ledger ID ...]
 lab compare exp_N exp_M ... | lab diff N | lab tail N [--seed S] | lab kill N | lab promote N
 """
 

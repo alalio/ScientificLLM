@@ -72,6 +72,8 @@ def _inside(p, roots):
     return any(p == r or r in p.parents for r in roots)
 
 
+DENY_READ = (SRC, REPO / "lol-baseline")
+
 def _path(path, write=False):
     p = Path(path)
     p = (p if p.is_absolute() else ROOT / p).resolve()
@@ -79,6 +81,9 @@ def _path(path, write=False):
         raise ValueError(f"path outside {W} and /tmp: {p}")
     if write and _inside(p, (MASTER,)):
         raise ValueError(f"{p} is read-only (master/ changes only through `lab promote`)")
+    for d in DENY_READ:
+        if _inside(p, (d,)):
+            raise ValueError(f"{p} is harness source; use `lab ...` commands instead")
     return p
 
 
