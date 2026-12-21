@@ -2,8 +2,15 @@
  {
   "id": "H1",
   "claim": "Higher LR (2e-3) improves val but overfits; longer warmup (PCT_START=0.5) will reduce gap to promotion-eligible level while keeping most of the val gain",
-  "status": "open",
+  "status": "refuted",
   "ledger": [],
   "created": 1797868055
+ },
+ {
+  "id": "H2",
+  "claim": "Moderate LR increase (1e-3 to 1.5e-3) with PCT_START=0.3 (proven stable) + GRAD_CLIP=1.0 yields delta_val >= +0.5 with delta_gap <= +0.5 (promotion-eligible), unlike exp_2 LR 2e-3 which gained +1.75 val but widened gap +1.69",
+  "status": "open",
+  "ledger": [],
+  "created": 1797875984
  }
 ]

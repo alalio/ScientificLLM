@@ -1,1 +1,1 @@
-LR 2e-3 + PCT_START 0.7: further extend warmup (peak at ep28, only 12 epochs decay) if exp_4 gap still too large
+LR 1.5e-3 + PCT_START 0.3 + GRAD_CLIP 1.0: moderate LR increase (exp_2's 2e-3 gained +1.75 val but gap +1.69) with proven-stable schedule + grad clipping for stability
