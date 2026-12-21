@@ -58,8 +58,15 @@
  {
   "id": "H9",
   "claim": "Adding random erasing (CutOut) to training augmentation in data.py \u2014 zero a random ~8-14px rectangle with prob 0.5 per image \u2014 improves generalisation for the overfit-limited model (val still rising at ep40, train_clean ~80, small 300/class data): delta_val >= +0.3 with delta_gap <= +0.3. Erasing removes information (occlusion robustness) and adds none, complementary to cutmix which replaces a region, so it should not widen the gap.",
-  "status": "open",
+  "status": "refuted",
   "ledger": [],
   "created": 1797888182
+ },
+ {
+  "id": "H10",
+  "claim": "MBConv BN momentum 0.01->0.005 (smoother eval-time running stats): master weights have essentially converged by end-of-training (train_clean 80.0->80.7 over last 6 ep), so a longer EMA window (momentum 0.005, ~200-step window vs ~100) reduces eval-stat noise with minimal staleness penalty. BN momentum only updates the running stats used at eval (training forward uses batch stats), so the weight trajectory is seed-identical and this isolates the eval-stat effect. exp_9 showed smoother(0.01) beat fresher(0.1) by 0.41, so the optimum is at <=0.01. Predicted delta_val >= +0.1 with delta_gap <= +0.3.",
+  "status": "open",
+  "ledger": [],
+  "created": 1797892544
  }
 ]

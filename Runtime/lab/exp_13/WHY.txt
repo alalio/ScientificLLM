@@ -1,0 +1,1 @@
+BN_MOMENTUM 0.01->0.005 (smoother MBConv eval-time running stats). Weights converged by end-of-training, so a longer EMA window cuts eval-stat noise with minimal staleness penalty. Eval-time-only lever: weight trajectory seed-identical, isolates the eval-stat effect. Tests whether 0.01 is the BN-momentum optimum (exp_9: 0.01 > 0.1 by 0.41).

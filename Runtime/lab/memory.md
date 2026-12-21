@@ -103,3 +103,17 @@
 - Lesson: the LR frontier is flat but not exhausted at 1.75e-3; clip 1.0 is the enabler that keeps
   the gap in tolerance. Master is now 68.56 (LR 1.75e-3). Do NOT push LR past 1.75e-3 (2e-3 → gap
   +1.69 even at higher val). GRAD_CLIP 1.0 stays.
+
+## exp_12: Random erasing / CutOut in data.augment (REFUTED, killed ep27)
+- Prediction (H9): zero a random 8-14px rectangle with prob 0.5 per image → delta_val >= +0.3,
+  delta_gap <= +0.3 (occlusion = generalisation lever, complementary to cutmix). Actual: KILLED at
+  ep27 (epochs 25-27 ran -3.7/-3.6/-2.0 vs master), val 60.6 vs 68.56, gap 6.98 (master 12.08).
+  Direction WRONG, magnitude large.
+- Mechanism: erasing REMOVES information. The model is INFORMATION/FIT-LIMITED (train_clean only
+  ~80, never memorises), so it cannot afford to lose pixels: train_clean AND val fell together with
+  a small gap = UNDERFIT (not the overfit I predicted). Contrast cutmix, which REPLACES a region
+  with another image (keeps information). Removal != replacement.
+- Lesson: do NOT add occlusion/removal augmentation. The earlier "overfit-limited, needs
+  generalisation" framing was WRONG — master val PLATEAUS at ~68.5 over the last 6 ep while
+  train_clean creeps up; the model is at its fit ceiling. Both directions now closed: removing info
+  (exp_12) underfits, adding capacity (exp_8) only widens the gap. Model is at ~68.5-68.6 ceiling.
