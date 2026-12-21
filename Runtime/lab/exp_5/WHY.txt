@@ -1,0 +1,1 @@
+LR 2e-3 + PCT_START 0.7: further extend warmup (peak at ep28, only 12 epochs decay) if exp_4 gap still too large

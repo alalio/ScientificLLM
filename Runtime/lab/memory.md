@@ -16,7 +16,14 @@
 - Result: killed at ep20 both times (final 41.64, 39.74). No valid data.
 - Conclusion: DROPPED. Harness killed both attempts. Moving to PCT_START=0.6 (exp_4).
 
-## exp_4: LR 2e-3 + PCT_START 0.6 (launching now)
-- Question: Does PCT_START=0.6 (peak at ep24, only 16 epochs at high LR) reduce overfitting gap to ≤+0.5 while retaining ≥+0.5 val gain?
-- Prediction: Δval +0.5 to +1.5, Δgap ≤+0.5 (promotion-eligible).
-- Status: LAUNCHED seed 0.
+## exp_4: LR 2e-3 + PCT_START 0.6 (killed at ep20, DROPPED)
+- Prediction: Δval +0.5 to +1.5, Δgap ≤+0.5.
+- Result: killed at ep20 (same pattern as exp_3). No valid data.
+- Conclusion: DROPPED. PCT_START>0.3 with LR 2e-3 consistently killed at ep20.
+  New strategy: use moderate LR (1.5e-3) with stable PCT_START=0.3 + GRAD_CLIP.
+
+## exp_5: LR 1.5e-3 + PCT_START 0.3 + GRAD_CLIP 1.0 (PRE-REGISTERED)
+- Question: Does moderate LR increase (1e-3→1.5e-3) with PCT_START=0.3 (proven stable) + GRAD_CLIP=1.0 give val gain with acceptable gap?
+- Rationale: exp_2 (LR 2e-3) completed fine with PCT_START=0.3 but overfit. 1.5e-3 is intermediate; GRAD_CLIP adds stability.
+- Prediction: Δval +0.5 to +1.0, Δgap ≤+0.5 (promotion-eligible).
+- Status: PRE-REGISTERED. Launch when GPUs free.
