@@ -50,3 +50,14 @@
 - Candidate pool (untested): ATTN_SCALE_BY_HEAD_DIM False (2x cooler attention), GRAD_CLIP 0.5/2.0,
   BN_MOMENTUM 0.1, HEAD_DIM 16 (param-neutral, scale-confounded), modest BLOCK/STEM capacity,
   SQUEEZE_RATIO, EXPANSION/MLP_RATIO, AdamW betas via engine.py.
+
+## exp_7: ATTN_SCALE_BY_HEAD_DIM True→False (REFUTED, killed ep25)
+- Prediction (H4): cooler attention (feat_dim^-0.5 ≈ 0.088 vs head_dim^-0.5 ≈ 0.177) →
+  better generalisation, Δval ≥ +0.3. Actual: KILLED at ep25, val 58.1, 1-3 pts below
+  master every epoch from ep19. Direction WRONG, magnitude large.
+- Mechanism: halving the attention scale flattens softmax → near-uniform attention → the
+  model cannot discriminate tokens → severe UNDERFIT (not overfit). The "softer attention
+  regularises" hypothesis is backwards here: this model NEEDS sharp (standard) attention.
+- Lesson: ATTN_SCALE_BY_HEAD_DIM must stay True. Attention sharpness is a strong lever —
+  the model is attention-sensitive, which motivates exploring attention CAPACITY (head count)
+  rather than weakening it. Do not retry cooler attention.

@@ -14,6 +14,9 @@
 - exp_4 (LR 2e-3 + PCT_START 0.6): killed at ep20. DROPPED.
 - exp_6 (PCT_START 0.2): Δval -1.0, Δgap +0.63. REFUTED. Earlier peak (ep8) hurts:
   less time learning at moderate LR outweighs extra annealing. H3 direction WRONG.
+- exp_7 (ATTN_SCALE_BY_HEAD_DIM False): KILLED ep25, val 58.1, 1-3 pts below master from ep19.
+  REFUTED. Cooler attention (scale 0.088 vs 0.177) → near-uniform softmax → severe UNDERFIT.
+  Model NEEDS sharp/standard attention. Keep ATTN_SCALE_BY_HEAD_DIM=True.
 
 ## Key findings (mechanism map)
 - LR frontier (val / Δgap vs old master): 1.0e-3 → 66.95 / —; 1.5e-3+clip1.0 → 68.49 / +0.41;
@@ -26,16 +29,19 @@
   generalisation, not more fitting. Gap rule (Δgap ≤ +0.5) enforces this.
 - EMA/SWA IMPOSSIBLE: train.py (loop + eval) is frozen; engine.py has no hook.
 - All strong regularisers FROZEN (WD, mixup, cutmix, LS, dropouts, SD).
+- Attention sharpness is a STRONG lever (exp_7): halving the scale → underfit + kill.
+  Model is attention-sensitive → explore attention CAPACITY (head count), not weakening.
 
 ## Untested non-frozen knobs (candidate pool)
-- ATTN_SCALE_BY_HEAD_DIM (True=head_dim^-0.5 standard; False=feat_dim^-0.5, ~2x cooler attn)
+- HEAD_DIM 32→16: param-neutral (to_qkv/merge are feat_dim-sized regardless), doubles
+  head count AND warms scale to 0.25. Motivated by exp_7 (attention matters). Gap-safe-ish.
 - GRAD_CLIP strength (0.5 / 2.0) — 0.5 risks underfit (val rising at ep40)
 - BN_MOMENTUM 0.01→0.1 (eval-time BN stats; likely small)
-- Architecture: STEM_CHANNELS, BLOCK_CHANNELS, BLOCK_LAYERS, STRIDES, PARTITION_SIZES,
-  HEAD_DIM (param-neutral head count, but also changes attn scale), SQUEEZE_RATIO,
-  EXPANSION_RATIO, MLP_RATIO
+- Capacity: STEM_CHANNELS, BLOCK_CHANNELS, BLOCK_LAYERS, STRIDES, PARTITION_SIZES,
+  SQUEEZE_RATIO, EXPANSION_RATIO, MLP_RATIO — gap-risky (model near fit ceiling)
 - Schedule: DIV_FACTOR, FINAL_DIV_FACTOR (final LR already ~3e-7; likely null)
 - engine.py: AdamW betas (code change, less clean)
+- EXHAUSTED: LR magnitude, PCT_START (0.3 optimal), ATTN_SCALE (must stay True), input norm.
 
 ## Verified facts
 - 2 GPU DDP, ~22s/epoch, full run ~12.2 min (faster than the old 22 min estimate).

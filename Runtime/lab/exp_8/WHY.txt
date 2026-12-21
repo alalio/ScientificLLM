@@ -1,0 +1,1 @@
+HEAD_DIM 32->16: doubles attention head count, param-neutral (to_qkv/merge are feat_dim-sized regardless of head_dim), and warms attn scale to 16^-0.5=0.25. Motivated by exp_7 (attention sharpness is a strong lever). Tests whether more expressive attention raises the fit ceiling without widening the gap.

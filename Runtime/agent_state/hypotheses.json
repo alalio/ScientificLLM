@@ -23,8 +23,15 @@
  {
   "id": "H4",
   "claim": "Cooler attention (ATTN_SCALE_BY_HEAD_DIM False = feat_dim^-0.5, ~2x softer than head_dim^-0.5) improves generalisation for a model at its fit-limited val ceiling: delta_val >= +0.3 with delta_gap <= +0.2",
-  "status": "open",
+  "status": "refuted",
   "ledger": [],
   "created": 1797879854
+ },
+ {
+  "id": "H5",
+  "claim": "Doubling attention head count (HEAD_DIM 32->16, param-neutral, warmer scale 0.25) raises the fit ceiling for an attention-sensitive model: delta_val >= +0.4 with delta_gap <= +0.4 (param-neutral so gap should stay controlled)",
+  "status": "open",
+  "ledger": [],
+  "created": 1797880790
  }
 ]
