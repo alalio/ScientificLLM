@@ -27,3 +27,9 @@
 - Question: Can extending warmup from 30%→50% of epochs reduce the overfitting gap from +1.69 to ≤+0.5 while retaining the +1.7 val gain?
 - Rationale: exp_2 reached peak LR at ep 12 (30% of 40); with PCT_START=0.5, peak is at ep 20, leaving only 20 epochs at high LR instead of 28. This should reduce overfitting.
 - Prediction: Δval +1.0 to +1.7, Δgap ≤+0.5 (promotion-eligible).
+
+## exp_4: LR 2e-3 + PCT_START 0.6 (further extended warmup) [PRE-REGISTERED]
+- Question: If exp_3 (PCT_START=0.5) still exceeds the gap budget, does PCT_START=0.6 (24 warmup, 16 decay) reduce the gap to ≤+0.5 while retaining ≥+0.5 val gain?
+- Rationale: Each +0.1 PCT_START moves 4 epochs from high-LR phase to warmup. exp_2's +1.69 gap at PCT_START=0.3; halving high-LR time (0.5) should roughly halve the overfitting. If 0.5 isn't enough, 0.6 gives 16 epochs at high LR vs 28 in exp_2.
+- Prediction: Δval +0.5 to +1.5, Δgap ≤+0.5 (promotion-eligible).
+- Status: config.py edited, CPU smoke test passed (MaxVit 3.7M, forward OK). READY to launch if exp_3 fails gap test.
