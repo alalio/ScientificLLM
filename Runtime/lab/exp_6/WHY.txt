@@ -1,0 +1,1 @@
+PCT_START 0.3->0.2: peak LR at ep8 instead of ep12, giving 32 annealing epochs instead of 28. Val still rising at ep40 (+0.68 over last 5 ep) means longer decay should raise final val; shorter high-LR phase may also control the gap.

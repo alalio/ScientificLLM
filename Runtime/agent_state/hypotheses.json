@@ -12,5 +12,12 @@
   "status": "open",
   "ledger": [],
   "created": 1797875984
+ },
+ {
+  "id": "H3",
+  "claim": "Earlier LR peak (PCT_START 0.3->0.2, peak ep8 vs ep12) gives more annealing epochs (32 vs 28); since val is still rising at ep40, longer decay raises final val_acc by +0.3 to +0.8 while the shorter high-LR phase keeps delta_gap <= +0.5",
+  "status": "open",
+  "ledger": [],
+  "created": 1797878284
  }
 ]

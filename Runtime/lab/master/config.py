@@ -11,12 +11,12 @@ EPOCHS = 40
 # ----------------------------------------------------------
 
 # Optimizer (AdamW) and OneCycleLR
-BASE_LEARNING_RATE = 1e-3      # peak of the cycle
+BASE_LEARNING_RATE = 1.5e-3   # peak of the cycle (moderate increase over master 1e-3)
 WEIGHT_DECAY = 0.1
 PCT_START = 0.3
 DIV_FACTOR = 25.0
 FINAL_DIV_FACTOR = 5000
-GRAD_CLIP = 0.0                # 0 = off
+GRAD_CLIP = 1.0                # gradient clipping for stability
 
 # Augmentation
 JITTER = 0.2                   # brightness / contrast / saturation strength
