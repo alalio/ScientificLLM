@@ -44,8 +44,15 @@
  {
   "id": "H7",
   "claim": "AdamW beta2 0.999->0.95 (faster 2nd-moment adaptation for the short 2320-step run) improves convergence: delta_val >= +0.3 with delta_gap <= +0.5 (GRAD_CLIP 1.0 guards instability)",
-  "status": "open",
+  "status": "refuted",
   "ledger": [],
   "created": 1797883884
+ },
+ {
+  "id": "H8",
+  "claim": "LR 1.75e-3 with GRAD_CLIP 1.0 (vs 1.5e-3) captures part of exp_2's val gain while clip holds the gap: delta_val > 0 (expect ~+0.1 to +0.2, up to 68.7) with delta_gap <= +0.5; promotion via both-seeds-beat-master if single-seed gain is in the grey zone",
+  "status": "open",
+  "ledger": [],
+  "created": 1797885575
  }
 ]

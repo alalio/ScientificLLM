@@ -23,6 +23,8 @@
 - exp_9 (BN_MOMENTUM 0.01→0.1): Δval -0.41, Δgap +0.74. REFUTED. Noisier eval-time running
   stats hurt; 0.01 (smoother) is better. BN stats alone move val ~0.4 pts but recalibration
   is in frozen train.py. Keep BN_MOMENTUM=0.01.
+- exp_10 (AdamW betas 0.999→0.95): Δval -0.62, Δgap +0.57. REFUTED. Noisier 2nd-moment →
+  aggressive fitting → overfit. Keep betas (0.9, 0.999). Optimisation FULLY exhausted.
 
 ## Key findings (mechanism map)
 - LR frontier (val / Δgap vs old master): 1.0e-3 → 66.95 / —; 1.5e-3+clip1.0 → 68.49 / +0.41;
@@ -39,23 +41,20 @@
   Model is attention-sensitive → explore attention CAPACITY (head count), not weakening.
 
 ## Untested non-frozen knobs (candidate pool, ranked)
-- AdamW betas (engine.py, beta2 0.999→0.95): ONLY remaining optimisation lever (where the
-  exp_5 win came from). Run is 2320 steps; beta2=0.999 (window ~1000) is still warming up for
-  much of it, so the 2nd moment / LR-scaling is slow to form. beta2=0.95 (window ~20) forms
-  faster → better convergence possible. GRAD_CLIP 1.0 guards instability. Code change, uncertain.
-  CURRENT PICK (exp_10).
-- BN_MOMENTUM: TESTED (exp_9, 0.1 worse). 0.005 untested but likely ~optimal/null. AVOID raising.
-- GRAD_CLIP: 0.5 likely KILLED (slower convergence → below master ep20-25, like exp_7);
-  2.0 → more fitting → gap risk. 1.0 appears optimal. AVOID.
-- Capacity/expressiveness (STEM/BLOCK_CHANNELS, EXPANSION/MLP_RATIO, BLOCK_LAYERS):
-  DEAD END — exp_8 proved added capacity → fitting/gap, not val (overfit-limited).
-- Architecture shape (STRIDES, PARTITION_SIZES, SQUEEZE_RATIO): uncertain, bigger changes,
-  partition sizes must divide feature-map dims (crash risk).
-- Schedule DIV_FACTOR/FINAL_DIV_FACTOR: final LR already ~3e-7; likely null.
-- EXHAUSTED: LR magnitude, PCT_START (0.3), ATTN_SCALE (True), HEAD_DIM (32), input norm,
-  GRAD_CLIP (1.0), BN_MOMENTUM (0.01). Model is OVERFIT-LIMITED at ~68.5-68.7 with heavy
-  regularisers frozen. 4 straight losses (exp_6..9) after the exp_5 win → near a well-tuned
-  optimum. If exp_10 fails, CONSOLIDATE (confirm master seed 1) + document the ceiling.
+- LR 1.75e-3 + GRAD_CLIP 1.0 (exp_11): the LAST lever with a realistic (if modest) shot.
+  Val frontier: 1.5e-3+clip→68.49/gap11.6; 2e-3 NO-clip→68.70/gap12.88. Question: does clip
+  1.0 hold the gap ≤+0.5 at 1.75e-3 while capturing part of exp_2's val? Val gain likely small
+  (+0.1) → promotion only via "both seeds beat master" path. ~20-25% odds. CURRENT PICK.
+- AdamW betas: TESTED (exp_10, 0.95 worse). Keep (0.9,0.999).
+- Loss function (engine.py loss_fn): model already heavily regularised (mixup/cutmix/LS/SD all
+  frozen ON); extra loss regularisation risks underfit. Speculative, ~10%.
+- Architecture shape (PARTITION_SIZES, STRIDES, SQUEEZE_RATIO): uncertain, crash risk (partition
+  sizes must divide feature-map dims), capacity→overfit. ~10%.
+- Schedule DIV_FACTOR/FINAL_DIV_FACTOR: final LR already ~3e-7; likely null. ~5%.
+- EXHAUSTED (all at sweet spots, do NOT retry): LR 1.5e-3, PCT_START 0.3, ATTN_SCALE True,
+  HEAD_DIM 32, GRAD_CLIP 1.0, BN_MOMENTUM 0.01, betas (0.9,0.999), input norm.
+- Model is OVERFIT-LIMITED at ~68.5-68.7. 5 straight losses (exp_6..10). If exp_11 fails,
+  CONSOLIDATE: document the ceiling; do NOT keep firing single-knob shots.
 
 ## Verified facts
 - 2 GPU DDP, ~22s/epoch, full run ~12.2 min (faster than the old 22 min estimate).

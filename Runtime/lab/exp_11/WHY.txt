@@ -1,0 +1,1 @@
+BASE_LEARNING_RATE 1.5e-3->1.75e-3, keeping GRAD_CLIP 1.0. Val frontier: 1.5e-3+clip->68.49/gap11.6; 2e-3 NO-clip->68.70/gap12.88. Tests whether clip 1.0 holds the gap <=+0.5 at a higher LR while capturing part of exp_2's val gain. Small expected val gain (+0.1) -> promotion via both-seeds-beat-master path.

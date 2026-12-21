@@ -82,3 +82,12 @@
   normalisation. BN running stats alone move val ~0.4 pts — a real factor, but the smoother
   0.01 is better. The ideal fix (end-of-training BN recalibration) lives in frozen train.py.
 - Lesson: keep BN_MOMENTUM=0.01. Do not raise it. (0.005 untested but likely ~optimal/null.)
+
+## exp_10: AdamW betas (0.9,0.999)→(0.9,0.95) (REFUTED)
+- Prediction (H7): faster 2nd-moment adaptation for the short 2320-step run → Δval ≥ +0.3.
+  Actual: Δval -0.62, Δgap +0.57. Direction WRONG.
+- Mechanism: beta2=0.95 (window ~20) makes the adaptive LR-scaling NOISIER than beta2=0.999
+  (window ~1000). Noisier per-parameter steps → the model fits more aggressively → overfits
+  (gap +0.57) and lands worse (val -0.62). The long-window 2nd moment acts as a stabiliser.
+- Lesson: keep AdamW betas at default (0.9, 0.999). Optimisation is fully exhausted:
+  LR (1.5e-3), PCT_START (0.3), GRAD_CLIP (1.0), betas (0.999) ALL at their sweet spots.
