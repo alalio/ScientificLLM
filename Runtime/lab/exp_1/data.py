@@ -5,9 +5,16 @@ import torch.nn.functional as F
 import config
 
 
+def _normalize(x):
+    """x in [0,1] -> normalized per-channel."""
+    mean = torch.tensor(config.NORM_MEAN, device=x.device, dtype=x.dtype).view(1, 3, 1, 1)
+    std = torch.tensor(config.NORM_STD, device=x.device, dtype=x.dtype).view(1, 3, 1, 1)
+    return (x - mean) / std
+
+
 def to_input(x):
-    """uint8 [B,3,H,W] -> float in [0,1]. Used for evaluation; augment() must end in the same space."""
-    return x.float().div_(255)
+    """uint8 [B,3,H,W] -> normalized float. Used for evaluation; augment() must end in the same space."""
+    return _normalize(x.float().div_(255))
 
 
 def _factor(B, strength, gen, device):
@@ -22,7 +29,7 @@ def augment(x, gen):
     """Training augmentation on a uint8 GPU batch: flip, random crop (4 px zero padding), color jitter."""
     B, C, H, W = x.shape
     dev = x.device
-    x = to_input(x)
+    x = x.float().div_(255)  # work in [0,1]
 
     flip = torch.rand(B, device=dev, generator=gen) < 0.5
     x = torch.where(flip[:, None, None, None], x.flip(3), x)
@@ -44,4 +51,4 @@ def augment(x, gen):
         x = ((x - m) * _factor(B, s, gen, dev) + m).clamp_(0, 1)         # contrast
         g = _gray(x)
         x = ((x - g) * _factor(B, s, gen, dev) + g).clamp_(0, 1)         # saturation
-    return x
+    return _normalize(x)
