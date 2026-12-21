@@ -1,0 +1,1 @@
+Random erasing (CutOut) in data.augment(): zero a random ~8-14px rectangle with prob 0.5 per image. Occlusion augmentation = generalisation lever for the overfit-limited small-data model; cutmix replaces a region with another image, erasing removes it -> complementary inductive bias. data.py editable + not frozen (exp_1 precedent).

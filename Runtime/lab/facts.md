@@ -1,12 +1,14 @@
 # facts.md — lab state (HARD LIMIT 150 lines)
 
 ## Current best
-- master: final_val_acc 68.49, best 68.5 @ep39, gap 11.60, code 91dfa5b2e1d6
-  (= exp_5: LR 1.5e-3, PCT_START 0.3, GRAD_CLIP 1.0; promoted round 2, gain +1.54, Δgap +0.41)
-- Old master (LR 1e-3, no clip): 66.95, gap 11.19 — archived in history/1221-181743
+- master: final_val_acc 68.56, best 68.63 @ep39, gap 12.08, code 9916ca44817c
+  (= exp_11: LR 1.75e-3, PCT_START 0.3, GRAD_CLIP 1.0; promoted round 9, gain +0.17 over 2 seeds
+   [68.56, 68.77 vs 68.49], Δgap +0.47 — both-seeds-beat-master path, H8 confirmed)
+- Old master exp_5 (LR 1.5e-3 + clip): 68.49, gap 11.60 — archived history/1221-211230
+- Older master (LR 1e-3, no clip): 66.95, gap 11.19 — archived history/1221-181743
 
 ## Active runs
-- NONE (exp_6 finished, failed — see below)
+- exp_12 (random erasing / CutOut in data.py) — launching round 9. See NEXT.md.
 
 ## Dead / refuted
 - exp_1 (input normalization): neutral (Δ-0.06). REFUTED.
@@ -27,8 +29,9 @@
   aggressive fitting → overfit. Keep betas (0.9, 0.999). Optimisation FULLY exhausted.
 
 ## Key findings (mechanism map)
-- LR frontier (val / Δgap vs old master): 1.0e-3 → 66.95 / —; 1.5e-3+clip1.0 → 68.49 / +0.41;
-  2e-3 no-clip → 68.70 / +1.69. Val nearly flat past 1.5e-3 → LR lever EXHAUSTED.
+- LR frontier (val / Δgap): 1.0e-3 → 66.95; 1.5e-3+clip1.0 → 68.49/+0.41; 1.75e-3+clip1.0 →
+  68.67/+0.47 (2-seed mean, PROMOTED); 2e-3 no-clip → 68.70/+1.69. Val nearly flat past 1.75e-3
+  → LR lever EXHAUSTED. Clip 1.0 holds the gap ≤+0.5 up to 1.75e-3.
 - PCT_START: 0.2 → -1.0 (ep6); 0.3 → best; >0.3 at LR 2e-3 → killed at ep20. 0.3 is the sweet spot.
 - GRAD_CLIP 1.0 (global-norm clip; typical norm ~1) tames gap growth: no-clip 2e-3 gap +1.69 →
   clip 1.0 1.5e-3 gap +0.41. Mild clip trims only spikes.
@@ -41,20 +44,21 @@
   Model is attention-sensitive → explore attention CAPACITY (head count), not weakening.
 
 ## Untested non-frozen knobs (candidate pool, ranked)
-- LR 1.75e-3 + GRAD_CLIP 1.0 (exp_11): the LAST lever with a realistic (if modest) shot.
-  Val frontier: 1.5e-3+clip→68.49/gap11.6; 2e-3 NO-clip→68.70/gap12.88. Question: does clip
-  1.0 hold the gap ≤+0.5 at 1.75e-3 while capturing part of exp_2's val? Val gain likely small
-  (+0.1) → promotion only via "both seeds beat master" path. ~20-25% odds. CURRENT PICK.
+- NEW AUGMENTATION in data.py (random erasing / CutOut): the model is OVERFIT-LIMITED and val is
+  still rising → classic small-data regime where occlusion augmentation helps. cutmix replaces a
+  region with another image; erasing REMOVES a region → complementary inductive bias. exp_1 proved
+  data.py is editable + not frozen. ~25-30% odds, expected +0.2..+0.5. CURRENT PICK (exp_12).
+- LR 1.75e-3 + GRAD_CLIP 1.0 (exp_11): DONE, PROMOTED (round 9).
 - AdamW betas: TESTED (exp_10, 0.95 worse). Keep (0.9,0.999).
-- Loss function (engine.py loss_fn): model already heavily regularised (mixup/cutmix/LS/SD all
-  frozen ON); extra loss regularisation risks underfit. Speculative, ~10%.
+- Loss function (engine.py loss_fn): model already heavily regularised (mixup/cutmix/LS/SD frozen
+  ON); extra loss regularisation risks underfit. Speculative, ~10%.
 - Architecture shape (PARTITION_SIZES, STRIDES, SQUEEZE_RATIO): uncertain, crash risk (partition
   sizes must divide feature-map dims), capacity→overfit. ~10%.
-- Schedule DIV_FACTOR/FINAL_DIV_FACTOR: final LR already ~3e-7; likely null. ~5%.
-- EXHAUSTED (all at sweet spots, do NOT retry): LR 1.5e-3, PCT_START 0.3, ATTN_SCALE True,
+- Schedule DIV_FACTOR/FINAL_DIV_FACTOR: final LR already ~3.5e-7; likely null. ~5%.
+- EXHAUSTED (all at sweet spots, do NOT retry): LR 1.75e-3, PCT_START 0.3, ATTN_SCALE True,
   HEAD_DIM 32, GRAD_CLIP 1.0, BN_MOMENTUM 0.01, betas (0.9,0.999), input norm.
-- Model is OVERFIT-LIMITED at ~68.5-68.7. 5 straight losses (exp_6..10). If exp_11 fails,
-  CONSOLIDATE: document the ceiling; do NOT keep firing single-knob shots.
+- Model is OVERFIT-LIMITED at ~68.6-68.8. If exp_12 (and any follow-up) fails, CONSOLIDATE:
+  document the ceiling; do NOT keep firing single-knob shots.
 
 ## Verified facts
 - 2 GPU DDP, ~22s/epoch, full run ~12.2 min (faster than the old 22 min estimate).

@@ -9,7 +9,7 @@
  {
   "id": "H2",
   "claim": "Moderate LR increase (1e-3 to 1.5e-3) with PCT_START=0.3 (proven stable) + GRAD_CLIP=1.0 yields delta_val >= +0.5 with delta_gap <= +0.5 (promotion-eligible), unlike exp_2 LR 2e-3 which gained +1.75 val but widened gap +1.69",
-  "status": "open",
+  "status": "confirmed",
   "ledger": [],
   "created": 1797875984
  },
@@ -51,8 +51,15 @@
  {
   "id": "H8",
   "claim": "LR 1.75e-3 with GRAD_CLIP 1.0 (vs 1.5e-3) captures part of exp_2's val gain while clip holds the gap: delta_val > 0 (expect ~+0.1 to +0.2, up to 68.7) with delta_gap <= +0.5; promotion via both-seeds-beat-master if single-seed gain is in the grey zone",
-  "status": "open",
+  "status": "confirmed",
   "ledger": [],
   "created": 1797885575
+ },
+ {
+  "id": "H9",
+  "claim": "Adding random erasing (CutOut) to training augmentation in data.py \u2014 zero a random ~8-14px rectangle with prob 0.5 per image \u2014 improves generalisation for the overfit-limited model (val still rising at ep40, train_clean ~80, small 300/class data): delta_val >= +0.3 with delta_gap <= +0.3. Erasing removes information (occlusion robustness) and adds none, complementary to cutmix which replaces a region, so it should not widen the gap.",
+  "status": "open",
+  "ledger": [],
+  "created": 1797888182
  }
 ]

@@ -91,3 +91,15 @@
   (gap +0.57) and lands worse (val -0.62). The long-window 2nd moment acts as a stabiliser.
 - Lesson: keep AdamW betas at default (0.9, 0.999). Optimisation is fully exhausted:
   LR (1.5e-3), PCT_START (0.3), GRAD_CLIP (1.0), betas (0.999) ALL at their sweet spots.
+
+## exp_11: LR 1.75e-3 + GRAD_CLIP 1.0 (PROMOTED, round 9)
+- Prediction (H8): Δval > 0 (~+0.1..+0.2, up to 68.7) with Δgap ≤ +0.5; promote via
+  both-seeds-beat-master if single-seed gain is in the grey zone. Actual: seed0 Δ+0.07/Δgap+0.48,
+  seed1 Δ+0.28/Δgap+0.46. Direction RIGHT, magnitude in range. H8 confirmed.
+- Mechanism: pushing LR 1.5e-3→1.75e-3 with GRAD_CLIP 1.0 captures part of exp_2's val gain
+  (2e-3 no-clip → 68.70) while clip holds the gap at +0.47 (≤+0.5). Single-seed gain (+0.07) was
+  under the 0.62 threshold, but BOTH seeds beat master (68.56, 68.77 vs 68.49) → promotion via the
+  both-seeds path. Mean gain +0.17, Δgap +0.47.
+- Lesson: the LR frontier is flat but not exhausted at 1.75e-3; clip 1.0 is the enabler that keeps
+  the gap in tolerance. Master is now 68.56 (LR 1.75e-3). Do NOT push LR past 1.75e-3 (2e-3 → gap
+  +1.69 even at higher val). GRAD_CLIP 1.0 stays.

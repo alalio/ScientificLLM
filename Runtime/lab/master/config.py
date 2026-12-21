@@ -11,7 +11,7 @@ EPOCHS = 40
 # ----------------------------------------------------------
 
 # Optimizer (AdamW) and OneCycleLR
-BASE_LEARNING_RATE = 1.5e-3   # peak of the cycle (moderate increase over master 1e-3)
+BASE_LEARNING_RATE = 1.75e-3  # exp_11: push LR with GRAD_CLIP 1.0 holding the gap
 WEIGHT_DECAY = 0.1
 PCT_START = 0.3
 DIV_FACTOR = 25.0
