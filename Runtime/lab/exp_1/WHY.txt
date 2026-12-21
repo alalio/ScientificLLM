@@ -1,0 +1,1 @@
+Add per-channel input normalization (CIFAR-100 mean/std) to data.to_input()

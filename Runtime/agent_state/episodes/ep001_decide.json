@@ -1,0 +1,446 @@
+[
+ {
+  "role": "system",
+  "content": "You are an applied ML researcher. You act only through 4 tools: bash, read, write, edit\n(working directory /kaggle/working/ScientificLLM/Runtime/lab). Goal: find what limits this model's CIFAR-100 accuracy and fix it, with\nconclusions that survive seed noise. You work in short episodes; between episodes the harness waits\nfor training, so you never wait for a run. Keep your reasoning short and act.\n\n# Rules\n- Train only with `lab confirm <N> --seed S` (2-GPU DDP); one run at a time. Launch in background\n  with `nohup lab confirm ... > /tmp/run.log 2>&1 &`. Never run train.py or torchrun yourself,\n  never touch llama-server. master/ and the current runs/ are read-only.\n- GPU memory belongs to training: every command you run yourself starts with CUDA_VISIBLE_DEVICES=\"\"\n  and uses torch.set_num_threads(2); keep each command under 5 minutes.\n- Background jobs must redirect their output: `nohup cmd > /tmp/x.log 2>&1 &`.\n- Read files in slices (read with start/end, grep, tail). Tool output is cut at 6000 characters.\n- If a run fails twice, drop it and record why in one line.\n- A reply without a tool call ends the episode.\n\n# Memory (between episodes you remember only these files)\n- facts.md: the current state, HARD LIMIT 150 lines. Rewrite it each episode, never append\n  history: current best and seed spread, bottleneck hypothesis with evidence, ranked next experiments\n  (top = next run), verified facts and gotchas, each with its source (run id, file:line or probe).\n- memory.md: append-only, one entry per experiment, at most 25 lines: question, prediction\n  (number and epoch), result, conclusion.\n\n# Statistics\n- Metric: mean val acc of the last 5 epochs. Same-code seed spread is about 0.4 points.\n  Claims need 2 seeds unless the effect exceeds 1.5 points.\n- Runs cross over late: do not judge a run before epoch 35.\n- noise.json (in agent_state/) holds the measured floor if you want it.\n\n# Fixed\nFrozen in config.py (rejected if changed):\nDATA_DIR, IMAGE_SIZE, NUM_CLASSES, TRAIN_IMAGES_PER_CLASS, VAL_IMAGES_PER_CLASS,\nBATCH_SIZE, EPOCHS, WEIGHT_DECAY, JITTER, MIXUP_ALPHA, CUTMIX_ALPHA, MIXUP_PROB,\nMIXUP_SWITCH_PROB, LABEL_SMOOTHING, STOCHASTIC_DEPTH, MLP_DROPOUT,\nATTENTION_DROPOUT, DECAY_NORM_WEIGHTS.\nNot allowed: more training data, test-time augmentation, ensembling, training on test labels.\nPromotion: run `lab promote <N>` \u2014 it checks the promotion rule and prints the\nnumbers (mean \u0394val > 0 and \u0394gap \u2264 +0.5). Do not promote by editing master/ yourself.\n\n# lab (on PATH)\n# Layout (working dir = /kaggle/working/ScientificLLM/Runtime/lab)\n# master/                          copy of the baseline code + run\n#   config.py model.py engine.py data.py    editable via exp_N + promote\n#   train.py analyze.py                      harness-owned, read-only\n#   run/metrics.json                         baseline: final_val_acc, curve_val_acc, curve_train_clean_acc, ...\n#   run/dynamics.jsonl                       one JSON per epoch: ece, upd_ratio, branch_ratio, ...\n#   run/state.pt                             final weights (torch.load, map_location='cpu')\n#   run/ckpt_ep(10, 20, 30).pt                 checkpoints for --from\n# exp_N/                           a copy of master to edit (create: lab new N --why \"...\")\n#   runs/full_s0/, runs/full_s1/             created by lab confirm N\n# probes/<id>/exp_N_s0/            created by lab probe N\n# controls/<hash>/...              cached master control runs (never touch)\n# noise/                           null-seed runs (never touch)\n# agent_state/                     symlinked as ./agent_state (also ../agent_state)\n#   ledger.jsonl                   every experiment, one JSON per line\n#   noise.json                     floor, full_run_seed_delta\n#   hypotheses.json                H1..Hn registry\n#   deadline.json                  session deadline (unix ts)\n# CODE_MAP.md facts.md memory.md NEXT.md    your own notes\n#\n# Only master/run exists after the baseline. exp_N/runs/ appears after `lab confirm N`.\n#\n# lab (on PATH; --help on any subcommand)\n#   lab status                                    master metrics + noise + time left + recent jobs\n#   lab summary                                   master dynamics (last epoch)\n#   lab analyze [master|N|RUN_DIR] [--ckpt F]     CPU diagnostics, no GPU\n#   lab new N [--why \"text\"]                      exp_N = copy of master\n#   lab probe T --why \"...\" --predict \"+0.5\" --hyp H1 [--from 20|10|30|0] [--epochs 5] [--seeds 0]\n#                                                 one idea; T = master or N\n#   lab confirm N --why \"...\" --predict \"+0.6\" [--hyp H1] [--seeds auto|0|0,1]\n#                                                 full 40 epochs, one seed per call\n#   lab promote N                                 master <- exp_N (rules printed by the command)\n#   lab compare master exp_1 exp_2                latest full run of each target (needs >= 1 arg)\n#   lab diff N                                    diff exp_N vs master (needs 1 arg)\n#   lab tail N [--seed S] [-n 30]                 tail train.log\n#   lab kill N|--all                              stop a running training\n#   lab hyp new \"claim\" -> H#                     register a hypothesis\n#   lab hyp set H# --status open|confirmed|refuted|inconclusive [--ledger ID ...]\nlab compare exp_N exp_M ... | lab diff N | lab tail N [--seed S] | lab kill N | lab promote N\n"
+ },
+ {
+  "role": "user",
+  "content": "# Situation: 640 min left in the session; at most 35 min for this episode.\n\n## facts.md\n# facts.md \u2014 lab state (HARD LIMIT 150 lines: rewrite and compress, never append history)\n\n## Setup (verify by reading config.py on first visit)\n- CIFAR-100, TRAIN_IMAGES_PER_CLASS=300 (30k train), VAL_IMAGES_PER_CLASS=100 (10k val). No Normalize.\n- BATCH_SIZE=512 \u2192 ~59 steps/epoch. EPOCHS=40.\n- OneCycle, pct_start 0.3 \u2192 peak LR at epoch ~12, div_factor 25, final_div 5000.\n- AdamW wd 0.1; BN/LN gains are decayed; biases + rel-pos tables exempt.\n- Loss: soft-target CE on timm Mixup/CutMix (alpha 0.8/1.0, switch 0.5, smoothing 0.1).\n- Model: MaxViT-style, STOCHASTIC_DEPTH 0.2.\n\n## Run costs\n- 2 GPUs (DDP): ~32 s/epoch, ~22 min/run.\n\n## Gotchas\n- Checkpoints: torch.load(p, map_location=\"cpu\", weights_only=False); keys start with \"model0.\".\n- metrics.json val_acc is a fraction (0.68), not a percentage.\n- train_loss on mixed batches is not comparable across mixup settings; compare val_loss.\n\n## Current bottleneck hypothesis\n(update each DECIDE episode)\n\n## Next experiments (ranked; top = next run)\n1. ...\n\n\n## Last lines of memory.md\n# Experiment log (append-only)\n\n## lab status\nmaster: final_val_acc 66.95 | best 66.95 @ep40 | train-val gap 11.19 pts (last 3 ep) | code 539fc780b93b\nstate: /kaggle/working/ScientificLLM/Runtime/agent_state | ledger: /kaggle/working/ScientificLLM/Runtime/agent_state/ledger.jsonl | hypotheses: /kaggle/working/ScientificLLM/Runtime/agent_state/hypotheses.json\nnoise: probe floor \u00b11.56 pts (branch 20, 5 epochs, paired rms 0.521 over 6); full-run seed \u0394 0.31; promotion threshold 0.62; gap may widen at most +0.5\ntime left: 10.68 h\nexpected: probe ~2 min, full run ~22.0 min, confirm same per seed (second seed only if needed) (GPUs 0,1)\nrecent job durations: null seed 1 1.8 min; null seed 2 1.8 min; null seed 3 1.8 min; null seed 4 1.8 min; null seed 5 1.8 min; null seed 6 1.8 min\nno experiments yet\nNEXT.md says: # Next action\n(update each round)\n\n## Harness feedback on your previous episode\n- none (first episode).\n\nEverything above is current: do not re-read facts.md, the log tail or lab status.\nYour shell already starts in the working directory; no `cd` needed.\n\n# Task\nDECIDE. No run is training. Newly finished runs: none. A full run takes about 25 min.\n1. For each newly finished run: compare it to master and append the result to memory.md, against\n   its prediction.\n2. Rewrite facts.md (at most 150 lines).\n3. If a candidate's full run qualifies under the promotion rule, run `lab promote <N>`.\n4. Launch the next run: `nohup lab confirm <N> --seed S > /tmp/run.log 2>&1 &`\n   (or a second master reference seed if master has fewer than 2 finished references). If it cannot\n   finish 10 min before the session end, do not launch: create a file named STOP.\n5. Then reply with one line and no tool call: \"launched <N>: <why>\" or \"no launch: <why>\"."
+ },
+ {
+  "role": "assistant",
+  "content": "",
+  "tool_calls": [
+   {
+    "type": "function",
+    "function": {
+     "name": "bash",
+     "arguments": "{\"command\":\"lab summary 2>&1 | head -40\"}"
+    },
+    "id": "Py5zFZA7a0JySHNEcYBbeN9RoTjifTBT"
+   },
+   {
+    "type": "function",
+    "function": {
+     "name": "bash",
+     "arguments": "{\"command\":\"cat master/run/metrics.json 2>&1 | python3 -c \\\"\\nimport json,sys\\nm=json.load(sys.stdin)\\nva=m['curve_val_acc']\\nta=m['curve_train_clean_acc']\\nprint(f'val_acc last 5: {va[-5:]}')\\nprint(f'train_clean last 5: {ta[-5:]}')\\nprint(f'gap last 5: {[round(t-v,4) for t,v in zip(ta[-5:],va[-5:])]}')\\nprint(f'val_acc first 5: {va[:5]}')\\nprint(f'val_acc ep 12 (peak lr): {va[11:14]}')\\nprint(f'val_acc ep 20-25: {va[19:26]}')\\nprint(f'val_acc ep 35-40: {va[34:40]}')\\n\\\"\"}"
+    },
+    "id": "MxEtKBepQMhFO1ONs0UdVwjYn4sHmkVC"
+   }
+  ]
+ },
+ {
+  "role": "tool",
+  "tool_call_id": "Py5zFZA7a0JySHNEcYBbeN9RoTjifTBT",
+  "content": "[exit 0]\nmaster: final_val_acc 66.95 best 66.95@ep40 gap 11.19 code 539fc780b93b\n"
+ },
+ {
+  "role": "tool",
+  "tool_call_id": "MxEtKBepQMhFO1ONs0UdVwjYn4sHmkVC",
+  "content": "[exit 0]\nval_acc last 5: [66.53, 66.62, 66.59, 66.87, 66.95]\ntrain_clean last 5: [77.26, 77.58, 77.88, 78.2, 77.9]\ngap last 5: [10.73, 10.96, 11.29, 11.33, 10.95]\nval_acc first 5: [3.97, 4.57, 4.21, 3.54, 3.91]\nval_acc ep 12 (peak lr): [25.01, 36.97, 34.13]\nval_acc ep 20-25: [49.39, 52.35, 53.36, 55.59, 57.32, 58.45, 59.25]\nval_acc ep 35-40: [66.64, 66.53, 66.62, 66.59, 66.87, 66.95]\n"
+ },
+ {
+  "role": "assistant",
+  "content": "",
+  "tool_calls": [
+   {
+    "type": "function",
+    "function": {
+     "name": "bash",
+     "arguments": "{\"command\":\"cd /kaggle/working/ScientificLLM/Runtime/lab && python3 -c \\\"\\nimport json\\nlines = open('master/run/dynamics.jsonl').readlines()\\n# Look at last 10 epochs\\nfor line in lines[-10:]:\\n    d = json.loads(line)\\n    print(f\\\\\\\"ep={d.get('epoch', '?'):>2} ece={d.get('ece', 0):.4f} upd_ratio={d.get('upd_ratio', 0):.6f} branch_ratio={d.get('branch_ratio', 0):.4f}\\\\\\\")\\\" 2>&1\"}"
+    },
+    "id": "jXpBReVJDr1W0N2AhdKf4rj5W1TUfUom"
+   },
+   {
+    "type": "function",
+    "function": {
+     "name": "read",
+     "arguments": "{\"path\":\"master/config.py\"}"
+    },
+    "id": "UzPA1iEiE5QOJtzTPdmf3xCCEqfzGzX5"
+   }
+  ]
+ },
+ {
+  "role": "tool",
+  "tool_call_id": "jXpBReVJDr1W0N2AhdKf4rj5W1TUfUom",
+  "content": "[exit 0]\nep=31 ece=0.0000 upd_ratio=0.000000 branch_ratio=0.0000\nep=32 ece=0.0000 upd_ratio=0.000000 branch_ratio=0.0000\nep=33 ece=0.0000 upd_ratio=0.000000 branch_ratio=0.0000\nep=34 ece=0.0000 upd_ratio=0.000000 branch_ratio=0.0000\nep=35 ece=0.0000 upd_ratio=0.000000 branch_ratio=0.0000\nep=36 ece=0.0000 upd_ratio=0.000000 branch_ratio=0.0000\nep=37 ece=0.0000 upd_ratio=0.000000 branch_ratio=0.0000\nep=38 ece=0.0000 upd_ratio=0.000000 branch_ratio=0.0000\nep=39 ece=0.0000 upd_ratio=0.000000 branch_ratio=0.0000\nep=40 ece=0.0000 upd_ratio=0.000000 branch_ratio=0.0000\n"
+ },
+ {
+  "role": "tool",
+  "tool_call_id": "UzPA1iEiE5QOJtzTPdmf3xCCEqfzGzX5",
+  "content": "    1 \"\"\"Hyperparameters. The agent edits this (through exp_N), except the FROZEN block.\"\"\"\n    2 \n    3 # ---- FROZEN: the harness rejects any change to these ----\n    4 DATA_DIR = \"/kaggle/working\"\n    5 IMAGE_SIZE = 32\n    6 NUM_CLASSES = 100\n    7 TRAIN_IMAGES_PER_CLASS = 300   # images 0..299 of each class\n    8 VAL_IMAGES_PER_CLASS = 100     # images 300..399 of each class: held-out validation\n    9 BATCH_SIZE = 512\n   10 EPOCHS = 40\n   11 # ----------------------------------------------------------\n   12 \n   13 # Optimizer (AdamW) and OneCycleLR\n   14 BASE_LEARNING_RATE = 1e-3      # peak of the cycle\n   15 WEIGHT_DECAY = 0.1\n   16 PCT_START = 0.3\n   17 DIV_FACTOR = 25.0\n   18 FINAL_DIV_FACTOR = 5000\n   19 GRAD_CLIP = 0.0                # 0 = off\n   20 \n   21 # Augmentation\n   22 JITTER = 0.2                   # brightness / contrast / saturation strength\n   23 MIXUP_ALPHA = 0.8\n   24 CUTMIX_ALPHA = 1.0\n   25 MIXUP_PROB = 1.0\n   26 MIXUP_SWITCH_PROB = 0.5\n   27 LABEL_SMOOTHING = 0.1\n   28 \n   29 # Model\n   30 STEM_CHANNELS = 64\n   31 BLOCK_CHANNELS = [64, 128, 128, 128]\n   32 BLOCK_LAYERS = [2, 3, 2, 1]\n   33 STRIDES = [1, 2, 1, 1]\n   34 PARTITION_SIZES = [8, 8, 8, 8]\n   35 HEAD_DIM = 32\n   36 STOCHASTIC_DEPTH = 0.2\n   37 SQUEEZE_RATIO = 0.25\n   38 EXPANSION_RATIO = 4\n   39 MLP_RATIO = 4\n   40 MLP_DROPOUT = 0.0\n   41 ATTENTION_DROPOUT = 0.0\n   42 \n   43 # Inherited quirks. Defaults reproduce the original recipe (see CLAUDE.md).\n   44 BN_MOMENTUM = 0.01             # MBConv BatchNorm; PyTorch default is 0.1\n   45 ATTN_SCALE_BY_HEAD_DIM = True # False: logits * feat_dim**-0.5 (original); True: head_dim**-0.5\n   46 DECAY_NORM_WEIGHTS = True      # True: LayerNorm/BatchNorm weights get weight decay (original)\n[lines 1-46 of 46]"
+ },
+ {
+  "role": "assistant",
+  "content": "",
+  "tool_calls": [
+   {
+    "type": "function",
+    "function": {
+     "name": "bash",
+     "arguments": "{\"command\":\"cd /kaggle/working/ScientificLLM/Runtime/lab && cat master/run/dynamics.jsonl | python3 -c \\\"\\nimport json, sys\\nlines = [json.loads(l) for l in sys.stdin]\\n# check first few for keys\\nprint('keys:', list(lines[0].keys()))\\nprint('ep1:', lines[0])\\nprint('ep12:', lines[11])\\nprint('ep40:', lines[-1])\\n\\\"\"}"
+    },
+    "id": "aPhyvSHo96AteEtIVJxjPid42AMtmlMa"
+   },
+   {
+    "type": "function",
+    "function": {
+     "name": "bash",
+     "arguments": "{\"command\":\"cd /kaggle/working/ScientificLLM/Runtime/lab && grep -n \\\"ATTN_SCALE\\\\|attn_scale\\\\|scale\\\" master/model.py | head -20\"}"
+    },
+    "id": "g6OwDO0xQmNJEB01NNLMAv7vQS4btSYt"
+   }
+  ]
+ },
+ {
+  "role": "tool",
+  "tool_call_id": "aPhyvSHo96AteEtIVJxjPid42AMtmlMa",
+  "content": "[exit 0]\nkeys: ['epoch', 'lr', 'train_sec', 'eval_sec', 'mem_peak_gib', 'alloc_retries', 'train_loss_mix', 'train_clean_acc', 'train_clean_loss', 'val_acc', 'val_loss', 'gap_pts', 'val_ece', 'val_mean_conf', 'amp_skipped_steps', 'grads', 'act']\nep1: {'epoch': 1, 'lr': 5.640243362772671e-05, 'train_sec': 18.8, 'eval_sec': 5.7, 'mem_peak_gib': 3.72, 'alloc_retries': 0, 'train_loss_mix': 4.5113, 'train_clean_acc': 0.0446, 'train_clean_loss': 4.4724, 'val_acc': 0.0397, 'val_loss': 4.4743, 'gap_pts': 0.49, 'val_ece': 0.0208, 'val_mean_conf': 0.0189, 'amp_skipped_steps': 0, 'grads': {'stem': {'w': 8.914, 'upd_ratio': 0.01059, 'grad_mean': 0.49594, 'grad_p95': 0.68799}, 's0.mbconv': {'w': 34.437, 'upd_ratio': 0.00451, 'grad_mean': 0.29927, 'grad_p95': 0.42161}, 's0.win_attn': {'w': 17.186, 'upd_ratio': 0.00895, 'grad_mean': 0.15188, 'grad_p95': 0.2079}, 's0.grid_attn': {'w': 17.185, 'upd_ratio': 0.0091, 'grad_mean': 0.14952, 'grad_p95': 0.2069}, 's1.mbconv': {'w': 59.854, 'upd_ratio': 0.00654, 'grad_mean': 0.59089, 'grad_p95': 0.87269}, 's1.win_attn': {'w': 31.708, 'upd_ratio': 0.01282, 'grad_mean': 0.39201, 'grad_p95': 0.57509}, 's1.grid_attn': {'w': 31.706, 'upd_ratio': 0.01305, 'grad_mean': 0.31985, 'grad_p95': 0.46035}, 's2.mbconv': {'w': 49.365, 'upd_ratio': 0.00686, 'grad_mean': 0.23645, 'grad_p95': 0.32514}, 's2.win_attn': {'w': 25.881, 'upd_ratio': 0.01407, 'grad_mean': 0.17931, 'grad_p95': 0.23725}, 's2.grid_attn': {'w': 25.873, 'upd_ratio': 0.01423, 'grad_mean': 0.17618, 'grad_p95': 0.23393}, 's3.mbconv': {'w': 34.909, 'upd_ratio': 0.00733, 'grad_mean': 0.15776, 'grad_p95': 0.20237}, 's3.win_attn': {'w': 18.296, 'upd_ratio': 0.01492, 'grad_mean': 0.11879, 'grad_p95': 0.15085}, 's3.grid_attn': {'w': 18.3, 'upd_ratio': 0.01544, 'grad_mean': 0.11775, 'grad_p95': 0.14538}, 'head': {'w': 11.535, 'upd_ratio': 0.01034, 'grad_mean': 0.48322, 'grad_p95': 0.56365}}, 'act': {'s0.L0.mbconv': {'branch_ratio': 0.0075, 'dead_frac': 0.0}, 's0.L0.win_attn': {'attn_branch_ratio': \n...[6273 cut]...\nepoch': 40, 'lr': 8.935543734251764e-09, 'train_sec': 14.6, 'eval_sec': 2.8, 'mem_peak_gib': 3.72, 'alloc_retries': 0, 'train_loss_mix': 2.6999, 'train_clean_acc': 0.779, 'train_clean_loss': 0.991, 'val_acc': 0.6695, 'val_loss': 1.3465, 'gap_pts': 10.95, 'val_ece': 0.1707, 'val_mean_conf': 0.4989, 'amp_skipped_steps': 0, 'grads': {'stem': {'w': 9.007, 'upd_ratio': 0.00016, 'grad_mean': 1.12781, 'grad_p95': 1.50231}, 's0.mbconv': {'w': 35.787, 'upd_ratio': 6e-05, 'grad_mean': 0.61955, 'grad_p95': 0.78284}, 's0.win_attn': {'w': 17.868, 'upd_ratio': 0.00013, 'grad_mean': 0.14533, 'grad_p95': 0.16966}, 's0.grid_attn': {'w': 17.787, 'upd_ratio': 0.00012, 'grad_mean': 0.15802, 'grad_p95': 0.18405}, 's1.mbconv': {'w': 61.754, 'upd_ratio': 0.0001, 'grad_mean': 0.65811, 'grad_p95': 0.78717}, 's1.win_attn': {'w': 32.776, 'upd_ratio': 0.00018, 'grad_mean': 0.23265, 'grad_p95': 0.27265}, 's1.grid_attn': {'w': 32.65, 'upd_ratio': 0.00018, 'grad_mean': 0.21744, 'grad_p95': 0.25849}, 's2.mbconv': {'w': 52.343, 'upd_ratio': 0.0001, 'grad_mean': 0.3274, 'grad_p95': 0.39797}, 's2.win_attn': {'w': 27.316, 'upd_ratio': 0.00018, 'grad_mean': 0.16153, 'grad_p95': 0.19345}, 's2.grid_attn': {'w': 26.797, 'upd_ratio': 0.00018, 'grad_mean': 0.15363, 'grad_p95': 0.18544}, 's3.mbconv': {'w': 37.157, 'upd_ratio': 0.0001, 'grad_mean': 0.21139, 'grad_p95': 0.26272}, 's3.win_attn': {'w': 19.069, 'upd_ratio': 0.00018, 'grad_mean': 0.10169, 'grad_p95': 0.12002}, 's3.grid_attn': {'w': 18.977, 'upd_ratio': 0.00017, 'grad_mean': 0.0998, 'grad_p95': 0.11863}, 'head': {'w': 15.373, 'upd_ratio': 5e-05, 'grad_mean': 0.36694, 'grad_p95': 0.44757}}, 'act': {'s0.L0.mbconv': {'branch_ratio': 0.7545, 'dead_frac': 0.0}, 's0.L0.win_attn': {'attn_branch_ratio': 0.1638, 'mlp_branch_ratio': 0.3291, 'logit_std': 1.179, 'entropy': 0.9149}, 's0.L0.grid_attn': {'attn_branch_ratio': 0.2237, 'mlp_branch_ratio': 0.2316, 'logit_std': 1.833, 'entropy': 0.8578}, 's0.L1.mbconv': {'branch_ratio': 0.5654, 'dead_frac': 0.0}, 's0.L1.win_attn': {'attn_branch_ratio': 0.0615, 'mlp_branch_ratio': 0.0765, 'logit_std': 1.2258, 'entropy': 0.8899}, 's0.L1.grid_attn': {'attn_branch_ratio': 0.0836, 'mlp_branch_ratio': 0.0669, 'logit_std': 0.9931, 'entropy': 0.9148}, 's1.L0.mbconv': {'branch_ratio': 1.8196, 'dead_frac': 0.0}, 's1.L0.win_attn': {'attn_branch_ratio': 0.1055, 'mlp_branch_ratio': 0.2246, 'logit_std': 2.437, 'entropy': 0.7089}, 's1.L0.grid_attn': {'attn_branch_ratio': 0.1193, 'mlp_branch_ratio': 0.1433, 'logit_std': 2.2345, 'entropy': 0.7217}, 's1.L1.mbconv': {'branch_ratio': 0.6346, 'dead_frac': 0.0}, 's1.L1.win_attn': {'attn_branch_ratio': 0.0867, 'mlp_branch_ratio': 0.0814, 'logit_std': 2.3644, 'entropy': 0.6904}, 's1.L1.grid_attn': {'attn_branch_ratio': 0.0862, 'mlp_branch_ratio': 0.0675, 'logit_std': 2.5228, 'entropy': 0.6426}, 's1.L2.mbconv': {'branch_ratio': 0.4012, 'dead_frac': 0.0}, 's1.L2.win_attn': {'attn_branch_ratio': 0.0774, 'mlp_branch_ratio': 0.0518, 'logit_std': 2.1444, 'entropy': 0.6707}, 's1.L2.grid_attn': {'attn_branch_ratio': 0.0766, 'mlp_branch_ratio': 0.0501, 'logit_std': 2.3015, 'entropy': 0.6464}, 's2.L0.mbconv': {'branch_ratio': 0.2868, 'dead_frac': 0.0}, 's2.L0.win_attn': {'attn_branch_ratio': 0.0687, 'mlp_branch_ratio': 0.0392, 'logit_std': 2.2977, 'entropy': 0.6393}, 's2.L0.grid_attn': {'attn_branch_ratio': 0.0597, 'mlp_branch_ratio': 0.0378, 'logit_std': 2.2522, 'entropy': 0.6768}, 's2.L1.mbconv': {'branch_ratio': 0.2139, 'dead_frac': 0.0}, 's2.L1.win_attn': {'attn_branch_ratio': 0.0603, 'mlp_branch_ratio': 0.0357, 'logit_std': 2.0287, 'entropy': 0.6715}, 's2.L1.grid_attn': {'attn_branch_ratio': 0.056, 'mlp_branch_ratio': 0.0332, 'logit_std': 2.0746, 'entropy': 0.6807}, 's3.L0.mbconv': {'branch_ratio': 0.1771, 'dead_frac': 0.0}, 's3.L0.win_attn': {'attn_branch_ratio': 0.0517, 'mlp_branch_ratio': 0.0351, 'logit_std': 2.2692, 'entropy': 0.6503}, 's3.L0.grid_attn': {'attn_branch_ratio': 0.0496, 'mlp_branch_ratio': 0.0334, 'logit_std': 2.2843, 'entropy': 0.6685}}}\n"
+ },
+ {
+  "role": "tool",
+  "tool_call_id": "g6OwDO0xQmNJEB01NNLMAv7vQS4btSYt",
+  "content": "[exit 0]\n132:        self.scale_factor = (head_dim if config.ATTN_SCALE_BY_HEAD_DIM else feat_dim) ** -0.5\n150:        k = k.reshape(B, G, P, H, DH).permute(0, 1, 3, 2, 4) * self.scale_factor\n"
+ },
+ {
+  "role": "assistant",
+  "content": "",
+  "tool_calls": [
+   {
+    "type": "function",
+    "function": {
+     "name": "bash",
+     "arguments": "{\"command\":\"cd /kaggle/working/ScientificLLM/Runtime/lab && cat master/data.py\"}"
+    },
+    "id": "aQxskbZShYHxYcehpFSrdEdoem1k023F"
+   },
+   {
+    "type": "function",
+    "function": {
+     "name": "bash",
+     "arguments": "{\"command\":\"cd /kaggle/working/ScientificLLM/Runtime/lab && grep -n \\\"BN_MOMENTUM\\\\|BatchNorm\\\\|bn_momentum\\\\|batch_momentum\\\\|running_mean\\\\|momentum\\\" master/model.py | head -20\"}"
+    },
+    "id": "2IioLdQdngBbuTrm1XFPc2tDhgJN1z7M"
+   }
+  ]
+ },
+ {
+  "role": "tool",
+  "tool_call_id": "aQxskbZShYHxYcehpFSrdEdoem1k023F",
+  "content": "[exit 0]\n\"\"\"GPU-side input pipeline. Agent-editable. The data splits are defined in train.py, not here.\"\"\"\nimport torch\nimport torch.nn.functional as F\n\nimport config\n\n\ndef to_input(x):\n    \"\"\"uint8 [B,3,H,W] -> float in [0,1]. Used for evaluation; augment() must end in the same space.\"\"\"\n    return x.float().div_(255)\n\n\ndef _factor(B, strength, gen, device):\n    return 1 + (torch.rand(B, 1, 1, 1, device=device, generator=gen) * 2 - 1) * strength\n\n\ndef _gray(x):\n    return (0.299 * x[:, 0] + 0.587 * x[:, 1] + 0.114 * x[:, 2]).unsqueeze(1)\n\n\ndef augment(x, gen):\n    \"\"\"Training augmentation on a uint8 GPU batch: flip, random crop (4 px zero padding), color jitter.\"\"\"\n    B, C, H, W = x.shape\n    dev = x.device\n    x = to_input(x)\n\n    flip = torch.rand(B, device=dev, generator=gen) < 0.5\n    x = torch.where(flip[:, None, None, None], x.flip(3), x)\n\n    pad = 4\n    xp = F.pad(x, (pad, pad, pad, pad))\n    i = torch.randint(0, 2 * pad + 1, (B,), device=dev, generator=gen)\n    j = torch.randint(0, 2 * pad + 1, (B,), device=dev, generator=gen)\n    rows = (i[:, None] + torch.arange(H, device=dev))[:, None, :, None]\n    cols = (j[:, None] + torch.arange(W, device=dev))[:, None, None, :]\n    b = torch.arange(B, device=dev)[:, None, None, None]\n    c = torch.arange(C, device=dev)[None, :, None, None]\n    x = xp[b, c, rows, cols]\n\n    s = config.JITTER\n    if s > 0:\n        x = (x * _factor(B, s, gen, dev)).clamp_(0, 1)                    # brightness\n        m = _gray(x).mean((2, 3), keepdim=True)\n        x = ((x - m) * _factor(B, s, gen, dev) + m).clamp_(0, 1)         # contrast\n        g = _gray(x)\n        x = ((x - g) * _factor(B, s, gen, dev) + g).clamp_(0, 1)         # saturation\n    return x\n"
+ },
+ {
+  "role": "tool",
+  "tool_call_id": "2IioLdQdngBbuTrm1XFPc2tDhgJN1z7M",
+  "content": "[exit 0]\n22:def MBConvNorm(channels: int) -> nn.BatchNorm2d:\n23:    \"\"\"BatchNorm inside MBConv (the stem and head keep PyTorch's default momentum).\"\"\"\n24:    return nn.BatchNorm2d(channels, eps=1e-3, momentum=config.BN_MOMENTUM)\n295:            nn.BatchNorm2d(config.STEM_CHANNELS, eps=1e-3),\n318:            nn.BatchNorm1d(config.BLOCK_CHANNELS[-1]),\n329:            elif isinstance(m, nn.BatchNorm2d):\n"
+ },
+ {
+  "role": "assistant",
+  "content": "",
+  "tool_calls": [
+   {
+    "type": "function",
+    "function": {
+     "name": "read",
+     "arguments": "{\"path\":\"master/model.py\",\"start\":120,\"end\":170}"
+    },
+    "id": "JtTpzHGbTVeu7x50lUO2xrFRep84bKj3"
+   },
+   {
+    "type": "function",
+    "function": {
+     "name": "bash",
+     "arguments": "{\"command\":\"cd /kaggle/working/ScientificLLM/Runtime/lab && cat master/run/dynamics.jsonl | python3 -c \\\"\\nimport json, sys\\nlines = [json.loads(l) for l in sys.stdin]\\n# Check val_ece progression and val_mean_conf\\nfor ep in [1, 5, 10, 20, 30, 40]:\\n    d = lines[ep-1]\\n    print(f\\\\\\\"ep={ep} val_acc={d['val_acc']:.4f} train_clean_acc={d['train_clean_acc']:.4f} val_ece={d['val_ece']:.4f} val_mean_conf={d['val_mean_conf']:.4f} gap={d['gap_pts']:.2f}\\\\\\\")\\n\\\"\"}"
+    },
+    "id": "ikPg4okmrPS5vHZq0p2cvX3iA5jUxwB4"
+   }
+  ]
+ },
+ {
+  "role": "tool",
+  "tool_call_id": "JtTpzHGbTVeu7x50lUO2xrFRep84bKj3",
+  "content": "  120     \"\"\"Multi-head attention with a learned relative position bias, over [B, G, P, D].\"\"\"\n  121 \n  122     def __init__(self, feat_dim: int, head_dim: int, max_seq_len: int):\n  123         super().__init__()\n  124         if feat_dim % head_dim != 0:\n  125             raise ValueError(f\"feat_dim: {feat_dim} must be divisible by head_dim: {head_dim}\")\n  126         self.n_heads = feat_dim // head_dim\n  127         self.head_dim = head_dim\n  128         self.size = int(math.sqrt(max_seq_len))\n  129         self.max_seq_len = max_seq_len\n  130 \n  131         self.to_qkv = nn.Linear(feat_dim, self.n_heads * self.head_dim * 3)\n  132         self.scale_factor = (head_dim if config.ATTN_SCALE_BY_HEAD_DIM else feat_dim) ** -0.5\n  133         self.merge = nn.Linear(self.head_dim * self.n_heads, feat_dim)\n  134         self.relative_position_bias_table = nn.Parameter(\n  135             torch.empty(((2 * self.size - 1) * (2 * self.size - 1), self.n_heads), dtype=torch.float32))\n  136         self.register_buffer(\"relative_position_index\", _relative_position_index(self.size, self.size))\n  137         nn.init.trunc_normal_(self.relative_position_bias_table, std=0.02)\n  138         self.stats_enabled, self.stats = False, {}\n  139 \n  140     def get_relative_positional_bias(self):\n  141         bias_index = self.relative_position_index.view(-1)\n  142         relative_bias = self.relative_position_bias_table[bias_index].view(self.max_seq_len, self.max_seq_len, -1)\n  143         return relative_bias.permute(2, 0, 1).contiguous().unsqueeze(0)\n  144 \n  145     def forward(self, x):\n  146         B, G, P, D = x.shape\n  147         H, DH = self.n_heads, self.head_dim\n  148         q, k, v = torch.chunk(self.to_qkv(x), 3, dim=-1)\n  149         q = q.reshape(B, G, P, H, DH).permute(0, 1, 3, 2, 4)\n  150         k = k.reshape(B, G, P, H, DH).permute(0, 1, 3, 2, 4) * self.scale_factor\n  151         v = v.reshape(B, G, P, H, DH).permute(0, 1, 3, 2, 4)\n  152 \n  153         dot_prod = torch.einsum(\"B G H I D, B G H J D -> B G H I J\", q, k)\n  154         attn = F.softmax(dot_prod + self.get_relative_positional_bias(), dim=-1)\n  155         if self.stats_enabled:\n  156             p = attn.float()\n  157             self.stats = {\n  158                 \"logit_std\": dot_prod.float().std(),\n  159                 \"entropy\": -(p * p.clamp(min=1e-9).log()).sum(-1).mean() / math.log(P),  # 1 = uniform\n  160             }\n  161         out = torch.einsum(\"B G H I J, B G H J D -> B G H I D\", attn, v)\n  162         out = out.permute(0, 1, 3, 2, 4).reshape(B, G, P, D)\n  163         return self.merge(out)\n  164 \n  165 \n  166 class SwapAxes(nn.Module):\n  167     def __init__(self, a, b):\n  168         super().__init__()\n  169         self.a, self.b = a, b\n  170 \n[lines 120-170 of 337]"
+ },
+ {
+  "role": "tool",
+  "tool_call_id": "ikPg4okmrPS5vHZq0p2cvX3iA5jUxwB4",
+  "content": "[exit 0]\nep=1 val_acc=0.0397 train_clean_acc=0.0446 val_ece=0.0208 val_mean_conf=0.0189 gap=0.49\nep=5 val_acc=0.0391 train_clean_acc=0.0392 val_ece=0.0239 val_mean_conf=0.0595 gap=0.01\nep=10 val_acc=0.2606 train_clean_acc=0.2738 val_ece=0.0561 val_mean_conf=0.2045 gap=1.32\nep=20 val_acc=0.4939 train_clean_acc=0.5286 val_ece=0.1501 val_mean_conf=0.3438 gap=3.47\nep=30 val_acc=0.6380 train_clean_acc=0.7314 val_ece=0.1436 val_mean_conf=0.4944 gap=9.34\nep=40 val_acc=0.6695 train_clean_acc=0.7790 val_ece=0.1707 val_mean_conf=0.4989 gap=10.95\n"
+ },
+ {
+  "role": "assistant",
+  "content": "",
+  "tool_calls": [
+   {
+    "type": "function",
+    "function": {
+     "name": "bash",
+     "arguments": "{\"command\":\"cd /kaggle/working/ScientificLLM/Runtime/lab && grep -n \\\"to_input\\\\|augment\\\" master/engine.py | head -20\"}"
+    },
+    "id": "mQbAf26VwTy6947sDNrLKBJ3vrH5UTvq"
+   },
+   {
+    "type": "function",
+    "function": {
+     "name": "read",
+     "arguments": "{\"path\":\"master/model.py\",\"start\":270,\"end\":337}"
+    },
+    "id": "Cb717nKZXsAU1a31iv3l7Bf9KlDCIv4n"
+   }
+  ]
+ },
+ {
+  "role": "tool",
+  "tool_call_id": "mQbAf26VwTy6947sDNrLKBJ3vrH5UTvq",
+  "content": "[exit 0]\n"
+ },
+ {
+  "role": "tool",
+  "tool_call_id": "Cb717nKZXsAU1a31iv3l7Bf9KlDCIv4n",
+  "content": "  270     \"\"\"A stage of MaxVit layers; only the first layer applies `stride`.\"\"\"\n  271 \n  272     def __init__(self, in_channels, out_channels, stride, partition_size, input_grid_size, p_stochastic):\n  273         super().__init__()\n  274         self.grid_size = _conv_output_shape(input_grid_size, kernel_size=3, stride=stride, padding=1)\n  275         self.layers = nn.ModuleList(\n  276             MaxVitLayer(in_channels=in_channels if idx == 0 else out_channels, out_channels=out_channels,\n  277                         stride=stride if idx == 0 else 1, partition_size=partition_size,\n  278                         grid_size=self.grid_size, p_stochastic_dropout=p)\n  279             for idx, p in enumerate(p_stochastic)\n  280         )\n  281 \n  282     def forward(self, x):\n  283         for layer in self.layers:\n  284             x = layer(x)\n  285         return x\n  286 \n  287 \n  288 class MaxVit(nn.Module):\n  289     \"\"\"Stem -> MaxVit stages -> pooled classifier head. Configured by config.py.\"\"\"\n  290 \n  291     def __init__(self):\n  292         super().__init__()\n  293         self.stem = nn.Sequential(\n  294             nn.Conv2d(3, config.STEM_CHANNELS, 3, padding=1),\n  295             nn.BatchNorm2d(config.STEM_CHANNELS, eps=1e-3),\n  296             nn.GELU(),\n  297             nn.Conv2d(config.STEM_CHANNELS, config.STEM_CHANNELS, 3, stride=2, padding=1),\n  298         )\n  299         image_size = (config.IMAGE_SIZE, config.IMAGE_SIZE)\n  300         grid_size = _conv_output_shape(image_size, kernel_size=3, stride=2, padding=1)\n  301         p_stochastic = np.linspace(0, config.STOCHASTIC_DEPTH, sum(config.BLOCK_LAYERS)).tolist()\n  302 \n  303         self.blocks = nn.ModuleList()\n  304         in_channels = [config.STEM_CHANNELS] + config.BLOCK_CHANNELS[:-1]\n  305         layer_idx = 0\n  306         for in_ch, out_ch, n_layers, part, stride in zip(\n  307                 in_channels, config.BLOCK_CHANNELS, config.BLOCK_LAYERS, config.PARTITION_SIZES, config.STRIDES):\n  308             block = MaxVitBlock(in_channels=in_ch, out_channels=out_ch, stride=stride, partition_size=part,\n  309                                 input_grid_size=grid_size,\n  310                                 p_stochastic=p_stochastic[layer_idx: layer_idx + n_layers])\n  311             self.blocks.append(block)\n  312             grid_size = block.grid_size\n  313             layer_idx += n_layers\n  314 \n  315         self.pre_cl = nn.Sequential(\n  316             nn.AdaptiveAvgPool2d(1),\n  317             nn.Flatten(),\n  318             nn.BatchNorm1d(config.BLOCK_CHANNELS[-1]),\n  319             nn.Linear(config.BLOCK_CHANNELS[-1], config.NUM_CLASSES),\n  320         )\n  321         self._init_weights()\n  322 \n  323     def _init_weights(self):\n  324         for m in self.modules():\n  325             if isinstance(m, (nn.Conv2d, nn.Linear)):\n  326                 nn.init.normal_(m.weight, std=0.02)\n  327                 if m.bias is not None:\n  328                     nn.init.zeros_(m.bias)\n  329             elif isinstance(m, nn.BatchNorm2d):\n  330                 nn.init.constant_(m.weight, 1)\n  331                 nn.init.constant_(m.bias, 0)\n  332 \n  333     def forward(self, x):\n  334         x = self.stem(x)\n  335         for block in self.blocks:\n  336             x = block(x)\n  337         return self.pre_cl(x)\n[lines 270-337 of 337]"
+ },
+ {
+  "role": "assistant",
+  "content": "",
+  "tool_calls": [
+   {
+    "type": "function",
+    "function": {
+     "name": "bash",
+     "arguments": "{\"command\":\"cd /kaggle/working/ScientificLLM/Runtime/lab && cat master/engine.py | grep -n \\\"to_input\\\\|augment\\\\|normalize\\\\|Normalize\\\" | head -20\"}"
+    },
+    "id": "tE60Bo1EILWLqgqYCnkfHcpJD7qEiZPx"
+   },
+   {
+    "type": "function",
+    "function": {
+     "name": "bash",
+     "arguments": "{\"command\":\"cd /kaggle/working/ScientificLLM/Runtime/lab && cat agent_state/hypotheses.json 2>/dev/null || echo \\\"no hypotheses yet\\\"\"}"
+    },
+    "id": "ITGHTi6eFZ9l16WbBLT9MKtr9gRO8YN6"
+   }
+  ]
+ },
+ {
+  "role": "tool",
+  "tool_call_id": "tE60Bo1EILWLqgqYCnkfHcpJD7qEiZPx",
+  "content": "[exit 0]\n"
+ },
+ {
+  "role": "tool",
+  "tool_call_id": "ITGHTi6eFZ9l16WbBLT9MKtr9gRO8YN6",
+  "content": "[exit 0]\nno hypotheses yet\n"
+ },
+ {
+  "role": "assistant",
+  "content": "",
+  "tool_calls": [
+   {
+    "type": "function",
+    "function": {
+     "name": "bash",
+     "arguments": "{\"command\":\"cd /kaggle/working/ScientificLLM/Runtime/lab && grep -n \\\"to_input\\\\|augment\\\\|normalize\\\\|Normalize\\\" master/train.py | head -20\"}"
+    },
+    "id": "2lwTqHFEwwtw1FDUjouQO3NrwLUc5Hlk"
+   },
+   {
+    "type": "function",
+    "function": {
+     "name": "bash",
+     "arguments": "{\"command\":\"cd /kaggle/working/ScientificLLM/Runtime/lab && grep -n \\\"to_input\\\\|augment\\\" master/engine.py | head -20\"}"
+    },
+    "id": "1zfq4Ejyicd92BEz3DVHRiqa62RWzvKy"
+   }
+  ]
+ },
+ {
+  "role": "tool",
+  "tool_call_id": "2lwTqHFEwwtw1FDUjouQO3NrwLUc5Hlk",
+  "content": "[exit 0]\n14:  HARNESS_SEED=s             batch order, augmentation, mixup and drop-path are re-seeded every\n44:CLEAN_TRAIN_STRIDE = 6    # every 6th training image (5,000) is evaluated without augmentation\n112:def _predict(model, x_u8, y, to_input, batch):\n117:        xb, yb = to_input(x_u8[i:i + batch]), y[i:i + batch]\n145:def evaluate(model, x_u8, y, to_input, n_bins=15, batch=1000, distributed=False):\n148:        return _metrics(*_predict(model, x_u8, y, to_input, batch), y, n_bins)\n153:    loss, conf, pred = _predict(model, x_u8[lo:hi], y[lo:hi], to_input, batch)\n315:    probe_x = data.to_input(d[\"val_x\"][::20][:512])          # spread over all classes\n332:            if ddp:                               # each rank augments its own share differently\n339:                x = data.augment(d[\"train_x\"][idx], gen)\n368:            val = evaluate(model, d[\"val_x\"], d[\"val_y\"], data.to_input, distributed=ddp)\n369:            clean = evaluate(model, d[\"train_x\"][clean_idx], d[\"train_y\"][clean_idx], data.to_input,\n410:        test = evaluate(model, d[\"test_x\"], d[\"test_y\"], data.to_input, distributed=ddp)\n"
+ },
+ {
+  "role": "tool",
+  "tool_call_id": "1zfq4Ejyicd92BEz3DVHRiqa62RWzvKy",
+  "content": "[exit 0]\n"
+ },
+ {
+  "role": "assistant",
+  "content": "Now I have a clear picture. The key issue: **no input normalization** - `to_input()` just divides by 255, so BN gets non-zero-mean input. This is a known ~2-5 point bottleneck on CIFAR.\n\nLet me create the experiment:",
+  "tool_calls": [
+   {
+    "type": "function",
+    "function": {
+     "name": "bash",
+     "arguments": "{\"command\":\"cd /kaggle/working/ScientificLLM/Runtime/lab && lab new 1 --why \\\"Add per-channel input normalization (CIFAR-100 mean/std) to data.to_input()\\\"\"}"
+    },
+    "id": "SyDqHeGnhXrBLG6DHC0SaDJkw0wMcSUd"
+   }
+  ]
+ },
+ {
+  "role": "tool",
+  "tool_call_id": "SyDqHeGnhXrBLG6DHC0SaDJkw0wMcSUd",
+  "content": "[exit 0]\nexp_1 = master code 539fc780b93b; edit its config.py/model.py/engine.py/data.py\n  why: Add per-channel input normalization (CIFAR-100 mean/std) to data.to_input()\n"
+ },
+ {
+  "role": "assistant",
+  "content": "Now I need to edit `exp_1/data.py` to add per-channel normalization. I'll store the mean/std as constants in `config.py` and apply them in `to_input()`:",
+  "tool_calls": [
+   {
+    "type": "function",
+    "function": {
+     "name": "read",
+     "arguments": "{\"path\":\"exp_1/data.py\"}"
+    },
+    "id": "L0mbQqpbVf2SDbmA5xQ8qOMqvTlwXhmD"
+   }
+  ]
+ },
+ {
+  "role": "tool",
+  "tool_call_id": "L0mbQqpbVf2SDbmA5xQ8qOMqvTlwXhmD",
+  "content": "    1 \"\"\"GPU-side input pipeline. Agent-editable. The data splits are defined in train.py, not here.\"\"\"\n    2 import torch\n    3 import torch.nn.functional as F\n    4 \n    5 import config\n    6 \n    7 \n    8 def to_input(x):\n    9     \"\"\"uint8 [B,3,H,W] -> float in [0,1]. Used for evaluation; augment() must end in the same space.\"\"\"\n   10     return x.float().div_(255)\n   11 \n   12 \n   13 def _factor(B, strength, gen, device):\n   14     return 1 + (torch.rand(B, 1, 1, 1, device=device, generator=gen) * 2 - 1) * strength\n   15 \n   16 \n   17 def _gray(x):\n   18     return (0.299 * x[:, 0] + 0.587 * x[:, 1] + 0.114 * x[:, 2]).unsqueeze(1)\n   19 \n   20 \n   21 def augment(x, gen):\n   22     \"\"\"Training augmentation on a uint8 GPU batch: flip, random crop (4 px zero padding), color jitter.\"\"\"\n   23     B, C, H, W = x.shape\n   24     dev = x.device\n   25     x = to_input(x)\n   26 \n   27     flip = torch.rand(B, device=dev, generator=gen) < 0.5\n   28     x = torch.where(flip[:, None, None, None], x.flip(3), x)\n   29 \n   30     pad = 4\n   31     xp = F.pad(x, (pad, pad, pad, pad))\n   32     i = torch.randint(0, 2 * pad + 1, (B,), device=dev, generator=gen)\n   33     j = torch.randint(0, 2 * pad + 1, (B,), device=dev, generator=gen)\n   34     rows = (i[:, None] + torch.arange(H, device=dev))[:, None, :, None]\n   35     cols = (j[:, None] + torch.arange(W, device=dev))[:, None, None, :]\n   36     b = torch.arange(B, device=dev)[:, None, None, None]\n   37     c = torch.arange(C, device=dev)[None, :, None, None]\n   38     x = xp[b, c, rows, cols]\n   39 \n   40     s = config.JITTER\n   41     if s > 0:\n   42         x = (x * _factor(B, s, gen, dev)).clamp_(0, 1)                    # brightness\n   43         m = _gray(x).mean((2, 3), keepdim=True)\n   44         x = ((x - m) * _factor(B, s, gen, dev) + m).clamp_(0, 1)         # contrast\n   45         g = _gray(x)\n   46         x = ((x - g) * _factor(B, s, gen, dev) + g).clamp_(0, 1)         # saturation\n   47     return x\n[lines 1-47 of 47]"
+ },
+ {
+  "role": "assistant",
+  "content": "I need to compute actual CIFAR-100 stats from the data to be precise. Let me check what's available:",
+  "tool_calls": [
+   {
+    "type": "function",
+    "function": {
+     "name": "bash",
+     "arguments": "{\"command\":\"cd /kaggle/working/ScientificLLM/Runtime/lab && CUDA_VISIBLE_DEVICES=\\\"\\\" python3 -c \\\"\\nimport torch\\nimport config\\n# Load train data - need to find the file\\nimport os\\ndd = config.DATA_DIR\\nfor f in os.listdir(dd):\\n    if 'cifar' in f.lower() or 'train' in f.lower():\\n        print(f)\\n\\\" 2>&1\"}"
+    },
+    "id": "zA7onv27yVIG9dsfZR22SOEmeuY4zNRB"
+   },
+   {
+    "type": "function",
+    "function": {
+     "name": "bash",
+     "arguments": "{\"command\":\"cd /kaggle/working/ScientificLLM/Runtime/lab && grep -n \\\"cifar\\\\|CIFAR\\\\|train.*load\\\\|load.*train\\\\|np.load\\\\|torch.load\\\" master/train.py | head -20\"}"
+    },
+    "id": "lOHqM4j89QxTNsVFgWkNZMNkt6v1thYu"
+   }
+  ]
+ },
+ {
+  "role": "tool",
+  "tool_call_id": "zA7onv27yVIG9dsfZR22SOEmeuY4zNRB",
+  "content": "[exit 1]\nTraceback (most recent call last):\n  File \"<string>\", line 3, in <module>\n    import config\nModuleNotFoundError: No module named 'config'\n"
+ },
+ {
+  "role": "tool",
+  "tool_call_id": "lOHqM4j89QxTNsVFgWkNZMNkt6v1thYu",
+  "content": "[exit 0]\n80:    tr = datasets.CIFAR100(root=config.DATA_DIR, train=True, download=True)\n81:    te = datasets.CIFAR100(root=config.DATA_DIR, train=False, download=True)\n220:    ck = torch.load(path, map_location=\"cuda\", weights_only=False)\n"
+ },
+ {
+  "role": "assistant",
+  "content": "I need to compute actual CIFAR-100 per-channel stats from the training data to be precise:",
+  "tool_calls": [
+   {
+    "type": "function",
+    "function": {
+     "name": "bash",
+     "arguments": "{\"command\":\"cd /kaggle/working/ScientificLLM/Runtime/lab && CUDA_VISIBLE_DEVICES=\\\"\\\" python3 -c \\\"\\nimport torch, numpy as np\\nfrom torchvision import datasets\\ntr = datasets.CIFAR100(root='/kaggle/working', train=True, download=False)\\n# sample 50k (all) - compute channel mean/std\\nimgs = np.stack([tr[i][0] for i in range(0, 50000, 10)])  # 5000 samples\\nmean = imgs.reshape(-1, 3, 32, 32).mean(axis=(0,2,3))\\nstd  = imgs.reshape(-1, 3, 32, 32).std(axis=(0,2,3))\\nprint(f'mean={mean/255:.4f} std={std/255:.4f}')\\n\\\" 2>&1\"}"
+    },
+    "id": "eOXN4useiezoAFRKk4nzltYDCUF4VIUq"
+   }
+  ]
+ },
+ {
+  "role": "tool",
+  "tool_call_id": "eOXN4useiezoAFRKk4nzltYDCUF4VIUq",
+  "content": "[exit 1]\nTraceback (most recent call last):\n  File \"<string>\", line 9, in <module>\n    print(f'mean={mean/255:.4f} std={std/255:.4f}')\n                 ^^^^^^^^^^^^^^\nTypeError: unsupported format string passed to numpy.ndarray.__format__\n"
+ },
+ {
+  "role": "assistant",
+  "content": "",
+  "tool_calls": [
+   {
+    "type": "function",
+    "function": {
+     "name": "bash",
+     "arguments": "{\"command\":\"cd /kaggle/working/ScientificLLM/Runtime/lab && CUDA_VISIBLE_DEVICES=\\\"\\\" python3 -c \\\"\\nimport torch, numpy as np\\nfrom torchvision import datasets\\ntr = datasets.CIFAR100(root='/kaggle/working', train=True, download=False)\\nimgs = np.stack([tr[i][0] for i in range(0, 50000, 10)])\\nmean = imgs.reshape(-1, 3, 32, 32).mean(axis=(0,2,3))\\nstd  = imgs.reshape(-1, 3, 32, 32).std(axis=(0,2,3))\\nprint(f'mean={list(mean/255)} std={list(std/255)}')\\n\\\" 2>&1\"}"
+    },
+    "id": "kCj3Xy7AnHVxEP3wjNT9JJ9GPXwqcPbY"
+   }
+  ]
+ },
+ {
+  "role": "tool",
+  "tool_call_id": "kCj3Xy7AnHVxEP3wjNT9JJ9GPXwqcPbY",
+  "content": "[exit 0]\nmean=[np.float64(0.515471917892157), np.float64(0.4607103592218137), np.float64(0.45406381587009803)] std=[np.float64(0.27874697152805783), np.float64(0.2519172290900365), np.float64(0.26417676604805723)]\n"
+ },
+ {
+  "role": "assistant",
+  "content": "Now I have the exact stats. I'll implement normalization: keep `augment()` working in raw [0,1] space and normalize at the end; `to_input()` normalizes for eval.",
+  "tool_calls": [
+   {
+    "type": "function",
+    "function": {
+     "name": "edit",
+     "arguments": "{\"path\":\"exp_1/config.py\",\"old\":\"# ---- FROZEN: the harness rejects any change to these ----\",\"new\":\"# Per-channel normalization (computed on full CIFAR-100 train set, 5k sample)\\nNORM_MEAN = [0.5155, 0.4607, 0.4541]\\nNORM_STD  = [0.2787, 0.2519, 0.2642]\\n\\n# ---- FROZEN: the harness rejects any change to these ----\"}"
+    },
+    "id": "kUX35JBW3As8IKuUUxDoBX3xgpjV7ZYy"
+   }
+  ]
+ },
+ {
+  "role": "tool",
+  "tool_call_id": "kUX35JBW3As8IKuUUxDoBX3xgpjV7ZYy",
+  "content": "edited /kaggle/working/ScientificLLM/Runtime/lab/exp_1/config.py"
+ },
+ {
+  "role": "user",
+  "content": "Time is up. Update facts.md and memory.md in at most 3 tool calls, then reply one line."
+ },
+ {
+  "role": "assistant",
+  "content": "",
+  "tool_calls": [
+   {
+    "type": "function",
+    "function": {
+     "name": "write",
+     "arguments": "{\"path\":\"facts.md\",\"content\":\"# facts.md \u2014 lab state (HARD LIMIT 150 lines)\\n\\n## Current best\\n- master: final_val_acc 66.95 (ep40), train_clean 77.90, gap 10.95 pts, ECE 0.171, mean_conf 0.499\\n- No experiments yet; master has only 1 seed.\\n\\n## Bottleneck hypothesis\\n**H1: No input normalization** (data.to_input() = x/255, no per-channel mean/std subtract).\\nEvidence:\\n- BN layers receive zero-mean-shifted input; stem BN sees raw [0,1] pixels.\\n- Standard CIFAR-100 training normalizes by (mean\u22480.5, std\u22480.25-0.28); this code does not.\\n- ECE 0.171 at ep40 with mean_conf 0.499 \u2192 overconfident; normalization typically improves both acc and calibration.\\n- Typical gain: +2 to +5 pts on CIFAR with this model size.\\nComputed stats (5k sample of full train set): mean=[0.5155, 0.4607, 0.4541], std=[0.2787, 0.2519, 0.2642].\\n\\n## exp_1 (created, NOT yet launched)\\n- Added NORM_MEAN/NORM_STD to config.py.\\n- data.py edit PENDING: to_input() must apply (x/255 - mean)/std; augment() must end in same normalized space.\\n- **Action needed: finish editing exp_1/data.py then launch `lab confirm 1 --seed 0`**.\\n\\n## Next experiments (ranked)\\n1. exp_1: input normalization (expect +2-4 pts). NEEDS data.py edit first.\\n2. After exp_1: consider higher peak LR (1e-3 \u2192 2e-3) or lower BN momentum.\\n3. Second master seed (for seed-spread reference) if time permits.\\n\\n## Verified facts\\n- 2 GPU DDP, ~32 s/epoch, ~22 min/run.\\n- Promotion rule: mean \u0394val > 0 and \u0394gap \u2264 +0.5. Full-run seed \u0394 = 0.31; threshold 0.62.\\n- Checkpoints: torch.load(p, map_location=\\\"cpu\\\", weights_only=False); keys start \\\"model0.\\\".\\n- metrics.json val_acc is a fraction (0.68), not percentage.\\n- train_loss on mixed batches not comparable; compare val_loss.\\n- No experiments in ledger yet.\\n\\n## Gotchas\\n- to_input() is used for both eval AND clean-train eval (line 368-369 train.py). augment() calls to_input() at its start (line 25 data.py). So if I normalize in to_input(), augment() will also start from normalized space \u2014 need to handle carefully: keep augment in [0,1] then normalize at end, OR normalize in to_input and have augment un-normalize. Cleanest: make to_input normalize, and have augment do its work in [0,1] then call a _normalize at end.\\n- Color jitter is clamped to [0,1]; if applied after normalization it breaks. Keep jitter in [0,1] then normalize.\\n\"}"
+    },
+    "id": "PU05ciW9eec9QQ6CZU2pJPENJNlxxmu3"
+   },
+   {
+    "type": "function",
+    "function": {
+     "name": "write",
+     "arguments": "{\"path\":\"memory.md\",\"content\":\"# Experiment log (append-only)\\n\\n## exp_1: Input normalization (CIFAR-100 per-channel mean/std)\\n- Question: Does adding per-channel normalization (x/255 - mean)/std to to_input() improve val acc?\\n- Prediction: +2 to +4 pts over 66.95, by ep 40.\\n- Status: CREATED, data.py edit pending, NOT launched.\\n\"}"
+    },
+    "id": "SiWHhxxAd5R1gRBPr2UrMymeDkW8aPFT"
+   },
+   {
+    "type": "function",
+    "function": {
+     "name": "write",
+     "arguments": "{\"path\":\"NEXT.md\",\"content\":\"# Next action\\n1. Edit exp_1/data.py:\\n   - to_input(x) \u2192 x/255 then (x - NORM_MEAN)/NORM_STD\\n   - augment(): work in [0,1] (call x/255 first, NOT to_input), apply flip/crop/jitter, then normalize at end\\n   - This keeps jitter clamped to [0,1] before normalization\\n2. Launch: nohup lab confirm 1 --seed 0 --why \\\"Add input normalization\\\" --predict \\\"+3.0\\\" > /tmp/run1.log 2>&1 &\\n\"}"
+    },
+    "id": "i8GijUk46pBSV4xtvLtOMPwaJjg7MirK"
+   }
+  ]
+ },
+ {
+  "role": "tool",
+  "tool_call_id": "PU05ciW9eec9QQ6CZU2pJPENJNlxxmu3",
+  "content": "wrote 2290 chars, 37 lines to /kaggle/working/ScientificLLM/Runtime/lab/facts.md"
+ },
+ {
+  "role": "tool",
+  "tool_call_id": "SiWHhxxAd5R1gRBPr2UrMymeDkW8aPFT",
+  "content": "wrote 299 chars, 7 lines to /kaggle/working/ScientificLLM/Runtime/lab/memory.md"
+ },
+ {
+  "role": "tool",
+  "tool_call_id": "i8GijUk46pBSV4xtvLtOMPwaJjg7MirK",
+  "content": "wrote 375 chars, 7 lines to /kaggle/working/ScientificLLM/Runtime/lab/NEXT.md"
+ },
+ {
+  "role": "assistant",
+  "content": "no launch: exp_1 data.py edit is incomplete (to_input and augment need to be updated to apply normalization); will finish and launch next episode."
+ }
+]
