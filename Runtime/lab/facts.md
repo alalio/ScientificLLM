@@ -8,8 +8,9 @@
 - Older master (LR 1e-3, no clip): 66.95, gap 11.19 — archived history/1221-181743
 
 ## Active runs
-- NONE. exp_14 (conv capacity) killed/refuted round 12. Model at its ceiling — see NEXT.md
-  (CONSOLIDATE: every lever now tested or exhausted; no remaining lever has a genuine hypothesis).
+- NONE. exp_15 (shrink/BLOCK_LAYERS) refuted round 14 (Δval -0.66). Capacity closed BOTH ways.
+  Model at its capacity/schedule ceiling — see NEXT.md (CONSOLIDATE: every lever tested or
+  exhausted; no remaining lever has a genuine mechanism). Do NOT fire more experiments.
 
 ## Dead / refuted
 - exp_1 (input normalization): neutral (Δ-0.06). REFUTED.
@@ -43,6 +44,12 @@
   (2.95 vs 2.89) + lower val/train_clean = UNDERTRAINED with the fixed 40-ep schedule → UNDERFIT.
   Model is OPTIMIZATION/SCHEDULE-LIMITED, not capacity-limited. Capacity direction CLOSED for good
   (exp_8 attn cap→gap, exp_14 conv cap→underfit). Do NOT change BLOCK_CHANNELS/STEM/layers.
+- exp_15 (BLOCK_LAYERS [2,3,2,1]→[2,2,2,1], -15.2% params, THE SHRINK DIRECTION): seed 0 final 67.90
+  vs 68.56, Δval -0.66 (>> 0.31 seed-Δ, REAL loss), Δgap -0.52 (11.56 vs 12.08). REFUTED (H12).
+  Curve: smaller model converges FASTER EARLY (ep15 +2.1, ep20 +4.4, ep24 +0.6) but hits a LOWER
+  capacity ceiling — master overtakes by ep28 (-0.7), ahead to ep40 (-0.66). Capacity ceiling binds
+  at ep40, not convergence speed. Capacity now CLOSED BOTH WAYS (add→exp_14 underfit, remove→exp_15
+  lower ceiling). 3.74M is the capacity<->schedule SWEET SPOT. Do NOT change BLOCK_LAYERS/depth.
 
 ## Key findings (mechanism map)
 - LR frontier (val / Δgap): 1.0e-3 → 66.95; 1.5e-3+clip1.0 → 68.49/+0.41; 1.75e-3+clip1.0 →
@@ -51,40 +58,44 @@
 - PCT_START: 0.2 → -1.0 (ep6); 0.3 → best; >0.3 at LR 2e-3 → killed at ep20. 0.3 is the sweet spot.
 - GRAD_CLIP 1.0 (global-norm clip; typical norm ~1) tames gap growth: no-clip 2e-3 gap +1.69 →
   clip 1.0 1.5e-3 gap +0.41. Mild clip trims only spikes.
-- FINAL DIAGNOSIS (round 12, after exp_12/13/14): master val PLATEAUS at ~68.5 over the last 6 ep
-  (68.14→68.56), train_clean creeps 80.0→80.7, gap 12.2 grows slowly. The model is
-  OPTIMIZATION/SCHEDULE-LIMITED at its val ceiling — NOT overfit-limited (train_clean only ~80,
-  never memorises) and NOT capacity-limited. Three independent probes converge:
+- FINAL DIAGNOSIS (refined round 14, after exp_12/13/14/15): master val PLATEAUS at ~68.5 over the
+  last 6 ep (68.14→68.56), train_clean creeps 80.0→80.7, gap 12.2 grows slowly. The model is at the
+  SWEET SPOT of the capacity<->schedule trade-off — CAPACITY-CEILING-limited at ep40. Five probes:
   * exp_12 removing info (erasing) → train_clean AND val fell together (UNDERFIT): info-hungry.
-  * exp_8 adding attention capacity (HEAD_DIM) → gap +1.42, val flat: capacity→gap, not val.
-  * exp_14 adding conv capacity (BLOCK_CHANNELS, 4.70M params) → train_loss HIGHER + underfit:
-    the larger model is UNDERTRAINED with the fixed 40-ep schedule. The 3.74M model is well-matched
-    to the schedule; adding capacity breaks the match.
-  → The model cannot fit more from this data/arch/schedule; it is at the ceiling. Removing info
-  hurts, adding capacity hurts. Both directions closed.
+  * exp_8 adding attention capacity (HEAD_DIM) → gap +1.42, val flat: expressiveness→gap, not val.
+  * exp_14 adding conv capacity (BLOCK_CHANNELS, 4.70M) → train_loss HIGHER + underfit: can't
+    converge in 40 ep. ADD capacity hurts.
+  * exp_15 removing conv depth (BLOCK_LAYERS, 3.17M) → converges FASTER early (ep20 +4.4) but LOWER
+    ceiling, master overtakes by ep28. REMOVE capacity hurts. Capacity closed BOTH directions.
+  * exp_7 cooler attention → underfit (model needs sharp attention).
+  → NOT overfit-limited (exp_15 smaller model has SMALLER gap yet LOWER val), NOT convergence-speed-
+  limited (that edge is gone by ep28), NOT info-limited (exp_12). The 3.74M model is exactly matched
+  to the 40-ep schedule. This also kills loss_fn-as-fitting-aid: a fitting aid can't help a model at
+  its capacity ceiling (cannot fit more), and extra capacity underfits.
 - EMA/SWA IMPOSSIBLE: train.py (loop + eval) is frozen; engine.py has no hook.
 - All strong regularisers FROZEN (WD, mixup, cutmix, LS, dropouts, SD).
 - Attention sharpness is a STRONG lever (exp_7): halving the scale → underfit + kill. But attention
   CAPACITY (HEAD_DIM) is also closed (exp_8 → gap). HEAD_DIM 32 + ATTN_SCALE True is the sweet spot.
 
-## Untested non-frozen knobs (candidate pool, ranked)
-- NEW AUGMENTATION (random erasing): TESTED (exp_12, REFUTED — underfit, model is info-limited).
-  Do NOT retry occlusion/removal augmentation. LR 1.75e-3 (exp_11): DONE, PROMOTED.
-- Loss function (engine.py loss_fn): model is fit-limited; extra loss regularisation risks more
-  underfit. A FITTING aid (not a regulariser) would be needed. Speculative, ~10%.
-- Architecture shape (PARTITION_SIZES, STRIDES, SQUEEZE_RATIO): conv capacity TESTED (exp_14
-  REFUTED — larger model undertrained/underfit). Remaining shape knobs are crash-risk + no genuine
-  hypothesis. ~5%.
-- Schedule DIV_FACTOR/FINAL_DIV_FACTOR: final LR already ~1e-8; val plateaus → likely null. ~5%.
-- Weight init (model.py _init_weights std=0.02): speculative, no hypothesis. ~5%.
-- TESTED & DONE: erasing (exp_12 refuted), BN_MOMENTUM 0.005 (exp_13 refuted), conv capacity
-  BLOCK_CHANNELS (exp_14 refuted), LR 1.75e-3 (exp_11 PROMOTED).
+## Untested non-frozen knobs (candidate pool — ALL now dead or ≤5% with no mechanism)
+- Loss function (engine.py loss_fn): DEAD (round 14). A fitting aid can't help a model at its
+  capacity ceiling (cannot fit more); extra capacity underfits (exp_14). The old ~10% is void.
+- Architecture shape (PARTITION_SIZES, STRIDES, SQUEEZE_RATIO, BLOCK_LAYERS, BLOCK_CHANNELS):
+  capacity CLOSED BOTH WAYS (exp_14 add→underfit, exp_15 remove→lower ceiling). Crash-risk, no
+  mechanism. ~5%.
+- Schedule DIV_FACTOR/FINAL_DIV_FACTOR: final LR already ~1e-8; val plateaus → null. ~5%.
+- Weight init (model.py _init_weights std=0.02): capacity-ceiling-limited, init won't raise the
+  ceiling. No mechanism. ~5%.
+- TESTED & DONE: erasing (exp_12 refuted), BN_MOMENTUM 0.005 (exp_13 refuted), conv capacity UP
+  BLOCK_CHANNELS (exp_14 refuted), conv capacity DOWN BLOCK_LAYERS (exp_15 refuted), LR 1.75e-3
+  (exp_11 PROMOTED — the only win).
 - EXHAUSTED (all at sweet spots, do NOT retry): LR 1.75e-3, PCT_START 0.3, ATTN_SCALE True,
   HEAD_DIM 32, GRAD_CLIP 1.0, BN_MOMENTUM 0.01, betas (0.9,0.999), input norm, augmentation,
-  BLOCK_CHANNELS/conv capacity.
-- Model is OPTIMIZATION/SCHEDULE-LIMITED at ~68.5-68.6 (val plateau; 3.74M model well-matched to
-  the 40-ep schedule). 9 losses (exp_6,7,8,9,10,12,13,14 + killed 3,4) vs 1 win (exp_11).
-  CONSOLIDATE: every lever is now tested or exhausted; no remaining lever has a genuine hypothesis.
+  BLOCK_CHANNELS, BLOCK_LAYERS/depth, loss_fn.
+- Model is CAPACITY-CEILING-limited at ~68.5-68.6 (3.74M model exactly matched to the 40-ep
+  schedule; capacity closed both directions). 10 losses (exp_6,7,8,9,10,12,13,14,15 + killed 3,4)
+  vs 1 win (exp_11). CONSOLIDATE: every lever tested or exhausted; no remaining lever has a
+  genuine mechanism. Do NOT fire more experiments.
 
 ## Verified facts
 - 2 GPU DDP, ~22s/epoch, full run ~12.2 min (faster than the old 22 min estimate).

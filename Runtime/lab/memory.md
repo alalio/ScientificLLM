@@ -147,3 +147,22 @@
   well-matched to the 40-epoch schedule; adding capacity makes it undertrained and worse. This
   closes the capacity direction for good (exp_8 attention capacity->gap, exp_14 conv capacity->
   underfit). Do NOT change BLOCK_CHANNELS/STEM/layers. The model is at its ceiling.
+
+## exp_15: BLOCK_LAYERS [2,3,2,1]->[2,2,2,1] (REFUTED, the shrink direction — capacity closed BOTH ways)
+- Prediction (H12): the model is schedule-limited (val rising at ep40), so a smaller model converges
+  faster within the fixed 40-ep schedule -> delta_val > 0 (most likely +0.1..+0.4), delta_gap <= +0.3.
+  This was the ONE genuinely-untested mechanism (mirror of exp_14; the prior "capacity CLOSED" was
+  based on exp_8/exp_14, both of which ADDED capacity — neither tested REMOVING it). Actual: seed 0
+  final 67.90 vs master 68.56 -> Δval -0.66 (>> 0.31 seed-Δ, a REAL loss), Δgap -0.52 (11.56 vs
+  12.08). Direction WRONG. H12 refuted.
+- Mechanism (from the curve — this is the valuable part): the smaller model (3.17M params) converges
+  FASTER EARLY — ep15 val +2.1, ep20 +4.4, ep24 +0.6 vs master — so the convergence-speed effect is
+  REAL. But it hits a LOWER capacity ceiling: master overtakes by ep28 (-0.7) and stays ahead to ep40
+  (-0.66). At ep40 (the decision metric) the CAPACITY CEILING binds, not convergence speed. The
+  smaller model's SMALLER gap (11.56 vs 12.08) confirms less overfitting, but that does NOT raise val.
+- Lesson: capacity is now closed in BOTH directions — ADD (exp_14, +26% -> underfit, can't converge in
+  40 ep) and REMOVE (exp_15, -15% -> lower ceiling, loses by ep28). The 3.74M model is at the
+  capacity<->schedule SWEET SPOT. The model is CAPACITY-CEILING-limited at ep40 — NOT overfit-limited
+  (smaller gap yet lower val), NOT convergence-speed-limited (edge gone by ep28), NOT info-limited
+  (exp_12). This also kills "loss_fn-as-fitting-aid": a fitting aid can't help a model at its capacity
+  ceiling (cannot fit more), and extra capacity underfits. Do NOT change BLOCK_LAYERS/depth either.

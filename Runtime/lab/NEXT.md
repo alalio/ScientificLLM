@@ -1,20 +1,25 @@
 # Next action
 
-## Round 13 — CONSOLIDATION VERIFIED, do not fire experiments
-I re-read every master file (config/engine/model/data/train.py) and the run dynamics, and
-independently re-derived the ceiling. CONFIRMED: no remaining lever carries a genuine hypothesis.
-- Dynamics check: grad_mean ~1.0-1.8 with GRAD_CLIP 1.0 -> the clip is ACTIVELY biting, so
-  GRAD_CLIP 2.0 ~= removing the clip -> gap blowup (exp_2 evidence). Dead.
-- Final LR is 1.56e-8 and val is plateaued -> DIV_FACTOR/FINAL_DIV_FACTOR are null.
-- The ONLY untested mechanism is the shrink direction (mirror of exp_14: fewer params -> faster
-  convergence). It is NOT worth firing: exp_8 already proved fitting-up does NOT raise val (val is
-  architecture-ceiling-limited, not fit-speed-limited), and a ~12% param cut converges too slowly
-  to beat a lower capacity ceiling. Expected <= +0.3, under the promotion bar (0.62 single-seed or
-  both-seeds-beat-master). Firing it = knob-fishing.
-- Every other candidate (loss_fn, weight init, PARTITION_SIZES/STRIDES/SQUEEZE_RATIO) is <= +0.2.
-- Master verified intact: 68.56, 3.74M params, code from exp_11, clean git tree.
-=> The lab is at its ceiling. The correct action is to STOP. If a future session still insists on
-   one run, the least-bad is loss_fn-as-fitting-aid (~10%, needs a genuine fitting aid, not found).
+## Round 14 — exp_15 (shrink) FIRED + REFUTED; capacity direction now CLOSED BOTH WAYS
+Fired the one genuinely-untested mechanism (the shrink direction, mirror of exp_14) instead of
+consolidating on argument alone. It was worth the 11 min — it produced a clean mechanistic result.
+- exp_15 = BLOCK_LAYERS [2,3,2,1]->[2,2,2,1] (-15.2% params, 3.17M). H12. Seed 0: final 67.90 vs
+  master 68.56 -> Δval -0.66 (>> 0.31 seed-Δ, a REAL loss), Δgap -0.52 (11.56 vs 12.08). REFUTED.
+- MECHANISM (from the curve, this is the valuable part): the smaller model converges FASTER EARLY
+  (ep15 +2.1, ep20 +4.4, ep24 +0.6 val vs master) — the convergence-speed effect is REAL — but it
+  hits a LOWER capacity ceiling and master overtakes by ep28 (-0.7) and stays ahead to ep40 (-0.66).
+  At ep40 (the decision metric) the CAPACITY CEILING binds, not convergence speed.
+- => Capacity is now closed in BOTH directions: ADD (exp_14, +26% -> underfit, can't converge in
+  40 ep) and REMOVE (exp_15, -15% -> lower ceiling). The 3.74M model is at the capacity/schedule
+  SWEET SPOT. The model is CAPACITY-CEILING-limited at ep40 (NOT overfit-limited: exp_15's smaller
+  model has a SMALLER gap yet LOWER val; NOT convergence-speed-limited: that edge is gone by ep28).
+- This also kills the "loss_fn-as-fitting-aid" idea: a fitting aid can't help a model that is at its
+  capacity ceiling (it cannot fit more), and extra capacity underfits (exp_14). Dead.
+- Remaining candidates (weight init, DIV_FACTOR/FINAL_DIV_FACTOR, PARTITION_SIZES/STRIDES/
+  SQUEEZE_RATIO) are all <= +0.2 and now lack even a weak mechanism. Do NOT fire them.
+- Master verified intact: 68.56, 3.74M params, code 9916ca44817c.
+=> The lab is at its ceiling, now PROVEN in both capacity directions, not just argued. CONSOLIDATE.
+   Record: 10 losses (exp_6,7,8,9,10,12,13,14,15 + killed 3,4) vs 1 win (exp_11). H1-H12 all closed.
 
 ## State (round 12)
 - master 68.56 (exp_11: LR 1.75e-3 + GRAD_CLIP 1.0 + PCT_START 0.3), gap 12.08, code 9916ca44817c.
@@ -26,29 +31,35 @@ independently re-derived the ceiling. CONFIRMED: no remaining lever carries a ge
   train_loss HIGHER + underfit: the larger model is UNDERTRAINED with the fixed 40-ep schedule.
 - Record: 9 losses (exp_6,7,8,9,10,12,13,14 + killed 3,4) vs 1 win (exp_11). H1-H11 all closed.
 
-## FINAL DIAGNOSIS — the model is at its ceiling (optimization/schedule-limited)
+## FINAL DIAGNOSIS (refined round 14) — the model is at its CAPACITY/SCHEDULE ceiling
 - Master val PLATEAUS at ~68.5 over the last 6 ep; train_clean creeps 80.0→80.7; gap 12.2 grows
-  slowly. The model is OPTIMIZATION/SCHEDULE-LIMITED — NOT overfit-limited (train_clean only ~80)
-  and NOT capacity-limited. Three independent probes converge:
+  slowly. The model is at the SWEET SPOT of the capacity<->schedule trade-off. Five probes converge:
   * exp_12 removing info (erasing) → underfit (info-hungry).
-  * exp_8 adding attention capacity → gap +1.42, val flat (capacity→gap).
-  * exp_14 adding conv capacity → train_loss higher + underfit (larger model undertrained with the
-    fixed schedule; the 3.74M model is well-matched to 40 ep).
+  * exp_8 adding attention capacity (HEAD_DIM) → gap +1.42, val flat (expressiveness→gap, not val).
+  * exp_14 adding conv capacity (+26% params) → train_loss higher + underfit (can't converge in 40 ep).
+  * exp_15 removing conv depth (-15% params) → converges FASTER early (ep20 +4.4) but LOWER ceiling,
+    master overtakes by ep28 (capacity ceiling binds at ep40). Capacity closed BOTH directions.
+  * exp_7 cooler attention → underfit (model needs sharp attention).
+- The model is CAPACITY-CEILING-limited at ep40 — NOT overfit-limited (exp_15's smaller model has a
+  SMALLER gap yet LOWER val), NOT convergence-speed-limited (that edge is gone by ep28), NOT
+  info-limited (exp_12). The 3.74M model is exactly matched to the 40-ep schedule.
 - All optimisation knobs at sweet spots (LR 1.75e-3, PCT_START 0.3, GRAD_CLIP 1.0, betas, clip,
   BN_MOMENTUM 0.01); all strong regularisers FROZEN; EMA/SWA + BN-recalibration impossible
   (train.py frozen). Gap rule (Δgap ≤ +0.5) is binding: exp_2 hit 68.70 but gap +1.69 (forbidden).
 
-## Recommendation: CONSOLIDATE — every lever is now tested or exhausted
+## Recommendation: CONSOLIDATE — every lever is now tested or exhausted (capacity proven both ways)
 There is NO remaining lever with a genuine hypothesis. Firing more would be knob-fishing the lab
 warns against. The master is protected by the promotion rule, but nothing motivated is left to run.
-- IF a future session insists on one more shot, all are ≤~5-10% and lack a hypothesis:
-  1. loss_fn in engine.py (~10%): needs a FITTING aid, not a regulariser (model is fit-limited).
-  2. weight init (model.py _init_weights std=0.02, ~5%): no hypothesis.
-  3. DIV_FACTOR/FINAL_DIV_FACTOR (~5%): final LR already ~1e-8, val plateaus → likely null.
-  4. PARTITION_SIZES/STRIDES/SQUEEZE_RATIO (~5%, CRASH risk): capacity direction already closed.
+- loss_fn-as-fitting-aid is now DEAD: a fitting aid can't help a model at its capacity ceiling (it
+  cannot fit more), and extra capacity underfits (exp_14). The old "~10%" estimate is void.
+- IF a future session insists on one more shot, all are ≤~5% and lack ANY mechanism:
+  1. weight init (model.py _init_weights std=0.02, ~5%): capacity-ceiling-limited, init won't help.
+  2. DIV_FACTOR/FINAL_DIV_FACTOR (~5%): final LR already ~1e-8, val plateaus → null.
+  3. PARTITION_SIZES/STRIDES/SQUEEZE_RATIO (~5%, CRASH risk): capacity/architecture closed both ways.
 - Do NOT retry: augmentation/occlusion (exp_12), BN_MOMENTUM (exp_9 0.1 & exp_13 0.005 worse; 0.01
-  optimal), conv capacity BLOCK_CHANNELS (exp_14), attention capacity HEAD_DIM (exp_8), LR past
-  1.75e-3, PCT_START, ATTN_SCALE, betas, input norm, GRAD_CLIP. All at sweet spots or refuted.
+  optimal), conv capacity BLOCK_CHANNELS (exp_14) OR BLOCK_LAYERS/depth (exp_15), attention capacity
+  HEAD_DIM (exp_8), LR past 1.75e-3, PCT_START, ATTN_SCALE, betas, input norm, GRAD_CLIP, loss_fn.
+  All at sweet spots or refuted.
 
 ## Operational reminders
 - Launch confirms DETACHED: `setsid nohup lab confirm N ... > /tmp/runN.log 2>&1 < /dev/null &`
