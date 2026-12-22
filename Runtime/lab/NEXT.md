@@ -1,5 +1,21 @@
 # Next action
 
+## Round 13 — CONSOLIDATION VERIFIED, do not fire experiments
+I re-read every master file (config/engine/model/data/train.py) and the run dynamics, and
+independently re-derived the ceiling. CONFIRMED: no remaining lever carries a genuine hypothesis.
+- Dynamics check: grad_mean ~1.0-1.8 with GRAD_CLIP 1.0 -> the clip is ACTIVELY biting, so
+  GRAD_CLIP 2.0 ~= removing the clip -> gap blowup (exp_2 evidence). Dead.
+- Final LR is 1.56e-8 and val is plateaued -> DIV_FACTOR/FINAL_DIV_FACTOR are null.
+- The ONLY untested mechanism is the shrink direction (mirror of exp_14: fewer params -> faster
+  convergence). It is NOT worth firing: exp_8 already proved fitting-up does NOT raise val (val is
+  architecture-ceiling-limited, not fit-speed-limited), and a ~12% param cut converges too slowly
+  to beat a lower capacity ceiling. Expected <= +0.3, under the promotion bar (0.62 single-seed or
+  both-seeds-beat-master). Firing it = knob-fishing.
+- Every other candidate (loss_fn, weight init, PARTITION_SIZES/STRIDES/SQUEEZE_RATIO) is <= +0.2.
+- Master verified intact: 68.56, 3.74M params, code from exp_11, clean git tree.
+=> The lab is at its ceiling. The correct action is to STOP. If a future session still insists on
+   one run, the least-bad is loss_fn-as-fitting-aid (~10%, needs a genuine fitting aid, not found).
+
 ## State (round 12)
 - master 68.56 (exp_11: LR 1.75e-3 + GRAD_CLIP 1.0 + PCT_START 0.3), gap 12.08, code 9916ca44817c.
   Promoted round 9 via both-seeds-beat-master (68.56/68.77 vs 68.49, mean Δgap +0.47).

@@ -75,5 +75,12 @@
   "status": "refuted",
   "ledger": [],
   "created": 1797894854
+ },
+ {
+  "id": "H12",
+  "claim": "BLOCK_LAYERS [2,3,2,1]->[2,2,2,1] (-15.2% params, mirror of exp_14): the model is schedule-limited (val still rising at ep40), so a smaller model converges faster within the fixed 40-ep schedule and reaches higher final val, IF faster convergence outweighs the lower capacity ceiling.",
+  "status": "open",
+  "ledger": [],
+  "created": 1797898459
  }
 ]

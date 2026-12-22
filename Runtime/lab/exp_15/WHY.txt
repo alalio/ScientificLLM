@@ -1,0 +1,1 @@
+BLOCK_LAYERS [2,3,2,1]->[2,2,2,1] (-15.2% params): shrink direction, mirror of exp_14. Model is schedule-limited (val rising at ep40); fewer layers -> faster convergence within the fixed 40-ep schedule -> higher final val if convergence speed beats the lower capacity ceiling.
