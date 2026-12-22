@@ -1,5 +1,15 @@
 # Next action
 
+## Round 24 — health/consistency check; LAB COMPLETE. Do NOT fire, do NOT re-audit.
+Health check only (no new mechanism search): master INTACT (68.56, code 9916ca44817c); GPUs idle, no
+stray runs; ledger consistent (17 confirms); hypotheses 2 confirmed / 11 refuted / 0 OPEN. The ceiling
+is now confirmed at 4 independent levels — R21 behavioural/per-class, R22 code, R23 internal-state,
+R24 ledger/health. There is NOTHING new to find within the frozen constraints.
+=> LAB COMPLETE. Future rounds: do NOT fire experiments (knob-fishing, negative EV vs the 0.62 bar)
+   and do NOT re-audit (R21-R24 already covered outcome / behaviour / mechanism / internals / health).
+   The ONLY path to a higher score is relaxing a FROZEN constraint (EPOCHS / a regulariser / train.py
+   eval for EMA/SWA/TTA), which needs the operator's explicit authorization. Master 68.56 is FINAL.
+
 ## Round 23 — internal-state audit (per-layer grads/activations); NO pathology; consolidation COMPLETE (9th). Fire NOTHING.
 Examined the LAST unexamined evidence: the model's internal state (dynamics.jsonl per-layer grads/act
 stats, final epoch). This is the behavioural/microscopic complement to the R21 (per-class/dynamics) and
