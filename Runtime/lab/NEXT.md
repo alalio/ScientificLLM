@@ -1,5 +1,26 @@
 # Next action
 
+## Round 17 — fresh-session re-derivation from the CODE; ceiling HOLDS (5th confirmation). CONSOLIDATE.
+Re-checked every non-frozen lever against the actual code (config/model/engine/data/train.py) and the
+promote.py rule, not just the notes, to confirm the ceiling is not an artifact of prior reasoning.
+Master verified intact: 68.56, 3.74M params, test 68.35, no stray runs, GPUs idle. Result: NO lever has
+a mechanism for a gain above the noise floor.
+- LR — the only near-miss is the one untested combo 2e-3 + GRAD_CLIP 1.0. 2e-3 no-clip (exp_2) = 68.70
+  = only +0.035 over the master's TRUE 2-seed mean 68.665 (within seed-Δ 0.31), and 2e-3 no-clip ran
+  gap +1.69; exp_11's Δgap was already +0.47 at the LOWER 1.75e-3, so clip likely cannot hold 2e-3 to
+  Δgap ≤ +0.5. Best case a within-noise val gain that fails the gap rule. NOT a genuine improvement —
+  do NOT fire. (Note: promote.py baselines against master's recorded 68.56, but the honest comparison
+  is the 2-seed mean 68.665; either way the gain is inside noise.)
+- Capacity BLOCK_CHANNELS/LAYERS + sub-ratios (EXPANSION/MLP/SQUEEZE/STEM): closed BOTH ways (add →
+  underfit exp_14, remove → lower ceiling exp_15); the sub-ratios are the same capacity axis.
+- Attention HEAD_DIM/ATTN_SCALE: closed (exp_7 cool→underfit, exp_8 warm→gap). PARTITION_SIZES/STRIDES:
+  crash-risk (grid divisibility), no mechanism — grid attention is already global.
+- loss_fn / augment / weight-init: no mechanism — the model is CAPACITY-CEILING-limited, NOT
+  overfit-limited (exp_15's smaller model had a SMALLER gap yet LOWER val), so regularisers /
+  fitting-aids cannot raise val.
+=> Master 68.56 is FINAL. Do NOT fire experiments — that is the knob-fishing the lab warns against.
+Record stands: 1 win (exp_11) vs 10 losses; H1-H12 all closed.
+
 ## Round 16 — stress-tested the weakest evidence; ceiling HOLDS (4th confirmation)
 The capacity diagnosis had one piece of incomplete evidence: exp_14 (add capacity) was KILLED at
 ep24, so "add capacity -> underfit" rested on a partial run. Stress-tested it — the conclusion is
