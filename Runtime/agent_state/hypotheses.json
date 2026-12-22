@@ -82,5 +82,12 @@
   "status": "refuted",
   "ledger": [],
   "created": 1797898459
+ },
+ {
+  "id": "H13",
+  "claim": "LR 2e-3 + GRAD_CLIP 1.0 (the ONE untested LR combo; gap-at-2e-3 was extrapolated, never measured). With clip, tail gap climbs 11.60(1.5e-3)->12.08(1.75e-3)=+0.48 per +0.25e-3; linear extrapolation to 2e-3 gives dgap ~+0.48, AT the +0.5 tolerance (not the 'likely fails' assumed). 2e-3 no-clip already proved val 68.70 reachable. Predicted delta_val +0.10..+0.20 (both seeds > 68.56), delta_gap <= +0.5. Tests whether clip contains 2e-3's gap. Honest EV: marginal \u2014 likely within-noise or gap-fail, but it is the single highest-information untested action and costs ~11min of 3.5h.",
+  "status": "open",
+  "ledger": [],
+  "created": 1797906586
  }
 ]

@@ -1,0 +1,1 @@
+BASE_LEARNING_RATE 1.75e-3->2e-3, keeping GRAD_CLIP 1.0: the ONE genuinely-untested LR combo. Tests whether clip 1.0 contains 2e-3's gap (exp_2 no-clip ran gap 12.71; clip extrapolation suggests dgap ~+0.48 at 2e-3) while capturing the val frontier (2e-3 no-clip = 68.70). Converts the extrapolated gap-at-2e-3 into measured data.
