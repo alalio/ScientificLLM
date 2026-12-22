@@ -1,5 +1,31 @@
 # Next action
 
+## Round 15 — systematic re-examination of EVERY knob; CONSOLIDATION RE-AFFIRMED, fire nothing
+Did a fresh, exhaustive pass over all non-frozen knobs + editable code paths (engine/model/data)
+to make sure the ceiling is real and not a blind spot. Result: NOTHING has a promotable-gain
+mechanism. Knob-by-knob (so future sessions do not have to re-derive this):
+- LR 2e-3 + GRAD_CLIP 1.0: the ONE genuinely-untested combo (exp_2 was 2e-3 NO-clip; clip arrived
+  at exp_5). But val(2e-3 no-clip)=68.70 vs master mean 68.665 -> gain +0.035, FAR under seed-Δ 0.31
+  and ~18x under the 0.62 bar. Even if clip tames the gap, the val gain is noise -> NOT promotable;
+  if it doesn't, it fails the gap rule. LR lever genuinely EXHAUSTED (val flat past 1.75e-3).
+- EMA/SWA inside model.py (the "impossible" verdict is too strong — model.py IS editable): REJECTED.
+  Gray-area (circumvents frozen train.py eval), high implementation risk (DDP buffer broadcast,
+  activation_stats eval-forward, weight swap/restore), and the model is in LATE convergence (LR
+  1.56e-8 at ep40, weights barely move) so EMA denoising is worth only ~+0.07-0.2. Not worth it.
+- Weight init (Kaiming vs std=0.02): DEAD — exp_15 PROVED faster convergence does NOT raise val at
+  ep40 (the capacity ceiling binds), so a faster-converging init cannot help either.
+- Crop padding 4->8px (data.py, editable): weak (+0..+0.3) AND risky — exp_12's lesson (model is
+  info-hungry; a bigger crop removes border info -> underfit). Under the promo bar. Skip.
+- GRAD_CLIP 0.5 (tighter -> slower convergence; model is schedule-limited -> HURTS) / 2.0 (~= removing
+  the clip -> gap blowup, exp_2 +1.69). Both dead.
+- DIV_FACTOR (lower -> higher initial LR -> effectively shorter warmup; exp_6 showed an earlier peak
+  HURTS) / FINAL_DIV_FACTOR (final LR already 1.56e-8, val plateaued -> null). Dead.
+- Capacity knobs STEM_CHANNELS / SQUEEZE_RATIO / EXPANSION_RATIO / MLP_RATIO: capacity CLOSED both
+  ways (exp_14 add->underfit, exp_15 remove->lower ceiling). Dead.
+- STRIDES / PARTITION_SIZES: architecture, CRASH risk (grid divisibility), no mechanism. Skip.
+=> The lab is at its ceiling, re-confirmed knob-by-knob. CONSOLIDATE. Do NOT fire experiments —
+   further rounds would be knob-fishing the lab explicitly warns against. Master 68.56 is final.
+
 ## Round 14 — exp_15 (shrink) FIRED + REFUTED; capacity direction now CLOSED BOTH WAYS
 Fired the one genuinely-untested mechanism (the shrink direction, mirror of exp_14) instead of
 consolidating on argument alone. It was worth the 11 min — it produced a clean mechanistic result.

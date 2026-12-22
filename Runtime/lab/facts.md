@@ -54,7 +54,9 @@
 ## Key findings (mechanism map)
 - LR frontier (val / Δgap): 1.0e-3 → 66.95; 1.5e-3+clip1.0 → 68.49/+0.41; 1.75e-3+clip1.0 →
   68.67/+0.47 (2-seed mean, PROMOTED); 2e-3 no-clip → 68.70/+1.69. Val nearly flat past 1.75e-3
-  → LR lever EXHAUSTED. Clip 1.0 holds the gap ≤+0.5 up to 1.75e-3.
+  → LR lever EXHAUSTED. Clip 1.0 holds the gap ≤+0.5 up to 1.75e-3. NOTE (round 15): 2e-3+clip1.0
+  is the one untested combo, but val(2e-3 no-clip)=68.70 vs master mean 68.665 → gain +0.035 is
+  within seed-Δ 0.31 (noise) and ~18x under the 0.62 bar → NOT promotable either way. Do not test.
 - PCT_START: 0.2 → -1.0 (ep6); 0.3 → best; >0.3 at LR 2e-3 → killed at ep20. 0.3 is the sweet spot.
 - GRAD_CLIP 1.0 (global-norm clip; typical norm ~1) tames gap growth: no-clip 2e-3 gap +1.69 →
   clip 1.0 1.5e-3 gap +0.41. Mild clip trims only spikes.
