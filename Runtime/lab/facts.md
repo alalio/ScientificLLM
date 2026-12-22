@@ -8,9 +8,11 @@
 - Older master (LR 1e-3, no clip): 66.95, gap 11.19 — archived history/1221-181743
 
 ## Active runs
-- NONE. exp_15 (shrink/BLOCK_LAYERS) refuted round 14 (Δval -0.66). Capacity closed BOTH ways.
-  Model at its capacity/schedule ceiling — see NEXT.md (CONSOLIDATE: every lever tested or
-  exhausted; no remaining lever has a genuine mechanism). Do NOT fire more experiments.
+- NONE. Round 21 fresh-session verification: master INTACT (68.56, code 9916ca44817c, 3.74M params,
+  state.pt+metrics.json+CODE_HASH present, control cached), ledger consistent (H1-H13: 2 confirmed
+  [H2,H8 LR wins] + 11 refuted), GPUs idle, no stray runs. Capacity closed BOTH ways; model at its
+  capacity/schedule ceiling — see NEXT.md (CONSOLIDATE: every lever tested or exhausted; no remaining
+  lever has a genuine mechanism). Do NOT fire more experiments.
 
 ## Dead / refuted
 - exp_1 (input normalization): neutral (Δ-0.06). REFUTED.
@@ -86,6 +88,11 @@
 - All strong regularisers FROZEN (WD, mixup, cutmix, LS, dropouts, SD).
 - Attention sharpness is a STRONG lever (exp_7): halving the scale → underfit + kill. But attention
   CAPACITY (HEAD_DIM) is also closed (exp_8 → gap). HEAD_DIM 32 + ATTN_SCALE True is the sweet spot.
+- Per-class audit (round 21): worst = fine-grained animals (seal 0.28, otter 0.34, bear 0.38, mouse
+  0.40), best = distinct objects (road 0.97, skunk 0.94); mean 0.6856, pstdev 0.153. TYPICAL
+  CIFAR-100 shape, NO pathology, NO targeted fix — weak animals ARE the capacity ceiling. Late
+  dynamics: val flat ~68.5 (6 ep), train_clean creeping 0.762→0.807, LR 1.56e-8 @ep40 = converged;
+  val_ece ~0.17, mean_conf 0.51 < acc 0.68 = UNDERCONFIDENT (well-regularised, not memorising).
 
 ## Untested non-frozen knobs (candidate pool — ALL now dead or ≤5% with no mechanism)
 - Loss function (engine.py loss_fn): DEAD (round 14). A fitting aid can't help a model at its

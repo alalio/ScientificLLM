@@ -183,3 +183,26 @@
   closed: 1.5e-3 -> 68.49, 1.75e-3 -> 68.56 (peak), 2e-3+clip -> 68.46, 2e-3 no-clip -> 68.70 but
   Δgap +1.69. Do NOT raise LR past 1.75e-3. General caution: gap-vs-LR extrapolation is unreliable —
   the gap cliff is non-linear, so "at tolerance" extrapolations must be measured, not assumed.
+
+## Round 21: fresh-session verification — NO experiment fired; consolidation CONFIRMED (7th)
+- Action: rather than re-reading the notes, re-derived the verdict from artifacts. Master INTACT
+  (68.56, code 9916ca44817c, 3.74M params, state.pt/metrics.json/CODE_HASH present, control cached).
+  Ledger consistent: H1-H13 = 2 confirmed (H2, H8 — the two LR wins that drove exp_5/exp_11
+  promotions) + 11 refuted. GPUs idle, no stray runs.
+- NEW evidence (per-class + late dynamics, CPU-only):
+  * Per-class val: worst = fine-grained animals (seal 0.28, otter 0.34, bear 0.38, mouse 0.40,
+    beaver 0.41), best = distinct objects (road 0.97, skunk 0.94, chair 0.93). mean 0.6856, median
+    0.69, pstdev 0.153. This is the TYPICAL CIFAR-100 shape — NO pathology, NO targeted fix. The
+    weak-animal classes ARE the capacity ceiling (fixing them needs more capacity [closed, exp_14]
+    or finer discrimination [attention closed, exp_7/8]).
+  * Late dynamics (ep31-40): val flat ~68.5 (best 68.63@ep39, final 68.56@ep40); train_clean still
+    creeping 0.762→0.807; gap 10.6→12.2; LR 1.56e-8 @ep40 = FULLY CONVERGED. val_ece ~0.17 with
+    mean_conf 0.51 < acc 0.68 = model is UNDERCONFIDENT (well-regularised, not memorising) —
+    consistent with the capacity/schedule sweet-spot diagnosis. Calibration is not a lever (metric
+    is val_acc; train.py frozen).
+- Conclusion: the capacity<->schedule sweet spot (3.74M model, 40 ep) is now confirmed from THREE
+  independent angles — capacity closed both ways (exp_14/15), the LR frontier (exp_2/11/16), and the
+  per-class/dynamics audit. Every editable lever is tested-closed or mechanism-free. CONSOLIDATE.
+- Lesson for future sessions: the ONLY path to improve this lab is relaxing a FROZEN constraint
+  (EPOCHS, a regulariser, or train.py eval for EMA/SWA/TTA) — NOT a knob within the current
+  constraints. Firing more experiments would be knob-fishing. Master 68.56 is FINAL.

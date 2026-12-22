@@ -1,5 +1,29 @@
 # Next action
 
+## Round 21 — FINAL CONSOLIDATION (7th confirmation). Master 68.56 is FINAL. Fire NOTHING.
+Fresh-session verification of the consolidation verdict (not just re-reading the notes). Master
+INTACT: 68.56, code 9916ca44817c, 3.74M params, state.pt + metrics.json + CODE_HASH present,
+control cached. Ledger consistent: H1-H13 = 2 confirmed (H2, H8 — both LR wins → exp_5, exp_11
+promotions) + 11 refuted. GPUs idle, no stray runs. NEW this round — per-class + late-dynamics audit:
+- Per-class val: worst = fine-grained animals (seal 0.28, otter 0.34, bear 0.38, mouse 0.40,
+  beaver 0.41), best = distinctive objects (road 0.97, skunk 0.94, chair 0.93). mean 0.6856,
+  median 0.69, pstdev 0.153. This is the TYPICAL CIFAR-100 shape (confusable animals hard, distinct
+  objects easy) — NO pathology, NO targeted fix. The weak-animal classes are the capacity ceiling,
+  not a bug; fixing them needs more capacity (closed, exp_14) or finer discrimination (attention
+  closed, exp_7/8).
+- Late dynamics (ep31-40): val flat ~68.5 (best 68.63@ep39, final 68.56@ep40); train_clean still
+  creeping 0.762→0.807; gap 10.6→12.2; LR 1.56e-8 @ep40 = FULLY CONVERGED (weights barely move).
+  val_ece ~0.17 with mean_conf 0.51 < acc 0.68 = model is UNDERCONFIDENT (well-regularised, not
+  memorising) — consistent with the capacity/schedule sweet-spot diagnosis. Calibration is not a
+  lever (metric is val_acc; train.py frozen).
+- Every editable lever is tested-closed or mechanism-free (see facts.md candidate pool). The
+  capacity<->schedule sweet spot (3.74M model, 40 ep) is confirmed from 3 independent angles
+  (capacity both ways, LR frontier, per-class/dynamics).
+=> CONSOLIDATE. Do NOT fire experiments — that is knob-fishing the lab warns against. Master 68.56
+   is FINAL. Record: 1 win (exp_11) vs 11 losses; H1-H13 all closed. If a future session wants to
+   improve this lab, the ONLY path is relaxing a FROZEN constraint (EPOCHS, regularisers, train.py
+   eval for EMA/SWA/TTA) — not a knob within the current constraints.
+
 ## Round 18-19 — fired the ONE untested LR combo (exp_16, 2e-3+clip); REFUTED; ceiling HOLDS (6th). CONSOLIDATE.
 Round 17 had consolidated, but flagged that the lab's "don't fire 2e-3+clip" verdict rested on an
 EXTRAPOLATION of the gap (11.60@1.5e-3 -> 12.08@1.75e-3 = +0.48 per +0.25e-3, so "dgap ~+0.48 at
