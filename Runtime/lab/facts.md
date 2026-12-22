@@ -93,6 +93,9 @@
   CIFAR-100 shape, NO pathology, NO targeted fix — weak animals ARE the capacity ceiling. Late
   dynamics: val flat ~68.5 (6 ep), train_clean creeping 0.762→0.807, LR 1.56e-8 @ep40 = converged;
   val_ece ~0.17, mean_conf 0.51 < acc 0.68 = UNDERCONFIDENT (well-regularised, not memorising).
+- Internal-state audit (round 23, dynamics grads/act): NO pathology — dead_frac 0.0 all layers (init
+  can't help), grad_mean 0.06-0.76 well-conditioned, upd_ratio ~1e-4 (converged), attn entropy
+  0.64-0.90 healthy. Ceiling is GENUINE capacity/schedule, NOT a fixable internal defect.
 
 ## Untested non-frozen knobs (candidate pool — ALL now dead or ≤5% with no mechanism)
 - Loss function (engine.py loss_fn): DEAD (round 14; code-confirmed R22 = standard CE vs mixed/smoothed

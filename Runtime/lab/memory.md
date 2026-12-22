@@ -229,3 +229,22 @@
 - Lesson: "untested" and "untestable" are different. A knob whose effect is below the measurement noise
   floor cannot be resolved by any experiment — firing it is pure waste. Distinguish the two before
   deciding whether a candidate is worth a run.
+
+## Round 23: internal-state audit (per-layer gradients/activations) — NO pathology; consolidation COMPLETE
+- Action: examined the LAST unexamined evidence — the model's internal state via dynamics.jsonl
+  per-layer grads/act stats (final epoch). The microscopic complement to R21 (behavioural/per-class)
+  and R22 (code). No experiment fired.
+- GRADIENTS: well-conditioned at every layer — grad_mean 0.06 (s3 attn) to 0.76 (stem), grad_p95 close
+  behind, NO explosion/vanishing. upd_ratio ~1e-4 across ALL layers = model CONVERGED (weights barely
+  move), independently re-confirming FINAL_DIV_FACTOR/DIV_FACTOR are null.
+- ACTIVATIONS: dead_frac 0.0 in EVERY mbconv layer (NO dead units -> a different init/activation cannot
+  help, confirming weight-init is dead). Attention entropy 0.64-0.90 (sharp but NOT collapsed ->
+  consistent with ATTN_SCALE_BY_HEAD_DIM=True optimal, exp_7). logit_std 1.1-3.0 stable. Branch ratios
+  show a normal early->late depth profile (s1.L0 most active, s3 least). Nothing actionable.
+- Conclusion: the 68.56 ceiling is a GENUINE capacity/schedule limit, NOT a fixable internal defect.
+  Every layer of evidence now agrees — behavioural (12 experiments), per-class (R21), late-dynamics
+  (R21), code (R22), internal-state (R23). CONSOLIDATION IS COMPLETE; the lab is DONE within its frozen
+  constraints. Master 68.56 is FINAL. Fire NOTHING.
+- Lesson: a complete consolidation should be confirmed at every level of evidence — outcome (metrics),
+  behaviour (per-class/curves), mechanism (code), and internals (grads/activations). When all four
+  agree, further experimentation is re-litigating a fully-mapped search space, not science.

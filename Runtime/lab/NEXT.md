@@ -1,5 +1,24 @@
 # Next action
 
+## Round 23 — internal-state audit (per-layer grads/activations); NO pathology; consolidation COMPLETE (9th). Fire NOTHING.
+Examined the LAST unexamined evidence: the model's internal state (dynamics.jsonl per-layer grads/act
+stats, final epoch). This is the behavioural/microscopic complement to the R21 (per-class/dynamics) and
+R22 (code) audits.
+- GRADIENTS well-conditioned: grad_mean 0.06 (s3 attn) -> 0.76 (stem), grad_p95 close behind, NO
+  explosion/vanishing at any layer; upd_ratio ~1e-4 across ALL layers = model CONVERGED (weights barely
+  move — independently re-confirms FINAL_DIV_FACTOR/DIV_FACTOR are null).
+- ACTIVATIONS healthy: dead_frac 0.0 in EVERY mbconv layer (NO dead units -> a different init/activation
+  cannot help, confirming weight-init is dead); attention entropy 0.64-0.90 (sharp but NOT collapsed ->
+  consistent with ATTN_SCALE_BY_HEAD_DIM=True optimal, exp_7); logit_std 1.1-3.0 stable; branch ratios
+  show a normal early->late depth profile (s1.L0 most active, s3 least).
+=> The 68.56 ceiling is a GENUINE capacity/schedule limit, NOT a fixable internal defect (no dead units,
+   no gradient pathology, no attention collapse). Every layer of evidence now agrees: behavioural
+   (12 experiments), per-class (R21), late-dynamics (R21), code (R22), internal-state (R23).
+=> CONSOLIDATION IS COMPLETE. The lab is DONE within its frozen constraints. Master 68.56 is FINAL.
+   Fire NOTHING. A future round that fires any experiment would be re-litigating a fully-mapped search
+   space; the only genuine improvement path is relaxing a FROZEN constraint (EPOCHS / a regulariser /
+   train.py eval for EMA/SWA/TTA), which is outside this lab's rules.
+
 ## Round 22 — closed the LAST "argued-not-verified" gaps by READING the code; consolidation HOLDS (8th). Fire NOTHING.
 Followed the round-16/18 method (stress-test the weakest evidence) on the only consolidation claims
 that were argued, not measured — by reading the actual scheduler/optimizer/loss code:
