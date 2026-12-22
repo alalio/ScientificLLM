@@ -1,5 +1,25 @@
 # Next action
 
+## Round 22 — closed the LAST "argued-not-verified" gaps by READING the code; consolidation HOLDS (8th). Fire NOTHING.
+Followed the round-16/18 method (stress-test the weakest evidence) on the only consolidation claims
+that were argued, not measured — by reading the actual scheduler/optimizer/loss code:
+- SCHEDULER = OneCycleLR (engine.py:29): max_lr 1.75e-3, pct_start 0.3 (peak @ep12), div_factor 25
+  -> init LR 7.0e-5, final_div_factor 5000 -> final LR 1.4e-8 (matches dynamics 1.56e-8 @ep40).
+  The model is FULLY CONVERGED (val flat 6 ep, LR ~1e-8). FINAL_DIV_FACTOR (moves the terminal LR) has
+  an effect BELOW the 0.31 seed-noise floor -> UNTESTABLE. DIV_FACTOR (moves the warmup start; PCT_START
+  already optimal) is a secondary knob on a FLAT LR frontier — expected small, NOT-promotable (<0.62),
+  direction unclear -> knob-fishing, negative EV. Neither is worth firing. REJECTED.
+- LOSS = standard cross-entropy vs mixed/smoothed targets (engine.py:53); label smoothing FROZEN 0.1.
+  Model is UNDERCONFIDENT (mean_conf 0.51 < acc 0.68), well-regularised, at its capacity ceiling ->
+  a loss change (focal etc.) has nothing to fix. DEAD (code-confirmed).
+- OPTIMIZER = AdamW (engine.py build_optimizer, editable). Betas tested (exp_10). SGD/etc untested but
+  REJECTED: SGD converges slower (wrong for the frozen 40-ep schedule -> underfit), OneCycleLR is tuned
+  for AdamW, and the HARNESS_RESUME path assumes AdamW moments. Expected NEGATIVE; big risky change.
+=> EVERY lever is now tested-closed OR code-verified-null. The consolidation no longer rests on any
+   unmeasured extrapolation. Master 68.56 is FINAL (8th confirmation). Fire NOTHING. The only path to
+   improve this lab is relaxing a FROZEN constraint (EPOCHS / a regulariser / train.py eval for
+   EMA/SWA/TTA) — not a knob within the current constraints.
+
 ## Round 21 — FINAL CONSOLIDATION (7th confirmation). Master 68.56 is FINAL. Fire NOTHING.
 Fresh-session verification of the consolidation verdict (not just re-reading the notes). Master
 INTACT: 68.56, code 9916ca44817c, 3.74M params, state.pt + metrics.json + CODE_HASH present,

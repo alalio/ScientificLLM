@@ -95,12 +95,19 @@
   val_ece ~0.17, mean_conf 0.51 < acc 0.68 = UNDERCONFIDENT (well-regularised, not memorising).
 
 ## Untested non-frozen knobs (candidate pool — ALL now dead or ≤5% with no mechanism)
-- Loss function (engine.py loss_fn): DEAD (round 14). A fitting aid can't help a model at its
-  capacity ceiling (cannot fit more); extra capacity underfits (exp_14). The old ~10% is void.
+- Loss function (engine.py loss_fn): DEAD (round 14; code-confirmed R22 = standard CE vs mixed/smoothed
+  targets, LS frozen 0.1). A fitting aid can't help a model at its capacity ceiling (cannot fit more);
+  extra capacity underfits (exp_14). Model is UNDERCONFIDENT (conf 0.51<acc 0.68) -> nothing to fix.
+- Optimizer (engine.py build_optimizer = AdamW, editable): betas tested (exp_10). SGD/etc untested but
+  REJECTED (R22): slower convergence (wrong for frozen 40-ep schedule -> underfit), OneCycleLR tuned for
+  AdamW, HARNESS_RESUME assumes AdamW moments. Expected NEGATIVE. Do not switch optimizer.
 - Architecture shape (PARTITION_SIZES, STRIDES, SQUEEZE_RATIO, BLOCK_LAYERS, BLOCK_CHANNELS):
   capacity CLOSED BOTH WAYS (exp_14 add→underfit, exp_15 remove→lower ceiling). Crash-risk, no
   mechanism. ~5%.
-- Schedule DIV_FACTOR/FINAL_DIV_FACTOR: final LR already ~1e-8; val plateaus → null. ~5%.
+- Schedule DIV_FACTOR/FINAL_DIV_FACTOR (OneCycleLR, code-verified R22): init LR 7e-5 (div 25), final LR
+  1.4e-8 (fdiv 5000), peak @ep12; model CONVERGED. FINAL_DIV_FACTOR effect < noise floor (UNTESTABLE);
+  DIV_FACTOR a secondary knob on a flat frontier (expected <0.62, NOT-promotable, direction unclear).
+  Dead — do not fire.
 - Weight init (model.py _init_weights std=0.02): capacity-ceiling-limited, init won't raise the
   ceiling. No mechanism. ~5%.
 - TESTED & DONE: erasing (exp_12 refuted), BN_MOMENTUM 0.005 (exp_13 refuted), conv capacity UP

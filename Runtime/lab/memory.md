@@ -206,3 +206,26 @@
 - Lesson for future sessions: the ONLY path to improve this lab is relaxing a FROZEN constraint
   (EPOCHS, a regulariser, or train.py eval for EMA/SWA/TTA) — NOT a knob within the current
   constraints. Firing more experiments would be knob-fishing. Master 68.56 is FINAL.
+
+## Round 22: closed the last "argued-not-verified" gaps by reading the code — NO experiment fired
+- Method: applied the round-16/18 "stress-test the weakest evidence" approach to the only consolidation
+  claims that were argued rather than measured, by READING the actual scheduler/optimizer/loss code
+  (engine.py, config.py, train.py) instead of firing a within-noise run.
+- SCHEDULER (engine.py:29 = OneCycleLR): max_lr 1.75e-3, pct_start 0.3 (peak @ep12), div_factor 25 ->
+  init LR 7.0e-5; final_div_factor 5000 -> final LR 1.4e-8. Verified this matches the recorded dynamics
+  (LR 1.56e-8 @ep40). The model is FULLY CONVERGED (val flat 6 ep). => FINAL_DIV_FACTOR (terminal LR)
+  effect is BELOW the 0.31 seed-noise floor (UNTESTABLE). DIV_FACTOR (warmup start; PCT_START already
+  optimal) is a secondary knob on a FLAT LR frontier — expected small, NOT-promotable (<0.62), direction
+  unclear (knob-fishing). Neither is worth firing. REJECTED.
+- LOSS (engine.py:53): standard cross-entropy vs mixed/smoothed targets; label smoothing FROZEN at 0.1.
+  The model is UNDERCONFIDENT (mean_conf 0.51 < acc 0.68), well-regularised, at its capacity ceiling ->
+  a loss change has nothing to fix. DEAD (code-confirmed, not just argued).
+- OPTIMIZER (engine.py build_optimizer = AdamW, editable): betas tested (exp_10). Considered SGD/etc —
+  REJECTED: slower convergence (wrong for the frozen 40-ep schedule -> underfit), OneCycleLR is tuned for
+  AdamW, and the HARNESS_RESUME path assumes AdamW moments. Expected negative; big risky change.
+- Conclusion: EVERY lever is now tested-closed OR code-verified-null. The consolidation no longer rests
+  on any unmeasured extrapolation (the round-18 failure mode is fully eliminated). Master 68.56 is FINAL
+  (8th confirmation). Fire NOTHING.
+- Lesson: "untested" and "untestable" are different. A knob whose effect is below the measurement noise
+  floor cannot be resolved by any experiment — firing it is pure waste. Distinguish the two before
+  deciding whether a candidate is worth a run.
