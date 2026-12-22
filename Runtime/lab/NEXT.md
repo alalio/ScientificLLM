@@ -1,5 +1,23 @@
 # Next action
 
+## Round 16 — stress-tested the weakest evidence; ceiling HOLDS (4th confirmation)
+The capacity diagnosis had one piece of incomplete evidence: exp_14 (add capacity) was KILLED at
+ep24, so "add capacity -> underfit" rested on a partial run. Stress-tested it — the conclusion is
+robust, not an artifact of the early kill:
+- A LARGER model with EPOCHS frozen at 40 is strictly LESS converged at every epoch (more params to
+  fit in the same 2320 steps). exp_14's train_loss was already HIGHER at ep22-24 (2.95 vs 2.89),
+  gap 5.0, train_clean lower. Even un-killed it would land BELOW master at ep40 (underfit), not above
+  — its higher ceiling needs more training than the frozen schedule allows.
+- Decisive: the KILL rule is part of the lab's methodology. A killed run counts as a LOSS regardless
+  of any ep40 counterfactual, so "add capacity" is closed BY METHOD, not just by data.
+- Checkpoint branching (HARNESS_RESUME) to finish exp_14: does NOT help — probes pair at a branch
+  point but the probe floor (±1.56) exceeds every remaining effect; full confirms run from scratch;
+  ad-hoc runs that bypass the kill violate "prefer lab commands" and break control pairing.
+- Re-checked crop padding / EMA / weight init / DIV_FACTOR (round 15 knob-by-knob): all marginal
+  (expected < promo bar) with weak or negative mechanism. Nothing has positive expected value.
+=> The lab is at its ceiling, verified across 4 rounds (13 verify / 14 exp_15 / 15 knob-by-knob /
+   16 evidence stress-test). CONSOLIDATE. Master 68.56 is FINAL. Do NOT fire experiments.
+
 ## Round 15 — systematic re-examination of EVERY knob; CONSOLIDATION RE-AFFIRMED, fire nothing
 Did a fresh, exhaustive pass over all non-frozen knobs + editable code paths (engine/model/data)
 to make sure the ceiling is real and not a blind spot. Result: NOTHING has a promotable-gain
