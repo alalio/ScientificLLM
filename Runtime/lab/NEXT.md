@@ -1,19 +1,11 @@
 # Next action
 
-## Round 29 — health check only (identical to R28); LAB DONE stands; awaiting operator decision.
-Verified: master INTACT (68.56, code 9916ca44817c, artifacts under master/run/), GPUs idle for
-training (llama-server only), no stray processes, 0 open hypotheses. Nothing changed since round 28;
-no experiment fired (rounds 21-26 closed the search space at 5+ evidence levels; firing = knob-fishing,
+## Rounds 28-30 — health checks only; LAB DONE stands; state unchanged; awaiting operator decision.
+Each round verified (NOT a re-audit): master INTACT (68.56, code 9916ca44817c, 3.74M params; artifacts
+state.pt/metrics.json/CODE_HASH/dynamics.jsonl under master/run/), GPUs idle for training (llama-server
+only), no stray train.py/lab processes, 0 open hypotheses. Nothing changed across the three rounds; no
+experiment fired (rounds 21-26 closed the search space at 5+ evidence levels; firing = knob-fishing,
 negative EV vs the 0.62 bar). Operator decision pending: (a) STOP — 68.56 is final; or (b) authorize
-relaxing a frozen constraint (ONLY more EPOCHS has material expected gain; needs control re-basing).
-Do NOT fire, do NOT re-audit.
-
-## Round 28 — health check only; LAB DONE stands; state unchanged; awaiting operator decision.
-Quick verification (NOT a re-audit): master INTACT (68.56, code 9916ca44817c, 3.74M params; artifacts
-state.pt/metrics.json/CODE_HASH/dynamics.jsonl present under master/run/), GPUs idle for training
-(only llama-server resident), no stray train.py/lab processes, 0 open hypotheses. No experiment fired
-(rounds 21-27 established the ceiling at 5+ evidence levels; firing would be knob-fishing, negative
-EV vs the 0.62 bar). Decision stands with the operator: (a) STOP — 68.56 is final; or (b) authorize
 relaxing a frozen constraint (ONLY more EPOCHS has material expected gain; needs control re-basing).
 Until then: do NOT fire, do NOT re-audit.
 
