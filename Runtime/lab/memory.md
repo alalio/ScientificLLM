@@ -270,3 +270,13 @@
 - Lesson: "impossible" claims deserve verification — but verification can CONFIRM a decision (don't do
   EMA) even while correcting a technical detail (train.py isn't file-level-frozen; it's the code_hash
   gate + the rules + the below-bar gain that actually block it).
+
+## Round 28: health check only — no experiment fired; LAB DONE stands
+- Verified (not re-audited): master INTACT (68.56, code 9916ca44817c, 3.74M params, state.pt/
+  metrics.json/CODE_HASH/dynamics.jsonl under master/run/), GPUs idle for training (llama-server only),
+  no stray train.py/lab processes, 0 open hypotheses (H1-H13: 2 confirmed, 11 refuted).
+- No lever fired: rounds 21-26 confirmed the capacity/schedule ceiling at 5+ independent evidence
+  levels; every non-frozen knob is tested-closed or code-verified-null. Firing would be knob-fishing
+  (negative EV vs the 0.62 promo bar). Master 68.56 is FINAL. The only improvement path is relaxing a
+  frozen constraint (EPOCHS has the only material expected gain; needs control re-basing) — an operator
+  decision, not a lab action.

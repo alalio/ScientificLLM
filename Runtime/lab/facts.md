@@ -8,11 +8,10 @@
 - Older master (LR 1e-3, no clip): 66.95, gap 11.19 — archived history/1221-181743
 
 ## Active runs
-- NONE. Round 21 fresh-session verification: master INTACT (68.56, code 9916ca44817c, 3.74M params,
-  state.pt+metrics.json+CODE_HASH present, control cached), ledger consistent (H1-H13: 2 confirmed
-  [H2,H8 LR wins] + 11 refuted), GPUs idle, no stray runs. Capacity closed BOTH ways; model at its
-  capacity/schedule ceiling — see NEXT.md (CONSOLIDATE: every lever tested or exhausted; no remaining
-  lever has a genuine mechanism). Do NOT fire more experiments.
+- NONE. Round 28 health check: master INTACT (68.56, code 9916ca44817c, 3.74M params, artifacts under
+  master/run/), GPUs idle for training (llama-server only), no stray runs, 0 open hypotheses. Capacity
+  closed BOTH ways; model at its capacity/schedule ceiling — see NEXT.md (CONSOLIDATE: every lever
+  tested or exhausted; no remaining lever has a genuine mechanism). Do NOT fire more experiments.
 
 ## Dead / refuted
 - exp_1 (input normalization): neutral (Δ-0.06). REFUTED.
