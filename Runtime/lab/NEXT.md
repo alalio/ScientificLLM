@@ -1,5 +1,15 @@
 # Next action
 
+## Round 26 — re-confirmed LAB DONE; no new findings; state unchanged; awaiting operator decision.
+Status recheck: master 68.56 intact (code 9916ca44817c), GPUs idle, no stray runs, 0 open hypotheses.
+The ceiling is confirmed at 5 levels (R21 behavioural/per-class, R22 code, R23 internals, R24 health,
+R25 harness-enforcement). NO lever remains within the frozen constraints; no experiment fired (firing
+would be knob-fishing, negative EV vs the 0.62 bar). The decision stands with the operator: (a) STOP —
+68.56 is final; or (b) authorize relaxing a frozen constraint, of which ONLY more EPOCHS has material
+expected gain (the diagnosis is capacity/SCHEDULE-limited: exp_14's larger model underfit solely because
+40 ep couldn't converge it) — and that requires re-basing the cached control. EMA/SWA is below the bar
+and needs the train.py rule bent. Until then: do NOT fire, do NOT re-audit.
+
 ## Round 25 — verified the harness's train.py handling + EMA/SWA feasibility; no new lever; LAB DONE.
 Notes say "EMA/SWA IMPOSSIBLE (train.py frozen)." VERIFIED by reading src/tools.py + utils.py rather
 than assuming: training runs exp_N's OWN train.py (cwd=code_dir) and the harness does NOT validate
