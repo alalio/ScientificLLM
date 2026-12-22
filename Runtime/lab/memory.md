@@ -293,3 +293,9 @@
   (llama-server only), no stray processes, 0 open hypotheses. NEXT.md rounds 28-30 entries consolidated
   into one (three identical health checks). No lever fired; master 68.56 is FINAL pending the operator
   decision (STOP, or authorize relaxing a frozen constraint — EPOCHS is the only material-gain option).
+
+## Round 31: health check only — unchanged from R28-R30; no experiment fired; LAB DONE stands
+- Master INTACT (68.56, code 9916ca44817c, artifacts under master/run/), GPUs idle for training
+  (llama-server only), no stray processes, 0 open hypotheses. Harness committed rounds 28-30. No lever
+  fired; master 68.56 is FINAL pending the operator decision (STOP, or authorize relaxing a frozen
+  constraint — EPOCHS is the only material-gain option).
