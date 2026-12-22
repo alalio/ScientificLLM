@@ -1,9 +1,9 @@
 # Next action
 
-## Rounds 28-42 — health checks only; LAB DONE stands; state unchanged; awaiting operator decision.
+## Rounds 28-43 — health checks only; LAB DONE stands; state unchanged; awaiting operator decision.
 Each round verified (NOT a re-audit): master INTACT (68.56, code 9916ca44817c, 3.74M params; artifacts
 state.pt/metrics.json/CODE_HASH/dynamics.jsonl under master/run/), GPUs idle for training (llama-server
-only), no stray train.py/lab processes, 0 open hypotheses. Nothing changed across the fifteen rounds; no
+only), no stray train.py/lab processes, 0 open hypotheses. Nothing changed across the sixteen rounds; no
 experiment fired (rounds 21-26 closed the search space at 5+ evidence levels; firing = knob-fishing,
 negative EV vs the 0.62 bar). Operator decision pending: (a) STOP — 68.56 is final; or (b) authorize
 relaxing a frozen constraint (ONLY more EPOCHS has material expected gain; needs control re-basing).
