@@ -1,5 +1,24 @@
 # Next action
 
+## Round 18-19 — fired the ONE untested LR combo (exp_16, 2e-3+clip); REFUTED; ceiling HOLDS (6th). CONSOLIDATE.
+Round 17 had consolidated, but flagged that the lab's "don't fire 2e-3+clip" verdict rested on an
+EXTRAPOLATION of the gap (11.60@1.5e-3 -> 12.08@1.75e-3 = +0.48 per +0.25e-3, so "dgap ~+0.48 at
+2e-3, at tolerance"), not a measurement. Round 16's method was "stress-test the weakest evidence" —
+this was the weakest evidence, and it was cheap. FIRED exp_16 (BASE_LEARNING_RATE 2e-3, GRAD_CLIP 1.0)
+to convert extrapolation into data. H13, predict +0.15.
+- RESULT (seed 0, 12.2 min): final 68.46 vs 68.56 -> Δval -0.10; gap 13.11 vs 12.08 -> Δgap +1.03
+  (2x the +0.5 tolerance). Direction WRONG. REFUTED. Seed 0 lost to master -> both-seeds path dead,
+  no seed 1 needed. H13 -> refuted.
+- The extrapolation was WRONG: the gap does NOT grow linearly in LR under clip. At 2e-3 it jumps to
+  Δgap +1.03 (train_clean ~81.6, val falls = overfit even WITH clip). Clip helps (2e-3 no-clip was
+  Δgap +1.69) but cannot rescue 2e-3 to <= +0.5. Val also FELL, so 2e-3 is not even a val win to trade.
+- => LR 1.75e-3 is the HARD ceiling, now PROVEN WITH DATA. LR lever fully closed: 1.5e-3 -> 68.49,
+  1.75e-3 -> 68.56 (peak), 2e-3+clip -> 68.46, 2e-3 no-clip -> 68.70 but Δgap +1.69. Do NOT raise LR.
+- General lesson: gap-vs-LR extrapolation is unreliable (the gap cliff is non-linear); "at tolerance"
+  extrapolations must be measured, not assumed.
+=> Master 68.56 is FINAL (6th ceiling confirmation). Record: 1 win (exp_11) vs 11 losses
+(exp_6,7,8,9,10,12,13,14,15,16 + killed 3,4); H1-H13 all closed. CONSOLIDATE — do NOT fire experiments.
+
 ## Round 17 — fresh-session re-derivation from the CODE; ceiling HOLDS (5th confirmation). CONSOLIDATE.
 Re-checked every non-frozen lever against the actual code (config/model/engine/data/train.py) and the
 promote.py rule, not just the notes, to confirm the ceiling is not an artifact of prior reasoning.

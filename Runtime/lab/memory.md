@@ -166,3 +166,20 @@
   (smaller gap yet lower val), NOT convergence-speed-limited (edge gone by ep28), NOT info-limited
   (exp_12). This also kills "loss_fn-as-fitting-aid": a fitting aid can't help a model at its capacity
   ceiling (cannot fit more), and extra capacity underfits. Do NOT change BLOCK_LAYERS/depth either.
+
+## exp_16: BASE_LEARNING_RATE 1.75e-3->2e-3, GRAD_CLIP 1.0 kept (REFUTED, the LAST untested LR combo)
+- Prediction (H13): the one genuinely-untested LR combo. Rounds 15/17 EXTRAPOLATED that clip 1.0 would
+  hold 2e-3's gap near tolerance (11.60@1.5e-3 -> 12.08@1.75e-3 = +0.48 per +0.25e-3, so dgap ~+0.48
+  at 2e-3) while capturing the val frontier (2e-3 no-clip = 68.70). Predicted delta_val +0.15, both
+  seeds > 68.56, delta_gap <= +0.5. Fired round 18 to convert the extrapolation into measured data.
+- Result: seed 0 final 68.46 vs master 68.56 -> Δval -0.10; gap 13.11 vs 12.08 -> Δgap +1.03 (2x the
+  +0.5 tolerance). Direction WRONG (predict +0.15, got -0.10). REFUTED. Seed 0 lost to master, so the
+  both-seeds path is dead; no seed 1 needed.
+- Mechanism: the extrapolation was WRONG. The gap does NOT grow linearly in LR under clip — at 2e-3 it
+  jumps to Δgap +1.03 (train_clean ~81.6 while val falls = overfit even WITH clip). Clip 1.0 helps
+  (2e-3 no-clip was Δgap +1.69) but cannot rescue 2e-3 to <= +0.5. LR 2e-3 is past the gap cliff
+  regardless of clip. Val also FELL (68.46 < 68.56), so 2e-3 is not even a val win to trade.
+- Lesson: LR 1.75e-3 is the HARD ceiling, now proven with data not extrapolation. The LR lever is fully
+  closed: 1.5e-3 -> 68.49, 1.75e-3 -> 68.56 (peak), 2e-3+clip -> 68.46, 2e-3 no-clip -> 68.70 but
+  Δgap +1.69. Do NOT raise LR past 1.75e-3. General caution: gap-vs-LR extrapolation is unreliable —
+  the gap cliff is non-linear, so "at tolerance" extrapolations must be measured, not assumed.

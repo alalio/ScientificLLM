@@ -50,16 +50,24 @@
   capacity ceiling — master overtakes by ep28 (-0.7), ahead to ep40 (-0.66). Capacity ceiling binds
   at ep40, not convergence speed. Capacity now CLOSED BOTH WAYS (add→exp_14 underfit, remove→exp_15
   lower ceiling). 3.74M is the capacity<->schedule SWEET SPOT. Do NOT change BLOCK_LAYERS/depth.
+- exp_16 (BASE_LEARNING_RATE 1.75e-3→2e-3, GRAD_CLIP 1.0 kept, THE LAST untested LR combo): seed 0
+  final 68.46 vs 68.56, Δval -0.10; gap 13.11 vs 12.08, Δgap +1.03 (2x the +0.5 tolerance). REFUTED
+  (H13, predict +0.15 → direction WRONG). The round-17/18 extrapolation (dgap ~+0.48, "at tolerance")
+  was WRONG: measured Δgap is +1.03. Clip 1.0 does NOT contain 2e-3 — train_clean rose to ~81.6 while
+  val fell = overfit even with clip. LR 2e-3 is past the gap cliff regardless of clip. LR lever now
+  CLOSED WITH DATA (not extrapolation): 1.75e-3 is the hard ceiling. Do NOT raise LR past 1.75e-3.
 
 ## Key findings (mechanism map)
 - LR frontier (val / Δgap): 1.0e-3 → 66.95; 1.5e-3+clip1.0 → 68.49/+0.41; 1.75e-3+clip1.0 →
-  68.67/+0.47 (2-seed mean, PROMOTED); 2e-3 no-clip → 68.70/+1.69. Val nearly flat past 1.75e-3
-  → LR lever EXHAUSTED. Clip 1.0 holds the gap ≤+0.5 up to 1.75e-3. NOTE (round 15): 2e-3+clip1.0
-  is the one untested combo, but val(2e-3 no-clip)=68.70 vs master mean 68.665 → gain +0.035 is
-  within seed-Δ 0.31 (noise) and ~18x under the 0.62 bar → NOT promotable either way. Do not test.
+  68.67/+0.47 (2-seed mean, PROMOTED); 2e-3 no-clip → 68.70/+1.69; 2e-3+clip1.0 → 68.46/+1.03
+  (exp_16, REFUTED). Val peaks at 1.75e-3 and FALLS at 2e-3 even with clip → LR lever EXHAUSTED,
+  1.75e-3 is the hard ceiling. Clip 1.0 holds the gap ≤+0.5 ONLY up to 1.75e-3; at 2e-3 it cannot
+  (Δgap +1.03). The round-15 "2e-3+clip untested, do not test" note is now MOOT — tested round 18,
+  refuted. Do NOT raise LR past 1.75e-3.
 - PCT_START: 0.2 → -1.0 (ep6); 0.3 → best; >0.3 at LR 2e-3 → killed at ep20. 0.3 is the sweet spot.
 - GRAD_CLIP 1.0 (global-norm clip; typical norm ~1) tames gap growth: no-clip 2e-3 gap +1.69 →
-  clip 1.0 1.5e-3 gap +0.41. Mild clip trims only spikes.
+  clip 1.0 1.5e-3 gap +0.41. Mild clip trims only spikes. BUT clip does NOT rescue LR 2e-3:
+  2e-3+clip gap Δ+1.03 (exp_16) vs 2e-3 no-clip Δ+1.69 — clip helps but cannot hold 2e-3 ≤ +0.5.
 - FINAL DIAGNOSIS (refined round 14, after exp_12/13/14/15): master val PLATEAUS at ~68.5 over the
   last 6 ep (68.14→68.56), train_clean creeps 80.0→80.7, gap 12.2 grows slowly. The model is at the
   SWEET SPOT of the capacity<->schedule trade-off — CAPACITY-CEILING-limited at ep40. Five probes:
@@ -89,13 +97,13 @@
 - Weight init (model.py _init_weights std=0.02): capacity-ceiling-limited, init won't raise the
   ceiling. No mechanism. ~5%.
 - TESTED & DONE: erasing (exp_12 refuted), BN_MOMENTUM 0.005 (exp_13 refuted), conv capacity UP
-  BLOCK_CHANNELS (exp_14 refuted), conv capacity DOWN BLOCK_LAYERS (exp_15 refuted), LR 1.75e-3
-  (exp_11 PROMOTED — the only win).
-- EXHAUSTED (all at sweet spots, do NOT retry): LR 1.75e-3, PCT_START 0.3, ATTN_SCALE True,
-  HEAD_DIM 32, GRAD_CLIP 1.0, BN_MOMENTUM 0.01, betas (0.9,0.999), input norm, augmentation,
-  BLOCK_CHANNELS, BLOCK_LAYERS/depth, loss_fn.
+  BLOCK_CHANNELS (exp_14 refuted), conv capacity DOWN BLOCK_LAYERS (exp_15 refuted), LR 2e-3+clip
+  (exp_16 refuted), LR 1.75e-3 (exp_11 PROMOTED — the only win).
+- EXHAUSTED (all at sweet spots, do NOT retry): LR 1.75e-3 (2e-3 refuted exp_16), PCT_START 0.3,
+  ATTN_SCALE True, HEAD_DIM 32, GRAD_CLIP 1.0, BN_MOMENTUM 0.01, betas (0.9,0.999), input norm,
+  augmentation, BLOCK_CHANNELS, BLOCK_LAYERS/depth, loss_fn.
 - Model is CAPACITY-CEILING-limited at ~68.5-68.6 (3.74M model exactly matched to the 40-ep
-  schedule; capacity closed both directions). 10 losses (exp_6,7,8,9,10,12,13,14,15 + killed 3,4)
+  schedule; capacity closed both directions). 11 losses (exp_6,7,8,9,10,12,13,14,15,16 + killed 3,4)
   vs 1 win (exp_11). CONSOLIDATE: every lever tested or exhausted; no remaining lever has a
   genuine mechanism. Do NOT fire more experiments.
 
