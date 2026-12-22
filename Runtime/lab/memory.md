@@ -248,3 +248,25 @@
 - Lesson: a complete consolidation should be confirmed at every level of evidence — outcome (metrics),
   behaviour (per-class/curves), mechanism (code), and internals (grads/activations). When all four
   agree, further experimentation is re-litigating a fully-mapped search space, not science.
+
+## Round 25: verified the harness's train.py handling + EMA/SWA feasibility — no new lever; lab DONE
+- Question: notes claim "EMA/SWA IMPOSSIBLE: train.py (loop+eval) is frozen." Is that ENFORCED by the
+  harness or an assumption? (Round-18 lesson: verify, don't assume.) Read src/tools.py + src/utils.py.
+- Findings (harness mechanics):
+  * Training runs exp_N's OWN train.py: Job spawns "train.py" with cwd=code_dir=the exp_N dir
+    (tools.py:32-36); restore_owned copies master's train.py into exp_N only if absent (utils.py:233).
+  * The harness does NOT validate train.py at the file level: EDITABLE=("config.py","model.py",
+    "engine.py","data.py") (utils.py:80); code_hash/precheck/code_diff cover ONLY EDITABLE files. So
+    train.py is not file-level-enforced-frozen — the notes' literal reasoning is IMPRECISE.
+  * BUT both probe (tools.py:228) and confirm (tools.py:421) REJECT an exp whose code_hash == master's
+    ("identical to master / nothing to test"). code_hash covers only EDITABLE files, so a train.py-only
+    change is rejected; running one needs a hacky EDITABLE-file touch (even a comment) or --set.
+- Conclusion: EMA/SWA/TTA are NOT worth doing. (1) they require editing train.py, which the lab's
+  rules/design treat as fixed (harness-owned, not listed editable); (2) the code_hash gate blocks a
+  train.py-only change, so it needs a workaround against the lab's spirit; (3) EMA's expected gain
+  (+0.07-0.2, R15) is BELOW the 0.62 promo bar — the model is converged (LR ~1e-8) at its capacity
+  ceiling, so weight-denoising cannot add capacity. The "impossible" verdict HOLDS IN SPIRIT even
+  though "train.py is frozen" is not file-level-enforced. No new lever. Lab DONE. Master 68.56 FINAL.
+- Lesson: "impossible" claims deserve verification — but verification can CONFIRM a decision (don't do
+  EMA) even while correcting a technical detail (train.py isn't file-level-frozen; it's the code_hash
+  gate + the rules + the below-bar gain that actually block it).

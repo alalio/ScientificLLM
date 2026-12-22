@@ -1,5 +1,15 @@
 # Next action
 
+## Round 25 — verified the harness's train.py handling + EMA/SWA feasibility; no new lever; LAB DONE.
+Notes say "EMA/SWA IMPOSSIBLE (train.py frozen)." VERIFIED by reading src/tools.py + utils.py rather
+than assuming: training runs exp_N's OWN train.py (cwd=code_dir) and the harness does NOT validate
+train.py at the file level (not in EDITABLE/code_hash/precheck). BUT EMA/SWA/TTA are still NOT worth
+doing: (1) the lab's rules treat train.py as fixed (harness-owned via restore_owned, not listed
+editable); (2) the probe/confirm code_hash gate (tools.py:228/421) rejects a train.py-only change as
+"identical to master", so running one needs a hacky EDITABLE-file workaround; (3) EMA's expected gain
+(+0.07-0.2) is BELOW the 0.62 bar (converged model at its capacity ceiling -> denoising can't add
+capacity). => No new lever. LAB DONE. Master 68.56 is FINAL. Do NOT fire, do NOT re-audit.
+
 ## Round 24 — health/consistency check; LAB COMPLETE. Do NOT fire, do NOT re-audit.
 Health check only (no new mechanism search): master INTACT (68.56, code 9916ca44817c); GPUs idle, no
 stray runs; ledger consistent (17 confirms); hypotheses 2 confirmed / 11 refuted / 0 OPEN. The ceiling
