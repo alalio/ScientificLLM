@@ -1,5 +1,15 @@
 # Next action
 
+## Session 2, Round 1 (fresh conversation, 12h budget) — health check; LAB DONE stands; operator decision STILL pending.
+Verified: master INTACT (68.56, code 9916ca44817c, artifacts under master/run/), GPUs idle for
+training (llama-server only), no stray processes, 0 open hypotheses. The 12h budget does NOT change
+the verdict: the case against firing was never time-based — every non-frozen knob is tested-closed or
+code-verified-null (rounds 21-26, 5+ evidence levels), so any new probe is knob-fishing below the 0.62
+bar. Operator decision still pending: (a) STOP — 68.56 is final; or (b) authorize relaxing a frozen
+constraint (ONLY more EPOCHS has material expected gain; needs control re-basing). Do NOT fire, do
+NOT re-audit. If the operator authorizes (b), the plan is: relax EPOCHS, re-base the cached control,
+then re-open the capacity axis (exp_14's larger model underfit only because 40 ep couldn't converge it).
+
 ## Rounds 28-96 — health checks only; LAB DONE stands; state unchanged; awaiting operator decision.
 Each round verified (NOT a re-audit): master INTACT (68.56, code 9916ca44817c, 3.74M params; artifacts
 state.pt/metrics.json/CODE_HASH/dynamics.jsonl under master/run/), GPUs idle for training (llama-server
