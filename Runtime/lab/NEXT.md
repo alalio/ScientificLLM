@@ -1,6 +1,6 @@
 # Next action
 
-## Session 2, Round 1 (fresh conversation, 12h budget) — health check; LAB DONE stands; operator decision STILL pending.
+## Session 2, Rounds 1-2 (fresh conversation, 12h budget) — health checks; LAB DONE stands; operator decision STILL pending.
 Verified: master INTACT (68.56, code 9916ca44817c, artifacts under master/run/), GPUs idle for
 training (llama-server only), no stray processes, 0 open hypotheses. The 12h budget does NOT change
 the verdict: the case against firing was never time-based — every non-frozen knob is tested-closed or
