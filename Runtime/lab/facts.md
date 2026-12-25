@@ -8,10 +8,9 @@
 - Older master (LR 1e-3, no clip): 66.95, gap 11.19 — archived history/1221-181743
 
 ## Active runs
-- NONE. Session 2 R22 health check: master INTACT (68.56, code 9916ca44817c, 3.74M params, artifacts under
-  master/run/), GPUs idle for training (llama-server only), no stray runs, 0 open hypotheses. Capacity
-  closed BOTH ways; model at its capacity/schedule ceiling — see NEXT.md (CONSOLIDATE: every lever
-  tested or exhausted; no remaining lever has a genuine mechanism). Do NOT fire more experiments.
+- NONE. STOP WRITTEN (session rules: nothing left to test within the rules). Master INTACT (68.56, code
+  9916ca44817c, 3.74M params, artifacts under master/run/), GPUs idle for training (llama-server only),
+  0 open hypotheses, belief registry empty. Open questions: NEXT.md top section. Do NOT fire experiments.
 
 ## Dead / refuted
 - exp_1 (input normalization): neutral (Δ-0.06). REFUTED.

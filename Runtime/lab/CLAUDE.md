@@ -9,23 +9,39 @@ experiments against a cached master control.
 - `exp_N/` — editable copy of master's code: config.py, model.py, engine.py, data.py
 - `probes/<id>/` — outputs from `lab probe`
 - `controls/` — cached master runs used as controls
-- `agent_state/` — ledger, hypotheses, analysis output (also symlinked at `./agent_state`)
+- `agent_state/` — ledger, hypotheses, beliefs, analysis output (also symlinked at `./agent_state`)
+- `analysis/` — diagnostic scripts (grad_noise.py, hessian_spectrum.py,
+  perclass_calibration.py, spectra_rank.py, line_search.py); each has a
+  docstring + `--help`, writes JSON you read
 - `facts.md`, `memory.md`, `NEXT.md` — durable state across rounds
 - `WHY.txt` inside an `exp_N/` — one-line description of what it tests
+- `belief.py` — the pre-registered belief registry (harness-owned; do not edit)
 
 ## Commands (`lab <cmd>`)
 
-- `lab status` — master metrics, noise floor, time left, recent experiments, unprobed exps
+- `lab status` — master metrics, noise floor, time left, recent experiments, unprobed exps, open beliefs
 - `lab summary` — master metrics + worst layers from dynamics
 - `lab new N --why W` — create exp_N as a copy of master; record what it tests
 - `lab smoke N` — 2-epoch sanity check (val_acc > 3%)
 - `lab analyze [master|N|RUN_DIR]` — CPU analysis of a run
 - `lab hyp new "claim"` — register a hypothesis, returns H#
 - `lab hyp set H# --status S [--ledger ID ...]`
-- `lab probe T --why W --predict P --hyp H# [--from 20] [--epochs 5] [--seeds 0,1] [--set JSON]`
+- `lab probe T --why W --predict P --hyp H# [--belief B#] [--from 20] [--epochs 5] [--seeds 0,1] [--set JSON]`
+  (`--hyp` must already be registered — precheck refuses otherwise)
 - `lab noise` — re-measure the probe noise floor
 - `lab confirm N --why W --predict P [--hyp H#] [--seeds 0,1|auto]` — full run
 - `lab promote N` — master <- exp_N
+
+## Beliefs (`python3 belief.py`, harness-owned)
+
+- `python3 belief.py new B# "claim" prior P_PASS_IF_TRUE P_PASS_IF_FALSE metric ">" threshold --note "why each probability"`
+  — REGISTER before looking at any result.
+- `python3 belief.py test B# SEED result.json` — record one seed's result; your
+  script writes the metric into the JSON. Only belief.py sets the status.
+- `python3 belief.py show [B#]` — all beliefs with posteriors.
+- Status: `open` → `inconclusive` | `ESTABLISHED` (posterior ≥ 0.95) | `REFUTED` (≤ 0.05).
+  Call something a fact only if it is ESTABLISHED, and state the code version
+  and settings it was measured on (belief.py prints both).
 
 ## Frozen config (rejected if changed)
 

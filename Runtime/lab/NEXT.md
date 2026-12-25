@@ -1,5 +1,29 @@
 # Next action
 
+## Session 3, Round 1 — STOP WRITTEN (rule-based exit); open questions recorded below.
+The new session rules say: "If nothing is left to test within the rules, write STOP (touch STOP) and
+record the open questions in facts.md / NEXT.md." That condition is MET: the search space was closed
+at 5+ evidence levels (rounds 21-26); every non-frozen knob is tested-closed or code-verified-null;
+the belief registry is empty; the analysis/ scripts referenced in CLAUDE.md do not exist on disk (no
+new measurement axis). Master INTACT (68.56, code 9916ca44817c, artifacts under master/run/), GPUs
+idle for training (llama-server only), no stray processes, 0 open hypotheses. `STOP` touched at lab root.
+
+OPEN QUESTIONS (for the operator / a future session):
+1. Operator decision: (a) confirm STOP — 68.56 is final; or (b) authorize relaxing a frozen
+   constraint. ONLY EPOCHS has material expected gain; plan: relax EPOCHS, re-base the cached
+   control, then re-open the capacity axis (exp_14's larger model underfit only because 40 ep
+   couldn't converge it). If (b) is ever authorized: remove STOP, re-base the control FIRST.
+2. The analysis/ diagnostic scripts (grad_noise.py, hessian_spectrum.py, perclass_calibration.py,
+   spectra_rank.py, line_search.py) are referenced in CLAUDE.md + README but DO NOT EXIST on disk
+   (neither lab/analysis/ nor src/) — docs are ahead of implementation. If a new diagnostic axis is
+   wanted, create the scripts first; the R21/R23 audits were done ad-hoc.
+3. EMA/SWA/TTA remain blocked (the code_hash gate rejects a train.py-only change; lab rules treat
+   train.py as fixed; expected gain +0.07-0.2 is below the 0.62 bar regardless).
+4. Cosmetic: `lab status`'s UNPROBED list is stale (exp_1-16 all tested-and-closed; facts.md Gotchas).
+
+Do NOT fire experiments. Do NOT re-audit (rounds 21-26 covered outcome/behaviour/mechanism/
+internals/health).
+
 ## Session 2, Rounds 1-22 (fresh conversation) — health checks; LAB DONE stands; operator decision STILL pending.
 Verified this round (R22): master INTACT (68.56, code 9916ca44817c, artifacts state.pt/metrics.json/
 CODE_HASH/dynamics.jsonl under master/run/), GPUs hold only llama-server (no train.py/lab processes),

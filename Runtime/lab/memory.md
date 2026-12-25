@@ -820,3 +820,14 @@
   (no train.py/lab processes), 0 open hypotheses. No lever fired; master 68.56 is FINAL pending the
   operator decision (STOP, or authorize relaxing a frozen constraint — EPOCHS is the only
   material-gain option, needs control re-basing; plan in NEXT.md).
+
+## Session 3, Round 1: STOP WRITTEN — rule-based exit; open questions recorded; no experiment fired
+- The new session rules provide the mechanism the ~120 prior "LAB DONE" rounds lacked: "If nothing is
+  left to test within the rules, write STOP (touch STOP) and record the open questions." Condition met
+  (search space closed at 5+ evidence levels, rounds 21-26; every non-frozen knob tested-closed or
+  code-verified-null; belief registry empty). Touched STOP at the lab root.
+- Health: master INTACT (68.56, code 9916ca44817c, artifacts under master/run/), GPUs llama-server
+  only, no stray processes, 0 open hypotheses.
+- Noted: the analysis/ scripts referenced in CLAUDE.md/README do NOT exist on disk (docs ahead of
+  implementation) — no new measurement axis available. Open questions recorded at NEXT.md top
+  (operator decision STOP vs EPOCHS relaxation; missing scripts; EMA/SWA blocked; stale UNPROBED list).
