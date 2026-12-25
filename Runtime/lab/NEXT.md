@@ -1,7 +1,7 @@
 # Next action
 
-## Session 2, Rounds 1-5 (fresh conversation) — health checks; LAB DONE stands; operator decision STILL pending.
-Verified this round (R5): master INTACT (68.56, code 9916ca44817c, artifacts state.pt/metrics.json/
+## Session 2, Rounds 1-6 (fresh conversation) — health checks; LAB DONE stands; operator decision STILL pending.
+Verified this round (R6): master INTACT (68.56, code 9916ca44817c, artifacts state.pt/metrics.json/
 CODE_HASH/dynamics.jsonl under master/run/), GPUs hold only llama-server (no train.py/lab processes),
 ledger consistent (H1-H13: 2 confirmed, 11 refuted, 0 open). No experiment fired: the case against
 firing was never time-based — every non-frozen knob is tested-closed or code-verified-null (rounds
