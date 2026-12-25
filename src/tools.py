@@ -189,6 +189,8 @@ def cmd_probe(argv):
     ap.add_argument("--why", required=True)
     ap.add_argument("--predict", required=True)
     ap.add_argument("--hyp", required=True)
+    ap.add_argument("--belief", default=None,
+                    help="belief.py id (B#) this probe tests; must be registered BEFORE the probe")
     ap.add_argument("--from", dest="frm", type=int, default=20)
     ap.add_argument("--epochs", type=int, default=5)
     ap.add_argument("--seed", type=int, default=None)
@@ -199,6 +201,18 @@ def cmd_probe(argv):
     seeds = [a.seed] if a.seed is not None else [int(s) for s in a.seeds.split(",")]
 
     errors, overrides = [], {}
+    # No tuning experiment without a registered hypothesis that explains a
+    # measurement: the --hyp id must exist, and any --belief id must be
+    # registered in beliefs.json (belief.py new) before the probe runs.
+    hs = read_json(HYP) or []
+    if not any(h.get("id") == a.hyp for h in hs):
+        errors.append(f"--hyp {a.hyp} is not registered (lab hyp new \"claim\" first; "
+                      "the hypothesis must explain a measurement)")
+    if a.belief:
+        bs = read_json(BELIEFS) or []
+        if not any(b.get("id") == a.belief for b in bs):
+            errors.append(f"--belief {a.belief} is not registered "
+                          "(python3 belief.py new ... before the probe)")
     if "," in a.target:
         errors.append("one idea per probe: give a single target (master or N)")
     if a.frm not in (0,) + BRANCH_EPOCHS:
@@ -249,7 +263,7 @@ def cmd_probe(argv):
         cand_jobs.append((s, cand))
         jobs_to_run.append(cand)
 
-    rec = {"id": pid, "hyp": a.hyp, "target": t, "why": a.why,
+    rec = {"id": pid, "hyp": a.hyp, "belief": a.belief, "target": t, "why": a.why,
            "predict": a.predict, "from": a.frm, "epochs": a.epochs, "seeds": seeds,
            "set": overrides, "code_hash": code_hash(code_dir_of(t)),
            "diff_lines": len(diff.splitlines()), "out": str(probe_dir.relative_to(ROOT))}
@@ -571,6 +585,18 @@ def cmd_status(argv):
     if hs:
         open_n = sum(1 for h in hs if h.get("status") == "open")
         print(f"hypotheses: {len(hs)} total, {open_n} open (see: hyp new / hyp set)")
+    # Pre-registered beliefs (belief.py) — the diagnostic cycle's registry.
+    bs = read_json(BELIEFS) or []
+    if bs:
+        st = {}
+        for b in bs:
+            st[b.get("status", "open")] = st.get(b.get("status", "open"), 0) + 1
+        print("beliefs: " + ", ".join(f"{v} {k}" for k, v in sorted(st.items()))
+              + " (python3 belief.py show)")
+        for b in bs:
+            if b.get("status", "open") == "open":
+                crit = f"[{b.get('metric', '?')} {b.get('op', '?')} {b.get('threshold')}]"
+                print(f"  {b['id']}: {b.get('claim', '')[:90]} {crit}")
     # FIX 3 — surface unprobed exps before the agent creates another one.
     unprobed = unprobed_exps()
     if unprobed:

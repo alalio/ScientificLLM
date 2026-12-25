@@ -9,7 +9,32 @@ from profiler import Profiler, make_view, pump
 from tools import (Job, run_jobs, reconcile_probes, measure_noise, COMMANDS)
 
 from bootstrap import (ensure_master, ensure_baseline, ensure_noise, init_memory,
-                   ensure_lab_wrapper, reset_if_harness_changed, ensure_state_symlink)
+                   ensure_lab_wrapper, ensure_belief_script,
+                   reset_if_harness_changed, ensure_state_symlink)
+
+# Ledger record kinds that count as "a new experiment happened" (launched or
+# concluded). `new` (creating an exp dir) and doc edits do NOT count.
+EXP_KINDS = {"probe_started", "probe", "confirm", "promote"}
+
+
+def exp_mark():
+    """Number of experiment records in the ledger.
+
+    session_loop uses this to stop after NO_EXP_STOP_ROUNDS consecutive rounds
+    with no new experiment, no matter how many docs the agent edits. Reads the
+    module-global LEDGER so tests can point it at a temp file."""
+    n = 0
+    try:
+        for line in LEDGER.read_text().splitlines():
+            try:
+                if json.loads(line).get("kind") in EXP_KINDS:
+                    n += 1
+            except Exception:
+                continue
+    except OSError:
+        pass
+    return n
+
 
 # --- from old claude.py ---
 def claude_cmd(brief, settings, session_id, max_turns):
@@ -107,12 +132,21 @@ def session_loop(deadline, settings):
     N_ROUNDS_BEFORE_RESET == N >= 1: capped rounds; FIX 4 — the conversation is
     resumed past N rounds as long as rounds are productive. It resets only when
     a round went stale, produced no turns, or context is near the window.
+
+    The session also stops after NO_EXP_STOP_ROUNDS consecutive rounds with no
+    new experiment (no probe/confirm/promote ledger record and no training
+    active), even if every round edits docs — doc edits reset `stale` via
+    progress_mark() but must not keep a dead session alive. Before stopping it
+    waits for any active training to finish, so the finally-block `kill --all`
+    never hits a running job.
     """
     n, single = N_ROUNDS_BEFORE_RESET, single_session()
     max_turns = SESSION_MAX_TURNS if single else ROUND_TURNS
     max_tools = None if single else ROUND_TOOLS
     wall_s = None if single else ROUND_WALL_S
     stale = rnd = window = 0
+    noexp = 0
+    last_exp = exp_mark()
     sid = load_sid()
     if sid:
         print(f"  resuming session {sid[:8]}…", flush=True)
@@ -157,11 +191,25 @@ def session_loop(deadline, settings):
                 save_sid(sid)
         changed = progress_mark() != before
         stale = 0 if changed else stale + 1
+        exp_now = exp_mark()
+        if exp_now != last_exp or training_active():
+            noexp = 0
+        else:
+            noexp += 1
+        last_exp = exp_now
         print(f"claude exited rc={res.rc} subtype={res.subtype or '-'} turns={res.turns} "
-              f"changed={changed} stale={stale}", flush=True)
+              f"changed={changed} stale={stale} noexp={noexp}", flush=True)
         last_res = res
         if changed:
             push_safe(reason=f"round_{rnd}")
+        if noexp >= NO_EXP_STOP_ROUNDS:
+            print(f"  stopping: {noexp} consecutive rounds with no new experiment "
+                  f"(no probe/confirm/promote ledger record, no training active)", flush=True)
+            ledger({"kind": "no_exp_stop", "round": rnd, "noexp": noexp})
+            while training_active() and time.time() < deadline - 60:
+                print("  waiting for active training to finish before stopping...", flush=True)
+                time.sleep(10)
+            break
     print("session finished", flush=True)
 
 
@@ -198,6 +246,7 @@ def main():
     seal_existing()
     reset_if_harness_changed()
     ensure_lab_wrapper()
+    ensure_belief_script()
     fz = frozen_values(MASTER / "config.py")
     print("frozen this session: " + ", ".join(f"{k}={v!r}" for k, v in fz.items()), flush=True)
     print(f"training GPUs: {TRAIN_GPUS} (one job at a time, DDP when more than one)", flush=True)

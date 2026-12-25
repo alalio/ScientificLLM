@@ -4,7 +4,7 @@
 > cheap, paired experiments on a CIFAR-100 classifier, keeps a durable ledger of
 > what it learned, and resumes across sessions as if it never stopped.
 
-**Version**: 3.0 · **Last updated**: <DATE> · **Model**: Qwen4-35B-A3B (UD-IQ4_XL) · **Harness**: `src/harness.py`
+**Version**: 3.0 · **Last updated**: 2026-12-25 · **Model**: Qwen4-35B-A3B (UD-IQ4_XL) · **Harness**: `src/harness.py`
 
 ---
 
@@ -18,14 +18,15 @@
 6. [Running a session](#running-a-session)
 7. [Command reference (`lab`)](#command-reference-lab)
 8. [The measurement model](#the-measurement-model)
-9. [The session model](#the-session-model)
-10. [Persistence across sessions](#persistence-across-sessions)
-11. [Configuration reference](#configuration-reference)
-12. [Files in `Runtime/`](#files-in-runtime)
-13. [Extending the harness](#extending-the-harness)
-14. [Troubleshooting](#troubleshooting)
-15. [FAQ](#faq)
-16. [For Claude Code: README maintenance contract](#for-claude-code-readme-maintenance-contract)
+9. [The diagnostic cycle](#the-diagnostic-cycle)
+10. [The session model](#the-session-model)
+11. [Persistence across sessions](#persistence-across-sessions)
+12. [Configuration reference](#configuration-reference)
+13. [Files in `Runtime/`](#files-in-runtime)
+14. [Extending the harness](#extending-the-harness)
+15. [Troubleshooting](#troubleshooting)
+16. [FAQ](#faq)
+17. [For Claude Code: README maintenance contract](#for-claude-code-readme-maintenance-contract)
 
 ---
 
@@ -47,7 +48,11 @@ conversation (if any), skips baseline/noise retraining (if their outputs are
 already in `Runtime/`), and loops rounds until the deadline.
 
 **What the agent does in each round**: read `lab status`, read `NEXT.md`,
-`facts.md`, `memory.md`, do one experiment, write the outcome back. It
+`facts.md`, `memory.md`, then run one cycle of the
+[diagnostic cycle](#the-diagnostic-cycle): MEASURE (diagnose with numbers),
+HYPOTHESISE (≥ 2 competing explanations), REGISTER (`lab hyp new` +
+`python3 belief.py new`, before any result), TEST (one paired probe), UPDATE
+(only `belief.py` sets status; facts.md / memory.md / NEXT.md). It
 communicates with the world only via `lab <subcommand>` — see
 [Command reference](#command-reference-lab).
 
@@ -88,6 +93,12 @@ fixed branch point, on the same seed, on the same data. A result is only
 use `floor / sqrt(k)`. Promotion requires `Δval > 0` and gap widening
 `≤ GAP_TOL`. Everything else is a refutation.
 
+Every cycle is **MEASURE → HYPOTHESISE → REGISTER → TEST → UPDATE** (see
+[The diagnostic cycle](#the-diagnostic-cycle)): no tuning experiment without a
+registered hypothesis (`lab hyp new`) that explains a measurement, and claims
+are pre-registered with priors in `belief.py` — only `belief.py` sets belief
+status, and only `ESTABLISHED` beliefs may be called facts.
+
 ---
 
 ## Architecture
@@ -98,7 +109,7 @@ use `floor / sqrt(k)`. Promotion requires `Δval > 0` and gap widening
 │  setup · session_loop · main() · CLI dispatcher                            │
 │                                                                            │
 │  ┌───────────────┐   ┌───────────────┐   ┌────────────────────────────┐    │
-│  │  claude.py    │   │  profiler.py  │   │  tools.py                  │    │
+│  │ claude_code.py│   │  profiler.py  │   │  tools.py                  │    │
 │  │  claude_cmd   │   │  Profiler     │   │  Job, run_jobs, cmds       │    │
 │  │  run_claude   │   │  make_view    │   │  probe/confirm/noise/…     │    │
 │  └───────┬───────┘   └───────┬───────┘   └────────────┬───────────────┘    │
@@ -136,7 +147,10 @@ use `floor / sqrt(k)`. Promotion requires `Δval > 0` and gap widening
 | `utils.py` | Paths, constants, file I/O, hashing, precheck, config parsing, process/GPU, llama control | Business logic, training, LLM calls |
 | `prompt.py` | The three prompt strings: `build_manual()` (CLAUDE.md), `build_system_prompt()` (harness behavior), `build_brief()` (per-round) | Side effects, file writes |
 | `profiler.py` | Parse the Claude stream (turns, context, tool count), live view | Spawn processes |
-| `claude.py` | Build the CLI command, spawn the Claude process, enforce caps | Decide what the prompt is |
+| `claude_code.py` | Build the CLI command, spawn the Claude process, enforce caps, run the session loop | Decide what the prompt is |
+| `test_session_loop.py` | Stdlib-only tests for the session loop's no-experiment stop (`python3 src/test_session_loop.py`) | Anything at runtime |
+| `belief.py` | The pre-registered belief registry (`new` / `test` / `show`); the ONLY thing that sets belief status | Training, session lifecycle, prompt design |
+| `test_belief.py` | Stdlib-only tests for `belief.py` (`python3 src/test_belief.py`) | Anything at runtime |
 | `tools.py` | `Job` / `run_jobs`, every `lab` subcommand, probe/confirm/noise, reconciliation | Session lifecycle |
 | `sync.py` | Curated git push/pull across sessions | Decide what is durable |
 | `harness.py` | Setup, `session_loop`, `main()`, CLI dispatcher | Command implementations |
@@ -174,7 +188,10 @@ ScientificLLM/                          ← the git repo
 │   ├── utils.py
 │   ├── prompt.py
 │   ├── profiler.py
-│   ├── claude.py
+│   ├── claude_code.py
+│   ├── test_session_loop.py            ← session-loop tests (stdlib only)
+│   ├── belief.py                       ← pre-registered belief registry (copied to lab root at start)
+│   ├── test_belief.py                  ← belief.py tests (stdlib only)
 │   ├── tools.py
 │   ├── sync.py
 │   ├── promote.py
@@ -213,11 +230,15 @@ ScientificLLM/                          ← the git repo
     │   ├── NEXT.md                     ← next action for the next round
     │   ├── CODE_MAP.md                 ← generated symbol map
     │   ├── CLAUDE.md                   ← the manual (written at harness start)
+    │   ├── belief.py                   ← copy of src/belief.py (refreshed at start)
+    │   ├── analysis/                   ← diagnostic scripts (grad_noise, hessian_spectrum,
+    │   │                                 perclass_calibration, …) — the MEASURE step
     │   └── agent_state -> ../../agent_state   ← symlink for the agent's cwd
     │
     ├── agent_state/
-    │   ├── ledger.jsonl                ← every probe/confirm/promote/new/reset
+    │   ├── ledger.jsonl                ← every probe/confirm/promote/new/reset/belief_*
     │   ├── hypotheses.json             ← H1, H2, … with status + ledger ids
+    │   ├── beliefs.json                ← pre-registered beliefs (belief.py registry)
     │   ├── noise.json                  ← measured noise floor + metadata
     │   ├── deadline.json               ← the session deadline
     │   ├── harness.json                ← harness version + GPU count
@@ -352,6 +373,10 @@ session mode: capped rounds (60 tools/150 turns/60 min), conversation reset
 ### Stopping
 
 - **`touch Runtime/lab/STOP`** — the loop exits after the current round.
+- **No new experiment** — after `NO_EXP_STOP_ROUNDS` consecutive rounds with no
+  probe/confirm/promote ledger record and no training activity (doc-only rounds
+  don't count), the loop drains any active training and exits. Logged as a
+  `no_exp_stop` ledger record.
 - **Ctrl-C / Kaggle "Interrupt"** — SIGTERM → `finally` → `stop()` + `_push_safe("session_end")`.
 - **Deadline** — `HARNESS_HOURS` from start; loop exits 10 min before.
 
@@ -487,11 +512,66 @@ into the hypothesis's ledger list.
 
 ---
 
-### `lab probe T --why W --predict P --hyp H# [--from F] [--epochs E] [--seeds S] [--set JSON]`
+### `belief.py` — the pre-registered belief registry (a script, not a `lab` subcommand)
+
+The harness copies `src/belief.py` to the lab root at session start, so the
+agent runs it from its cwd: `python3 belief.py ...`. Storage:
+`Runtime/agent_state/beliefs.json` (synced). Every `new` / `test` also appends
+a `belief_new` / `belief_test` record to the ledger.
+
+**REGISTER (before looking at any result):**
+
+```bash
+python3 belief.py new B1 "the ep40 plateau is a noise floor, not a capacity limit" \
+    prior 0.9 0.2 d_val_acc_last3 ">" 0.6 \
+    --note "p(pass|true)=0.9: ...; p(pass|false)=0.2: ...; threshold: ..."
+```
+
+- `ID` — any unique token (`B1`, `B2`, …).
+- `prior P_PASS_IF_TRUE P_PASS_IF_FALSE` — the probability the criterion passes
+  if the claim is true / if it is false. Both must be in (0, 1]; the command
+  warns if they cannot discriminate.
+- `metric OP threshold` — the criterion, `OP` ∈ `>` `>=` `<` `<=`.
+- `--note` — the one-line justification of each probability (required by the
+  cycle; stored and shown by `show`).
+
+**TEST (one result per seed):** your script writes the metric to a JSON file
+(top level, or one nesting level deep), then:
+
+```bash
+python3 belief.py test B1 0 result.json
+```
+
+`belief.py` extracts the metric, evaluates the criterion, updates the posterior
+by sequential Bayes from the registered priors, and **sets the status** — no
+other code or agent writes it:
+
+| Status | When |
+|---|---|
+| `open` | registered, no result yet |
+| `inconclusive` | results in, posterior between 0.05 and 0.95 |
+| `ESTABLISHED` | posterior ≥ 0.95 — a **fact**; cite the code version + settings belief.py prints |
+| `REFUTED` | posterior ≤ 0.05 — drop the explanation |
+
+**SHOW:** `python3 belief.py show [B#]` — all beliefs with posteriors,
+criteria, and justifications. `lab status` prints open beliefs every round.
+
+Tests: `python3 src/test_belief.py` (stdlib only).
+
+---
+
+### `lab probe T --why W --predict P --hyp H# [--belief B#] [--from F] [--epochs E] [--seeds S] [--set JSON]`
 
 **What it does**: run a **paired probe** — candidate `T` (master or `N`)
 against a **cached control** (master at the same branch point, same seed), for
 `E` epochs starting from branch point `F`. Multi-seed is supported.
+
+**Pre-registration gates** (precheck refuses the probe otherwise):
+
+- `--hyp H#` must already exist in `hypotheses.json` — no tuning experiment
+  without a registered hypothesis that explains a measurement.
+- `--belief B#` (optional) must already exist in `beliefs.json` (registered
+  with `python3 belief.py new` BEFORE the probe). Recorded in the ledger.
 
 **Flags**:
 
@@ -679,10 +759,65 @@ Confirm result (seed 0 first, then seed 1 if grey zone):
 
 ---
 
+## The diagnostic cycle
+
+The agent does **not** go from hypothesis to experiment. Every cycle is
+**MEASURE → HYPOTHESISE → REGISTER → TEST → UPDATE**, enforced by the system
+prompt (`prompt.build_system_prompt()`) and gated by tooling:
+
+```
+MEASURE      split the problem, report a number for each part:
+               optimisation  — is training loss still falling at the end?
+                               gradient noise, top Hessian eigenvalue
+                               (analysis/grad_noise.py, analysis/hessian_spectrum.py)
+               bias          — accuracy on clean training data
+                               (curve_train_clean_acc, lab summary)
+               variance      — train-minus-val gap, per class too
+                               (lab summary, analysis/perclass_calibration.py)
+               noise         — spread across seeds (noise.json) and across
+                               halves of the validation set
+HYPOTHESISE  ≥ 2 competing explanations for the measurement; for each, a
+             measurement on which they predict different results. Theory
+             (bias-variance, flatness, PAC-Bayes) suggests hypotheses; it is
+             never evidence.
+REGISTER     BEFORE looking at the result:
+               lab hyp new "claim"                                  → H#
+               python3 belief.py new B# "claim" prior p_t p_f \
+                   metric ">" threshold --note "justification"      → B#
+             lab probe refuses an unregistered --hyp (precheck).
+TEST         lab probe ... --hyp H# --belief B#  (or a script that writes the
+             metric to a JSON file), then one result per seed:
+               python3 belief.py test B# SEED result.json
+UPDATE       only belief.py sets the status. Call something a fact only if it
+             is ESTABLISHED, and state the code version and settings it was
+             measured on (belief.py prints both; the agent copies them into
+             facts.md).
+```
+
+If the explanations cannot be separated, the agent says so instead of
+registering. If nothing is left to test within the rules, it writes `STOP`
+(the file `Runtime/lab/STOP`) with the open questions in `facts.md` /
+`NEXT.md`. See [belief.py](#beliefpy--the-pre-registered-belief-registry-a-script-not-a-lab-subcommand)
+for the registry's exact semantics.
+
+---
+
 ## The session model
 
 A **session** is one `src/harness.py` process. It runs until the deadline, the
-`STOP` file, or `ROUND_MAX_STALE` consecutive stale rounds.
+`STOP` file, `ROUND_MAX_STALE` consecutive stale rounds, or
+`NO_EXP_STOP_ROUNDS` consecutive rounds with **no new experiment**.
+
+**What "no new experiment" means**: a round produces no ledger record of kind
+`probe_started` / `probe` / `confirm` / `promote` (see `exp_mark()` in
+`src/claude_code.py`) and no training is active (`GPU_BUSY` alive). Doc-only
+rounds do **not** count as experiments — even though doc edits reset `stale`
+via `progress_mark()`, they increment the no-experiment counter. This guards
+the endless-loop failure mode: a session whose agent keeps rewriting
+`facts.md` / `NEXT.md` without launching anything would otherwise run to the
+deadline. Before stopping, the loop waits for any active training to finish
+(drain), so the `finally`-block `kill --all` never hits a running job. The stop
+is logged as a `no_exp_stop` ledger record. Test: `src/test_session_loop.py`.
 
 Inside a session, the harness runs **rounds**. Each round is one `claude-code`
 process invocation that produces one round of agent work (some number of
@@ -720,6 +855,7 @@ context — there's no reason to reset a productive conversation.
 | `ROUND_TOOLS` | 60 | max tool calls in one claude process |
 | `ROUND_WALL_S` | 3600 | max wall time of one claude process |
 | `ROUND_MAX_STALE` | 3 | stop after this many no-progress rounds in a row |
+| `NO_EXP_STOP_ROUNDS` | 3 | stop after this many consecutive rounds with no new experiment (doc-only rounds don't count) |
 | `SESSION_MAX_TURNS` | 200 | per-process cap in single-session mode |
 
 When a cap hits, the process is killed; the harness prints `[round stopped:
@@ -736,8 +872,11 @@ reached).
 3. FIX 4: maybe reset the conversation (see above).
 4. build_brief()          — "Round N (resuming), X h left. Start: lab status."
 5. run_claude()           — one process, --resume <sid> if warm.
-6. progress_mark() diff   — productive? push to GitHub if so. Reset stale counter.
-7. loop                   — until deadline / STOP / stale.
+6. progress_mark() diff   — productive? push to GitHub if so. Reset stale counter;
+                            update the no-experiment counter (an experiment ledger
+                            record or active training resets it).
+7. loop                   — until deadline / STOP / stale / no new experiment
+                            (drain active training first).
 ```
 
 ### What the agent sees
@@ -752,6 +891,12 @@ The agent's **entire** input per round is:
 
 Everything else is fetched by the agent via `lab` commands and file reads.
 
+The system prompt enforces the [diagnostic cycle](#the-diagnostic-cycle)
+(MEASURE → HYPOTHESISE → REGISTER → TEST → UPDATE); CLAUDE.md documents
+`belief.py` and the `analysis/` diagnostic scripts. The cycle is gated by
+tooling, not just words: `lab probe` refuses an unregistered `--hyp`, and
+only `belief.py` writes belief status.
+
 ---
 
 ## Persistence across sessions
@@ -765,7 +910,8 @@ pulls, and the harness sees the restored state and skips expensive work.
 | Category | Files | Size | Why it matters |
 |---|---|---|---|
 | Knowledge | `facts.md`, `memory.md`, `NEXT.md`, `CODE_MAP.md`, `CLAUDE.md` | ~10 KB | "What did I learn / what's next" |
-| Ledger | `Runtime/agent_state/ledger.jsonl`, `hypotheses.json` | ~50 KB × rounds | "What was tried, what was decided" |
+| Ledger | `Runtime/agent_state/ledger.jsonl`, `hypotheses.json`, `beliefs.json` | ~50 KB × rounds | "What was tried, what was decided, what was pre-registered" |
+| Diagnostics | `Runtime/lab/analysis/*.py`, `Runtime/agent_state/analysis/*.json` | ~50 KB | The MEASURE step: scripts + their output, reusable across sessions |
 | Noise | `Runtime/agent_state/noise.json` | ~5 KB | "What counts as real" |
 | Baseline | `Runtime/lab/master/run/{metrics.json, dynamics.jsonl, state.pt, ckpt_ep20.pt, ckpt_ep30.pt}` | ~135 MB **one-time** | Skip 24-min baseline retrain; enables `--from 20/30` |
 | Master code | `Runtime/lab/master/{config,model,engine,data,train,analyze}.py` | ~50 KB | The current best recipe |
@@ -815,7 +961,7 @@ preserved.
 
 ### The conversation resume
 
-`claude.py` builds:
+`claude_code.py` builds:
 
 ```python
 claude-qwen --resume <sid> -p "<brief>" --settings <settings.json>
@@ -869,6 +1015,7 @@ Everything else in `config.py` is editable per experiment.
 | `ROUND_TOOLS` | 60 | max tool calls per round |
 | `ROUND_WALL_S` | 3600 | max wall seconds per round |
 | `ROUND_MAX_STALE` | 3 | stop after N no-progress rounds |
+| `NO_EXP_STOP_ROUNDS` | 3 | stop after N consecutive rounds with no new experiment |
 | `SESSION_MAX_TURNS` | 200 | per-process cap in single-session mode |
 | `CTX_RESET_THRESHOLD` | 200_000 | reset conversation above this context |
 
@@ -888,7 +1035,7 @@ Everything else in `config.py` is editable per experiment.
 | `LLAMA_REF` | `77d428c` | pinned llama.cpp commit |
 | `SKIP_HARNESS` | 0 | `1` → setup only, don't `exec harness.py` |
 
-### `src/claude.py` — CLI flags passed to claude-code
+### `src/claude_code.py` — CLI flags passed to claude-code
 
 - `--resume <sid>` — warm conversation (when `session.json` exists)
 - `-p <brief>` — per-round user message
@@ -943,6 +1090,8 @@ never need to grep the code to answer "what's this?".
 | `NEXT.md` | agent | agent, `lab status` | ✅ pushed |
 | `CODE_MAP.md` | `ensure_master` | agent | ✅ pushed |
 | `CLAUDE.md` | `main()` (from `prompt.build_manual()`) | claude-code (auto-loaded) | ✅ pushed |
+| `belief.py` | `ensure_belief_script()` (copy of `src/belief.py`) | agent (`python3 belief.py`) | ❌ (regenerated from src each start) |
+| `analysis/*.py` | agent | agent (MEASURE step), `lab summary` | ✅ pushed |
 | `agent_state` | symlink → `Runtime/agent_state` | — | ✅ pushed (as symlink) |
 | `master/` | `ensure_master` (first time), `promote` | probes/controls/agent | ✅ pushed (curated) |
 | `exp_N/` | `lab new N` + agent edits | probes, confirms, agent | ✅ pushed (code + WHY + metrics only) |
@@ -955,8 +1104,9 @@ never need to grep the code to answer "what's this?".
 
 | File | Written by | Purpose | Survives? |
 |---|---|---|---|
-| `ledger.jsonl` | every `lab` command | Append-only event log | ✅ |
+| `ledger.jsonl` | every `lab` command (+ `belief.py`) | Append-only event log | ✅ |
 | `hypotheses.json` | `lab hyp new` / `lab hyp set` | Hypothesis registry | ✅ |
+| `beliefs.json` | `belief.py new` / `belief.py test` | Pre-registered belief registry (priors, criteria, posteriors, status) | ✅ |
 | `noise.json` | `lab noise` | The noise floor | ✅ |
 | `deadline.json` | `main()` | Session deadline | ✅ |
 | `harness.json` | `reset_if_harness_changed` | Harness version stamp | ✅ |
@@ -1128,7 +1278,8 @@ automatically if `GITHUB_TOKEN` is set).
 ### `reset_if_harness_changed` wiped baseline after a small edit
 
 Expected. Any change to `HARNESS_FILES` (`harness.py`, `utils.py`,
-`prompt.py`, `profiler.py`, `claude.py`, `tools.py`, `sync.py`, `promote.py`)
+`prompt.py`, `profiler.py`, `claude_code.py`, `qwen_engine.py`, `bootstrap.py`,
+`tools.py`, `sync.py`, `promote.py`, `belief.py`, `setup_claude_qwen.sh`)
 changes the hash. To avoid: batch harness edits between runs; do not edit
 during a run.
 

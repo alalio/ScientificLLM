@@ -39,6 +39,7 @@ LLAMA_SPEC = STATE / "llama.json"
 NOISE_FILE = STATE / "noise.json"
 LEDGER = STATE / "ledger.jsonl"
 HYP = STATE / "hypotheses.json"
+BELIEFS = STATE / "beliefs.json"          # pre-registered beliefs (src/belief.py)
 FACTS = ROOT / "facts.md"
 NEXT = ROOT / "NEXT.md"
 CODE_MAP = ROOT / "CODE_MAP.md"
@@ -60,6 +61,7 @@ HARNESS_FILES = (
     "tools.py",
     "sync.py",
     "promote.py",
+    "belief.py",
     "setup_claude_qwen.sh",
 )
 
@@ -104,6 +106,12 @@ ROUND_TURNS = 150
 ROUND_TOOLS = 60
 ROUND_WALL_S = 3600
 ROUND_MAX_STALE = 3
+# Stop the session after this many consecutive rounds with NO new experiment.
+# An "experiment" = a ledger record of kind probe_started / probe / confirm /
+# promote, or training activity (GPU_BUSY alive). Doc-only rounds (facts.md /
+# NEXT.md / memory.md edits) do NOT count, even though they reset `stale` via
+# progress_mark() — that is exactly the endless-loop failure this fixes.
+NO_EXP_STOP_ROUNDS = 3
 SESSION_MAX_TURNS = 200
 # FIX 4 — only reset a productive conversation near the window (76% of 256k).
 CTX_RESET_THRESHOLD = 200_000

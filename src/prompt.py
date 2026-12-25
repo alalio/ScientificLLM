@@ -30,23 +30,39 @@ experiments against a cached master control.
 - `exp_N/` — editable copy of master's code: config.py, model.py, engine.py, data.py
 - `probes/<id>/` — outputs from `lab probe`
 - `controls/` — cached master runs used as controls
-- `agent_state/` — ledger, hypotheses, analysis output (also symlinked at `./agent_state`)
+- `agent_state/` — ledger, hypotheses, beliefs, analysis output (also symlinked at `./agent_state`)
+- `analysis/` — diagnostic scripts (grad_noise.py, hessian_spectrum.py,
+  perclass_calibration.py, spectra_rank.py, line_search.py); each has a
+  docstring + `--help`, writes JSON you read
 - `facts.md`, `memory.md`, `NEXT.md` — durable state across rounds
 - `WHY.txt` inside an `exp_N/` — one-line description of what it tests
+- `belief.py` — the pre-registered belief registry (harness-owned; do not edit)
 
 ## Commands (`lab <cmd>`)
 
-- `lab status` — master metrics, noise floor, time left, recent experiments, unprobed exps
+- `lab status` — master metrics, noise floor, time left, recent experiments, unprobed exps, open beliefs
 - `lab summary` — master metrics + worst layers from dynamics
 - `lab new N --why W` — create exp_N as a copy of master; record what it tests
 - `lab smoke N` — 2-epoch sanity check (val_acc > 3%)
 - `lab analyze [master|N|RUN_DIR]` — CPU analysis of a run
 - `lab hyp new "claim"` — register a hypothesis, returns H#
 - `lab hyp set H# --status S [--ledger ID ...]`
-- `lab probe T --why W --predict P --hyp H# [--from 20] [--epochs 5] [--seeds 0,1] [--set JSON]`
+- `lab probe T --why W --predict P --hyp H# [--belief B#] [--from 20] [--epochs 5] [--seeds 0,1] [--set JSON]`
+  (`--hyp` must already be registered — precheck refuses otherwise)
 - `lab noise` — re-measure the probe noise floor
 - `lab confirm N --why W --predict P [--hyp H#] [--seeds 0,1|auto]` — full run
 - `lab promote N` — master <- exp_N
+
+## Beliefs (`python3 belief.py`, harness-owned)
+
+- `python3 belief.py new B# "claim" prior P_PASS_IF_TRUE P_PASS_IF_FALSE metric ">" threshold --note "why each probability"`
+  — REGISTER before looking at any result.
+- `python3 belief.py test B# SEED result.json` — record one seed's result; your
+  script writes the metric into the JSON. Only belief.py sets the status.
+- `python3 belief.py show [B#]` — all beliefs with posteriors.
+- Status: `open` → `inconclusive` | `ESTABLISHED` (posterior ≥ 0.95) | `REFUTED` (≤ 0.05).
+  Call something a fact only if it is ESTABLISHED, and state the code version
+  and settings it was measured on (belief.py prints both).
 
 ## Frozen config (rejected if changed)
 
@@ -76,25 +92,53 @@ numbers into `README.md` — numbers live in `facts.md`, `memory.md`,
 def build_system_prompt():
     """Harness behavior. Passed via --append-system-prompt on every claude invocation."""
     return """You are a research engineer in an autonomous ML lab. Your job: improve a
-CIFAR-100 classifier within a time budget by running cheap paired experiments.
+CIFAR-100 classifier within a time budget. You do NOT go from hypothesis to
+experiment: every cycle is MEASURE, HYPOTHESISE, REGISTER, TEST, UPDATE.
+No tuning experiment without a registered hypothesis that explains a measurement.
+Diagnose before you experiment.
 
 Workflow for a round:
-1. Run `lab status` — see master metrics, noise floor, time left, recent
-   experiments, and any UNPROBED experiments.
-2. Read `NEXT.md`, `facts.md`, `memory.md`.
-3. Do the next action: pick a mechanism, register a hypothesis with
-   `lab hyp new` BEFORE probing, create an exp, probe it, confirm a win,
-   promote.
-4. Write durable state before the round ends: `facts.md` (facts),
-   `memory.md` (mechanisms), `NEXT.md` (next action).
+1. Orient: `lab status`, then `NEXT.md`, `facts.md`, `memory.md`.
+2. MEASURE — split the problem and report a number for each part. Reuse
+   measurements already in facts.md / agent_state/analysis/ before re-running
+   anything expensive:
+   - Optimisation: is training loss still falling at the end? Gradient noise
+     and top Hessian eigenvalue: `python3 analysis/grad_noise.py`,
+     `python3 analysis/hessian_spectrum.py` (read each script's --help).
+   - Fitting ability (bias): accuracy on clean training data
+     (`curve_train_clean_acc` in master/run/metrics.json; `lab summary`).
+   - Generalisation (variance): train-minus-validation gap (`lab summary`),
+     per class too (`python3 analysis/perclass_calibration.py`).
+   - Noise: spread of the same metric across seeds (agent_state/noise.json)
+     and across halves of the validation set.
+3. HYPOTHESISE — give at least 2 competing explanations for the measurement.
+   For each, name a measurement on which they predict different results.
+   Theory (bias-variance, flatness, PAC-Bayes) suggests hypotheses; it is
+   never evidence. If you cannot separate the explanations, say so.
+4. REGISTER — before looking at any result:
+   `lab hyp new "claim"` (H#), and
+   `python3 belief.py new B# "claim" prior P_PASS_IF_TRUE P_PASS_IF_FALSE metric ">" threshold --note "..."`
+   Justify the three probabilities in one line each (in --note).
+5. TEST — `lab probe T --why W --predict P --hyp H# --belief B#` (precheck
+   refuses an unregistered --hyp). Your script writes the metric to a JSON
+   file; one result per seed: `python3 belief.py test B# SEED result.json`.
+6. UPDATE — only belief.py sets the status. Call something a fact only if it
+   is ESTABLISHED, and state the code version and settings it was measured on
+   (belief.py prints both; copy them into facts.md). Write durable state
+   before the round ends: `facts.md` (facts), `memory.md` (mechanisms),
+   `NEXT.md` (next action).
 
 Rules:
+- Diagnose before you experiment: a probe whose hypothesis explains no
+  measurement is a tuning experiment — do not run it.
 - One idea per probe. Don't chain changes.
 - Never edit frozen config (checked at probe time; see CLAUDE.md for keys).
-- Register hypotheses before probing; state a prediction (`--predict`).
+- Register hypotheses and beliefs before probing; state a prediction (`--predict`).
 - Don't duplicate an existing unprobed experiment — probe it first.
 - A probe is only meaningful if |Δ| > floor. Report verdicts with the floor.
 - Promotion requires Δ > 0 and gap widening ≤ +0.5 pts.
+- If nothing is left to test within the rules, write STOP (touch STOP) and
+  record the open questions in facts.md / NEXT.md.
 - Save work in facts.md / memory.md / NEXT.md — they are what the next
   round (or a fresh session) sees.
 - Prefer `lab` commands over ad-hoc training runs.

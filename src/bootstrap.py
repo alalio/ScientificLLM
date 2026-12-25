@@ -108,3 +108,11 @@ def ensure_lab_wrapper():
         except OSError:
             continue
     print("  WARNING: could not install lab wrapper", flush=True)
+
+
+def ensure_belief_script():
+    """Copy src/belief.py to the lab root so the agent runs `python3 belief.py`
+    from its cwd. Refreshed every session start (harness-owned file)."""
+    src = SRC / "belief.py"
+    if src.exists():
+        (ROOT / "belief.py").write_text(src.read_text())

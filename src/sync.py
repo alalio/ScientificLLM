@@ -45,6 +45,7 @@ INCLUDE_FILES = [
     # --- agent state
     "Runtime/agent_state/ledger.jsonl",
     "Runtime/agent_state/hypotheses.json",
+    "Runtime/agent_state/beliefs.json",
     "Runtime/agent_state/noise.json",
     "Runtime/agent_state/deadline.json",
     "Runtime/agent_state/harness.json",
@@ -72,6 +73,9 @@ INCLUDE_GLOBS = [
     "Runtime/lab/controls/*/CODE_HASH",
     "Runtime/lab/noise/*/metrics.json",
     "Runtime/lab/noise/*/CODE_HASH",
+    # diagnostic scripts (the MEASURE step of the cycle) + their JSON output
+    "Runtime/lab/analysis/*.py",
+    "Runtime/agent_state/analysis/*.json",
     # THE CONVERSATION — what `claude-code --resume <sid>` reads
     "Runtime/claude-qwen/claude-config/projects/**/*",
     # Autohar aditional metadata
