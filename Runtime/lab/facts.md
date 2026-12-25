@@ -8,7 +8,7 @@
 - Older master (LR 1e-3, no clip): 66.95, gap 11.19 — archived history/1221-181743
 
 ## Active runs
-- NONE. Session 2 R11 health check: master INTACT (68.56, code 9916ca44817c, 3.74M params, artifacts under
+- NONE. Session 2 R12 health check: master INTACT (68.56, code 9916ca44817c, 3.74M params, artifacts under
   master/run/), GPUs idle for training (llama-server only), no stray runs, 0 open hypotheses. Capacity
   closed BOTH ways; model at its capacity/schedule ceiling — see NEXT.md (CONSOLIDATE: every lever
   tested or exhausted; no remaining lever has a genuine mechanism). Do NOT fire more experiments.
