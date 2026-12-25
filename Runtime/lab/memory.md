@@ -711,3 +711,10 @@
 - Master INTACT (68.56, code 9916ca44817c, artifacts under master/run/), GPUs idle for training
   (llama-server only), no stray processes, 0 open hypotheses. Operator decision still pending (STOP,
   or authorize relaxing a frozen constraint — EPOCHS is the only material-gain option; plan in NEXT.md).
+
+## Session 2, Round 5: health check only — unchanged from S2R1-R4; no experiment fired; LAB DONE stands
+- Master INTACT (68.56, code 9916ca44817c, artifacts state.pt/metrics.json/CODE_HASH/dynamics.jsonl
+  under master/run/), GPUs hold only llama-server (no train.py/lab processes), ledger consistent
+  (H1-H13: 2 confirmed, 11 refuted, 0 open). No lever fired; master 68.56 is FINAL pending the
+  operator decision (STOP, or authorize relaxing a frozen constraint — EPOCHS is the only
+  material-gain option, needs control re-basing; plan in NEXT.md).
