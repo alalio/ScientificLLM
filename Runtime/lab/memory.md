@@ -701,3 +701,8 @@
 - Master INTACT (68.56, code 9916ca44817c, artifacts under master/run/), GPUs idle for training
   (llama-server only), no stray processes, 0 open hypotheses. Operator decision still pending (STOP,
   or authorize relaxing a frozen constraint — EPOCHS is the only material-gain option; plan in NEXT.md).
+
+## Session 2, Round 3: health check only — unchanged from S2R1-R2; no experiment fired; LAB DONE stands
+- Master INTACT (68.56, code 9916ca44817c, artifacts under master/run/), GPUs idle for training
+  (llama-server only), no stray processes, 0 open hypotheses. Operator decision still pending (STOP,
+  or authorize relaxing a frozen constraint — EPOCHS is the only material-gain option; plan in NEXT.md).
