@@ -512,6 +512,14 @@ def summarize(rec):
     if k == "new":
         w = rec.get("why", "")
         return f"new exp_{rec.get('target')} code {rec.get('code_hash')}" + (f" | {w[:80]}" if w else "")
+    if k == "belief_new":
+        return (f"belief {rec.get('id')} REGISTERED (before result): "
+                f"{rec.get('claim', '')[:80]} [{rec.get('criterion')}] "
+                f"priors {rec.get('prior')}")
+    if k == "belief_test":
+        return (f"belief {rec.get('id')} seed {rec.get('seed')}: {rec.get('value')} "
+                f"{'PASS' if rec.get('pass') else 'fail'} -> {rec.get('status')} "
+                f"(posterior {rec.get('posterior')}) {rec.get('code_version', '')}")
     return json.dumps(rec)[:160]
 
 
@@ -560,7 +568,7 @@ def cmd_status(argv):
           f"@ep{m.get('best_epoch')} | train-val gap {'n/a' if g is None else f'{g:.2f}'} pts "
           f"(last 3 ep) | code {code_hash(MASTER)}")
     # FIX 2 — absolute paths so the agent stops guessing relative locations.
-    print(f"state: {STATE} | ledger: {LEDGER} | hypotheses: {HYP}")
+    print(f"state: {STATE} | ledger: {LEDGER} | hypotheses: {HYP} | beliefs: {BELIEFS}")
     print(f"noise: probe floor ±{n.get('floor')} pts (branch {n.get('from')}, {n.get('epochs')} epochs, "
           f"paired rms {n.get('paired_rms')} over {n.get('n_samples')}); "
           f"full-run seed Δ {n.get('full_run_seed_delta')}; "

@@ -6,7 +6,7 @@ from pathlib import Path
 from utils import (
     W, REPO, SRC, MASTER, MASTER_SRC, ROOT, STATE, RUNTIME,
     LEDGER, HYP, NOISE_FILE, FACTS, NEXT, CODE_MAP, HARNESS_STAMP,
-    SEALED, SLOTS, GPU_BUSY, EDITABLE, EPOCHS, TRAIN_GPUS,
+    SEALED, SLOTS, GPU_BUSY, EDITABLE, EPOCHS, TRAIN_GPUS, MEMORY_DIGEST,
     ledger, read_json, gen_code_map, restore_owned, harness_hash, seal_existing,
     noise_floor, training_active,
 )
@@ -81,7 +81,8 @@ def ensure_noise():
 
 
 def init_memory():
-    """Seed facts.md (autohar's MEMORY.md), memory.md (append-only log), NEXT.md."""
+    """Seed facts.md (autohar's MEMORY.md), memory.md (append-only log), NEXT.md,
+    and the MEMORY_DIGEST.md placeholder (rewritten by the session-start ritual)."""
     from prompt import build_qwen_memory_seed
     f = FACTS
     if not f.exists():
@@ -92,6 +93,12 @@ def init_memory():
     n = ROOT / "NEXT.md"
     if not n.exists():
         n.write_text("# Next action\n(update each round)\n")
+    if not MEMORY_DIGEST.exists():
+        MEMORY_DIGEST.write_text(
+            "# Memory digest — memory.md compressed at session start\n"
+            "(placeholder; the first fresh conversation rewrites it: read the\n"
+            "whole memory.md, compress it here, then read the other relevant\n"
+            "data before starting work)\n")
 
 
 def ensure_lab_wrapper():

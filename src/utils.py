@@ -43,6 +43,13 @@ BELIEFS = STATE / "beliefs.json"          # pre-registered beliefs (src/belief.p
 FACTS = ROOT / "facts.md"
 NEXT = ROOT / "NEXT.md"
 CODE_MAP = ROOT / "CODE_MAP.md"
+# Session-start ritual: on a fresh conversation the agent reads the WHOLE
+# memory.md and compresses it into MEMORY_DIGEST.md (hard cap below), then
+# reads the digest + facts/NEXT/status/beliefs before starting work. The
+# digest is the agent's knowledge of past experiments — what it uses to
+# shape the next hypothesis.
+MEMORY_DIGEST = ROOT / "MEMORY_DIGEST.md"
+MEMORY_DIGEST_LINES = int(os.environ.get("MEMORY_DIGEST_LINES", "300"))
 HARNESS_STAMP = STATE / "harness.json"
 GPU_BUSY = STATE / "GPU_BUSY"
 SEALED = STATE / ".sealed"

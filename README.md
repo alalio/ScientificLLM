@@ -52,9 +52,11 @@ already in `Runtime/`), and loops rounds until the deadline.
 [diagnostic cycle](#the-diagnostic-cycle): MEASURE (diagnose with numbers),
 HYPOTHESISE (≥ 2 competing explanations), REGISTER (`lab hyp new` +
 `python3 belief.py new`, before any result), TEST (one paired probe), UPDATE
-(only `belief.py` sets status; facts.md / memory.md / NEXT.md). It
-communicates with the world only via `lab <subcommand>` — see
-[Command reference](#command-reference-lab).
+(only `belief.py` sets status; facts.md / memory.md / NEXT.md). On a **fresh
+conversation** it first runs the memory-digest ritual: read the whole
+`memory.md`, compress it into `MEMORY_DIGEST.md` (≤ 300 lines), then read the
+digest + the other relevant data before work. It communicates with the world
+only via `lab <subcommand>` — see [Command reference](#command-reference-lab).
 
 ---
 
@@ -227,6 +229,7 @@ ScientificLLM/                          ← the git repo
     │   ├── noise/f<from>_e<epochs>_s<seed>/            ← noise-measurement runs
     │   ├── facts.md                    ← accumulated facts (F1, F2, …)
     │   ├── memory.md                   ← mechanisms + ruled out
+    │   ├── MEMORY_DIGEST.md            ← memory.md compressed (≤300 lines), written at session start
     │   ├── NEXT.md                     ← next action for the next round
     │   ├── CODE_MAP.md                 ← generated symbol map
     │   ├── CLAUDE.md                   ← the manual (written at harness start)
@@ -392,22 +395,25 @@ is implemented in `src/tools.py` and dispatched through `tools.COMMANDS`.
 ### `lab status`
 
 **What it does**: print master metrics, noise floor, time left, recent
-experiments, open hypotheses, and any **unprobed experiments**. The agent runs
-this first in every round.
+experiments, open hypotheses, open beliefs, and any **unprobed experiments**.
+The agent runs this first in every round.
 
 **What it prints** (abridged):
 
 ```
 master: final_val_acc 65.5 | best 66.73 @ep39 | train-val gap 10.78 pts
         (last 3 ep) | code a1384d28f8ae
-state: /kaggle/working/ScientificLLM/Runtime/agent_state
-ledger: /kaggle/working/ScientificLLM/Runtime/agent_state/ledger.jsonl
+state: /kaggle/working/ScientificLLM/Runtime/agent_state | ledger: .../ledger.jsonl
+       | hypotheses: .../hypotheses.json | beliefs: .../beliefs.json
 noise: probe floor ±1.22 pts (branch 20, 5 epochs, paired rms 0.611 over 6)
        full-run seed Δ 0.14; promotion threshold 0.6; gap may widen at most +0.5
 time left: 10.84 h
+beliefs: 2 open, 1 ESTABLISHED, 1 REFUTED (python3 belief.py show)
+  B3: the ep40 plateau is a noise floor, not a capacity limit [d_val_acc_last3 > 0.6]
 UNPROBED experiments (differ from master, never probed): [exp_2]
   exp_2: random erasing H5
 recent experiments:
+  belief B1 REGISTERED (before result): ... [d_val_acc_last3 > 0.6] priors {...}
   probe 1219-185815 master {...} from 0+10: Δ 0.38 Δgap -0.11 [within noise] ...
   new exp_1 code a1384d28f8ae | PARTITION_SIZES [8,4,4,4]
 NEXT.md says: ...
@@ -415,11 +421,13 @@ NEXT.md says: ...
 
 **What the agent uses it for**: orientation at the start of every round. The
 `UNPROBED` line (FIX 3) prevents the agent from re-creating an experiment that
-already exists but was never probed.
+already exists but was never probed. The `beliefs:` block shows what is
+registered and what is already `ESTABLISHED` (a fact) before the agent
+registers anything new.
 
-**Absolute paths** (FIX 2): the `state:` / `ledger:` lines tell the agent the
-exact paths, so `agent_state/ledger.jsonl` (via the symlink) *and* the full
-path both work.
+**Absolute paths** (FIX 2): the `state:` line tells the agent the exact paths
+(ledger, hypotheses, beliefs), so `agent_state/ledger.jsonl` (via the symlink)
+*and* the full path both work.
 
 ---
 
@@ -871,6 +879,8 @@ reached).
                             by a kill (the candidate metrics exist on disk).
 3. FIX 4: maybe reset the conversation (see above).
 4. build_brief()          — "Round N (resuming), X h left. Start: lab status."
+                            (fresh conversation: prefixed with the memory-digest
+                            ritual — read memory.md → MEMORY_DIGEST.md → orient)
 5. run_claude()           — one process, --resume <sid> if warm.
 6. progress_mark() diff   — productive? push to GitHub if so. Reset stale counter;
                             update the no-experiment counter (an experiment ledger
@@ -897,6 +907,12 @@ The system prompt enforces the [diagnostic cycle](#the-diagnostic-cycle)
 tooling, not just words: `lab probe` refuses an unregistered `--hyp`, and
 only `belief.py` writes belief status.
 
+On a **fresh conversation** the brief also opens with the memory-digest
+ritual: read the whole `memory.md`, compress it into `MEMORY_DIGEST.md`
+(≤ `MEMORY_DIGEST_LINES`, default 300), then read the digest + `facts.md` +
+`NEXT.md` + `lab status` before starting work — the digest is the agent's
+knowledge of past experiments, used to shape the next hypothesis.
+
 ---
 
 ## Persistence across sessions
@@ -909,7 +925,7 @@ pulls, and the harness sees the restored state and skips expensive work.
 
 | Category | Files | Size | Why it matters |
 |---|---|---|---|
-| Knowledge | `facts.md`, `memory.md`, `NEXT.md`, `CODE_MAP.md`, `CLAUDE.md` | ~10 KB | "What did I learn / what's next" |
+| Knowledge | `facts.md`, `memory.md`, `MEMORY_DIGEST.md`, `NEXT.md`, `CODE_MAP.md`, `CLAUDE.md` | ~10 KB | "What did I learn / what's next" |
 | Ledger | `Runtime/agent_state/ledger.jsonl`, `hypotheses.json`, `beliefs.json` | ~50 KB × rounds | "What was tried, what was decided, what was pre-registered" |
 | Diagnostics | `Runtime/lab/analysis/*.py`, `Runtime/agent_state/analysis/*.json` | ~50 KB | The MEASURE step: scripts + their output, reusable across sessions |
 | Noise | `Runtime/agent_state/noise.json` | ~5 KB | "What counts as real" |
@@ -1018,6 +1034,7 @@ Everything else in `config.py` is editable per experiment.
 | `NO_EXP_STOP_ROUNDS` | 3 | stop after N consecutive rounds with no new experiment |
 | `SESSION_MAX_TURNS` | 200 | per-process cap in single-session mode |
 | `CTX_RESET_THRESHOLD` | 200_000 | reset conversation above this context |
+| `MEMORY_DIGEST_LINES` | 300 (env `MEMORY_DIGEST_LINES`) | hard cap on the session-start memory digest (`MEMORY_DIGEST.md`) |
 
 ### `src/setup_claude_qwen.sh` — model / server env vars
 
@@ -1087,6 +1104,7 @@ never need to grep the code to answer "what's this?".
 |---|---|---|---|
 | `facts.md` | agent | agent (start of round), `lab status` | ✅ pushed |
 | `memory.md` | agent | agent | ✅ pushed |
+| `MEMORY_DIGEST.md` | agent (session-start ritual: compress `memory.md` here) | agent (fresh conversations) | ✅ pushed |
 | `NEXT.md` | agent | agent, `lab status` | ✅ pushed |
 | `CODE_MAP.md` | `ensure_master` | agent | ✅ pushed |
 | `CLAUDE.md` | `main()` (from `prompt.build_manual()`) | claude-code (auto-loaded) | ✅ pushed |

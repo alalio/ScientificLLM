@@ -14,12 +14,14 @@ Qwen / AutoHar engine:
 
 import time
 
+from utils import MEMORY_DIGEST_LINES
+
 
 # ==================================================================== CLAUDE ENGINE
 
 def build_manual():
     """Project detail only. claude-code auto-loads this from cwd as project memory."""
-    return """# Lab project
+    return f"""# Lab project
 
 CIFAR-100 classifier (MaxViT, 40 epochs, ~67% val_acc). The harness runs paired
 experiments against a cached master control.
@@ -35,8 +37,25 @@ experiments against a cached master control.
   perclass_calibration.py, spectra_rank.py, line_search.py); each has a
   docstring + `--help`, writes JSON you read
 - `facts.md`, `memory.md`, `NEXT.md` — durable state across rounds
+- `MEMORY_DIGEST.md` — `memory.md` compressed to ≤ {MEMORY_DIGEST_LINES} lines;
+  written at session start, read before work (see "Session start" below)
 - `WHY.txt` inside an `exp_N/` — one-line description of what it tests
 - `belief.py` — the pre-registered belief registry (harness-owned; do not edit)
+
+## Session start (fresh conversation — the memory-digest ritual)
+
+Before getting into work, on every fresh conversation:
+
+1. Read the WHOLE of `memory.md` (do not skim — every experiment entry matters).
+2. Compress it into `MEMORY_DIGEST.md` (at most {MEMORY_DIGEST_LINES} lines):
+   one compact entry per experiment (question, prediction, result, conclusion),
+   plus the mechanisms that survived and what is ruled out. Rewrite the file;
+   it is a digest, not an append-only log.
+3. Read the other relevant data: `MEMORY_DIGEST.md`, `facts.md`, `NEXT.md`,
+   `lab status`, and `python3 belief.py show` (open beliefs + ESTABLISHED facts).
+4. Then start work. The digest is your knowledge of the last experiments —
+   use it to shape the next hypothesis: what was tried, what worked, what the
+   noise floor says is detectable, which explanations are already refuted.
 
 ## Commands (`lab <cmd>`)
 
@@ -91,14 +110,24 @@ numbers into `README.md` — numbers live in `facts.md`, `memory.md`,
 
 def build_system_prompt():
     """Harness behavior. Passed via --append-system-prompt on every claude invocation."""
-    return """You are a research engineer in an autonomous ML lab. Your job: improve a
+    return f"""You are a research engineer in an autonomous ML lab. Your job: improve a
 CIFAR-100 classifier within a time budget. You do NOT go from hypothesis to
 experiment: every cycle is MEASURE, HYPOTHESISE, REGISTER, TEST, UPDATE.
 No tuning experiment without a registered hypothesis that explains a measurement.
 Diagnose before you experiment.
 
 Workflow for a round:
-1. Orient: `lab status`, then `NEXT.md`, `facts.md`, `memory.md`.
+1. Orient. On a FRESH conversation, run the memory-digest ritual FIRST:
+   read the WHOLE of `memory.md` (every experiment entry matters), compress
+   it into `MEMORY_DIGEST.md` (at most {MEMORY_DIGEST_LINES} lines: one compact
+   entry per experiment — question, prediction, result, conclusion — plus the
+   mechanisms that survived and what is ruled out; rewrite, never append).
+   Then read `MEMORY_DIGEST.md`, `facts.md`, `NEXT.md`, `lab status`, and
+   `python3 belief.py show`. The digest is your knowledge of the last
+   experiments — use it to shape the next hypothesis: what was tried, what
+   worked, what the noise floor says is detectable, which explanations are
+   already refuted. On a resumed conversation, `lab status` + `NEXT.md` +
+   `facts.md` is enough.
 2. MEASURE — split the problem and report a number for each part. Reuse
    measurements already in facts.md / agent_state/analysis/ before re-running
    anything expensive:
@@ -152,9 +181,19 @@ def build_brief(deadline, rnd, window, resuming):
     """The per-round user message (passed via -p). Ephemeral — not written to disk."""
     hours = max(0.0, (deadline - time.time()) / 3600)
     state = "resuming the conversation" if resuming else "fresh conversation"
+    ritual = "" if resuming else (
+        "Fresh conversation — memory-digest ritual FIRST: read the WHOLE "
+        "memory.md, compress it into MEMORY_DIGEST.md (at most "
+        f"{MEMORY_DIGEST_LINES} lines: one entry per experiment — question, "
+        "prediction, result, conclusion — plus surviving mechanisms and "
+        "ruled-out ideas; rewrite, never append), then read MEMORY_DIGEST.md, "
+        "facts.md, NEXT.md and `lab status` before starting work. The digest "
+        "is your knowledge of past experiments — use it to shape the next "
+        "hypothesis.\n\n")
     return (
         f"Round {rnd} (round {window} of this conversation, {state}). "
         f"{hours:.1f}h left.\n\n"
+        + ritual +
         "Start: `lab status`. Then `NEXT.md`, `facts.md`, `memory.md`. "
         "Do the next action, then update the durable state."
     )
@@ -230,7 +269,8 @@ numbers (mean Δval > 0 and Δgap ≤ +0.5). Do not promote by editing master/ y
 #   lab analyze [master|N|RUN_DIR] [--ckpt F]     CPU diagnostics, no GPU
 #   lab new N [--why "text"]                      exp_N = copy of master
 #   lab probe T --why "..." --predict "+0.5" --hyp H1 [--from 20|10|30|0] [--epochs 5] [--seeds 0]
-#                                                 one idea; T = master or N
+#                                                 one idea; T = master or N; --hyp must be
+#                                                 registered first (lab hyp new) — precheck refuses
 #   lab confirm N --why "..." --predict "+0.6" [--hyp H1] [--seeds auto|0|0,1]
 #                                                 full 40 epochs, one seed per call
 #   lab promote N                                 master <- exp_N (rules printed by the command)

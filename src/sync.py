@@ -26,6 +26,7 @@ INCLUDE_FILES = [
     # --- durable metadata
     "Runtime/lab/facts.md",
     "Runtime/lab/memory.md",
+    "Runtime/lab/MEMORY_DIGEST.md",
     "Runtime/lab/NEXT.md",
     "Runtime/lab/CODE_MAP.md",
     "Runtime/lab/CLAUDE.md",
