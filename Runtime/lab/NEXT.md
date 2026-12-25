@@ -1,5 +1,19 @@
 # Next action
 
+## Session 4, Round 1 — memory-digest ritual done; STOP RE-EVALUATED and RE-WRITTEN; nothing fired.
+New session-start ritual (CLAUDE.md): read all of memory.md, compress to MEMORY_DIGEST.md (≤300
+lines), then read the rest. DONE: MEMORY_DIGEST.md rewritten (133 lines — one compact entry per
+experiment exp_1-16, audit rounds 21-26, surviving mechanisms, ruled-out list, measurement facts).
+The harness REMOVED the Session-3 STOP file at this session's start; re-evaluated from scratch:
+condition "nothing left to test within the rules" STILL MET (search space closed at 5+ evidence
+levels; every non-frozen knob tested-closed or code-verified-null; belief registry empty; the
+analysis/ scripts referenced in CLAUDE.md/README still DO NOT EXIST on disk — no new measurement
+axis). STOP re-touched at lab root. Health: master INTACT (68.56, code 9916ca44817c, artifacts
+under master/run/), GPUs llama-server only, no stray processes, 0 open hypotheses.
+Open questions: UNCHANGED — see the Session 3 section below (operator decision STOP vs EPOCHS
+relaxation; missing analysis scripts; EMA/SWA blocked; stale UNPROBED list). Do NOT fire, do NOT
+re-audit.
+
 ## Session 3, Round 1 — STOP WRITTEN (rule-based exit); open questions recorded below.
 The new session rules say: "If nothing is left to test within the rules, write STOP (touch STOP) and
 record the open questions in facts.md / NEXT.md." That condition is MET: the search space was closed

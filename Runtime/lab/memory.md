@@ -831,3 +831,15 @@
 - Noted: the analysis/ scripts referenced in CLAUDE.md/README do NOT exist on disk (docs ahead of
   implementation) — no new measurement axis available. Open questions recorded at NEXT.md top
   (operator decision STOP vs EPOCHS relaxation; missing scripts; EMA/SWA blocked; stale UNPROBED list).
+
+## Session 4, Round 1: memory-digest ritual done; STOP re-evaluated and re-written; no experiment fired
+- New session-start ritual (CLAUDE.md): read all of memory.md → compress to MEMORY_DIGEST.md (≤300
+  lines) → read the rest. DONE: MEMORY_DIGEST.md rewritten (133 lines): one compact entry per
+  experiment (exp_1-16: question/prediction/result/conclusion), audit rounds 21-26, the ~91
+  health-check rounds (one line), surviving mechanisms, ruled-out list, measurement facts.
+- The harness REMOVED the Session-3 STOP file at this session's start. Re-evaluated from scratch:
+  "nothing left to test within the rules" STILL MET (search space closed at 5+ evidence levels;
+  every non-frozen knob tested-closed or code-verified-null; belief registry empty; analysis/
+  scripts still missing from disk). STOP re-touched at lab root.
+- Health: master INTACT (68.56, code 9916ca44817c, artifacts under master/run/), GPUs llama-server
+  only, no stray processes, 0 open hypotheses. Open questions unchanged (NEXT.md top sections).

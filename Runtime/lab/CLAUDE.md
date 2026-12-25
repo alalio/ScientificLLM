@@ -14,8 +14,25 @@ experiments against a cached master control.
   perclass_calibration.py, spectra_rank.py, line_search.py); each has a
   docstring + `--help`, writes JSON you read
 - `facts.md`, `memory.md`, `NEXT.md` — durable state across rounds
+- `MEMORY_DIGEST.md` — `memory.md` compressed to ≤ 300 lines;
+  written at session start, read before work (see "Session start" below)
 - `WHY.txt` inside an `exp_N/` — one-line description of what it tests
 - `belief.py` — the pre-registered belief registry (harness-owned; do not edit)
+
+## Session start (fresh conversation — the memory-digest ritual)
+
+Before getting into work, on every fresh conversation:
+
+1. Read the WHOLE of `memory.md` (do not skim — every experiment entry matters).
+2. Compress it into `MEMORY_DIGEST.md` (at most 300 lines):
+   one compact entry per experiment (question, prediction, result, conclusion),
+   plus the mechanisms that survived and what is ruled out. Rewrite the file;
+   it is a digest, not an append-only log.
+3. Read the other relevant data: `MEMORY_DIGEST.md`, `facts.md`, `NEXT.md`,
+   `lab status`, and `python3 belief.py show` (open beliefs + ESTABLISHED facts).
+4. Then start work. The digest is your knowledge of the last experiments —
+   use it to shape the next hypothesis: what was tried, what worked, what the
+   noise floor says is detectable, which explanations are already refuted.
 
 ## Commands (`lab <cmd>`)
 
