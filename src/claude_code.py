@@ -244,7 +244,7 @@ def main():
     ensure_master()
     ensure_state_symlink()       # FIX 2
     seal_existing()
-    reset_if_harness_changed()
+    #reset_if_harness_changed()
     ensure_lab_wrapper()
     ensure_belief_script()
     fz = frozen_values(MASTER / "config.py")
