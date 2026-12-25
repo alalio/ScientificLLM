@@ -784,3 +784,9 @@
   (no train.py/lab processes), 0 open hypotheses. No lever fired; master 68.56 is FINAL pending the
   operator decision (STOP, or authorize relaxing a frozen constraint — EPOCHS is the only
   material-gain option, needs control re-basing; plan in NEXT.md).
+
+## Session 2, Round 17: health check only — unchanged from S2R1-R16; no experiment fired; LAB DONE stands
+- Master INTACT (68.56, code 9916ca44817c, artifacts under master/run/), GPUs hold only llama-server
+  (no train.py/lab processes), 0 open hypotheses. No lever fired; master 68.56 is FINAL pending the
+  operator decision (STOP, or authorize relaxing a frozen constraint — EPOCHS is the only
+  material-gain option, needs control re-basing; plan in NEXT.md).
