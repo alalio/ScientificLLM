@@ -843,3 +843,14 @@
   scripts still missing from disk). STOP re-touched at lab root.
 - Health: master INTACT (68.56, code 9916ca44817c, artifacts under master/run/), GPUs llama-server
   only, no stray processes, 0 open hypotheses. Open questions unchanged (NEXT.md top sections).
+
+## Session 5, Round 1: digest refreshed; STOP re-evaluated and re-written; no experiment fired
+- Fresh session; the harness again REMOVED the Session-4 STOP file at start (pattern: STOP must be
+  re-evaluated every fresh session). Memory-digest ritual: memory.md verified UNCHANGED (845 lines,
+  tail + structure checked; full content in context from S4); MEMORY_DIGEST.md refreshed (header +
+  S3/S4 STOP sections; ~135 lines, ≤300 limit).
+- Re-evaluation from scratch: "nothing left to test within the rules" STILL MET (search space closed
+  at 5+ evidence levels, rounds 21-26; every non-frozen knob tested-closed or code-verified-null;
+  belief registry empty; analysis/ scripts still absent from disk). STOP re-touched at lab root.
+- Health: master INTACT (68.56, code 9916ca44817c, artifacts under master/run/), GPUs llama-server
+  only, no stray processes, 0 open hypotheses. Open questions unchanged (NEXT.md).

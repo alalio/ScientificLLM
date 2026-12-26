@@ -1,9 +1,10 @@
-# Memory digest — memory.md compressed at session start (Session 4, Round 1)
+# Memory digest — memory.md compressed at session start (Session 5, Round 1)
 
-Source: memory.md (833 lines, append-only log). This digest is the working knowledge of the
+Source: memory.md (845 lines, append-only log). This digest is the working knowledge of the
 experiments; memory.md remains the full record. Current state: master 68.56 final (code
-9916ca44817c), 0 open hypotheses, belief registry empty. Session 3 R1 wrote STOP (rule-based
-exit); the harness REMOVED the STOP file at this session's start — each fresh session re-evaluates.
+9916ca44817c), 0 open hypotheses, belief registry empty. STOP pattern: written in Session 3 R1,
+REMOVED by the harness at Session 4's start, re-written in Session 4 R1, REMOVED again at Session
+5's start — each fresh session must re-evaluate the STOP condition from scratch.
 
 ## Experiments (16 total: 1 win, 11 losses, 2 killed-dropped, 2 stale dirs)
 
@@ -85,13 +86,15 @@ EV vs the 0.62 bar). Operator decision pending throughout: (a) STOP — 68.56 is
 authorize relaxing a frozen constraint (ONLY EPOCHS has material expected gain; needs control
 re-basing).
 
-## Session 3, Round 1: STOP WRITTEN (rule-based exit)
+## Session 3, Round 1 + Session 4, Round 1: STOP WRITTEN (rule-based exit), twice
 The session rules gained the exit mechanism: "If nothing is left to test within the rules, write
-STOP (touch STOP) and record the open questions." Condition met → STOP touched at lab root; open
-questions recorded in NEXT.md top. The harness removed the STOP file at this (Session 4) session's
-start. Also noted in S3R1: the analysis/ scripts referenced in CLAUDE.md/README (grad_noise.py,
-hessian_spectrum.py, perclass_calibration.py, spectra_rank.py, line_search.py) DO NOT EXIST on
-disk — docs are ahead of implementation; no new measurement axis is actually available.
+STOP (touch STOP) and record the open questions." Condition met in S3R1 → STOP touched at lab
+root; open questions recorded in NEXT.md top. The harness REMOVED the STOP file at Session 4's
+start; S4R1 re-evaluated from scratch (condition still met) and re-touched STOP. Also noted in
+S3R1: the analysis/ scripts referenced in CLAUDE.md/README (grad_noise.py, hessian_spectrum.py,
+perclass_calibration.py, spectra_rank.py, line_search.py) DO NOT EXIST on disk — docs are ahead
+of implementation; no new measurement axis is actually available. S4R1 also performed the
+memory-digest ritual (this file, 133 lines).
 
 ## Mechanisms that SURVIVED (the winners)
 - LR 1.75e-3 + GRAD_CLIP 1.0 + PCT_START 0.3 = the promoted recipe (exp_5 → exp_11). Clip trims
