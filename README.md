@@ -4,7 +4,7 @@
 > cheap, paired experiments on a CIFAR-100 classifier, keeps a durable ledger of
 > what it learned, and resumes across sessions as if it never stopped.
 
-**Version**: 3.0 · **Last updated**: 2026-12-25 · **Model**: Qwen4-35B-A3B (UD-IQ4_XL) · **Harness**: `src/harness.py`
+**Version**: 3.1 · **Last updated**: 2026-12-26 · **Model**: Qwen4-35B-A3B (UD-IQ4_XL) · **Harness**: `src/harness.py`
 
 ---
 
@@ -234,8 +234,10 @@ ScientificLLM/                          ← the git repo
     │   ├── CODE_MAP.md                 ← generated symbol map
     │   ├── CLAUDE.md                   ← the manual (written at harness start)
     │   ├── belief.py                   ← copy of src/belief.py (refreshed at start)
-    │   ├── analysis/                   ← diagnostic scripts (grad_noise, hessian_spectrum,
-    │   │                                 perclass_calibration, …) — the MEASURE step
+    │   ├── analysis/                   ← diagnostic scripts — the MEASURE step.
+    │   │                                 Harness-provided (src/analysis/, seeded at
+    │   │                                 start): errors.py, curves.py, frontier.py
+    │   │                                 + anything the agent adds
     │   └── agent_state -> ../../agent_state   ← symlink for the agent's cwd
     │
     ├── agent_state/
@@ -436,7 +438,11 @@ registers anything new.
 **What it does**: master metrics + the **worst** layers from `dynamics.jsonl`
 (highest `ece`, most `dead_channels`, lowest `upd_ratio`, lowest
 `branch_ratio`, highest `attn_entropy`, highest `logit_std`). The "worst"
-view is what tells the agent *where* the model is broken.
+view is what tells the agent *where* the model is broken. Plus one line per
+measurement framework whose JSON exists in `agent_state/analysis/`:
+`errors` (top-k, NCM vs head, CKA, val-ceiling estimate), `frontier`
+(peak cell + Pareto front + hints), `curves` (asymptote + budget-for-target
+per axis).
 
 **When to use it**: after the model has finished training, to diagnose. Not
 needed every round.
@@ -488,6 +494,83 @@ gradient norms, calibration metrics. This is the raw material for diagnosing
 
 **When to use it**: after a full master run, or after a surprising probe
 result, to understand the failure mode.
+
+---
+
+### Measurement frameworks: `lab errors` → `lab curve` → `lab frontier`
+
+Three harness-owned MEASURE frameworks that decompose "why not 90%" into
+**representation/data × budget × knobs** with no overlap. Each maps to ≥ 2
+competing hypotheses the cycle can register and separate. **Run them in order
+3 → 1 → 2** (cheapest + most decisive first): `errors` decides whether the
+question is about the head, the features, or the data; `curve` then says
+whether the winning axis is even affordable; `frontier` is the most expensive
+and only pays off once budget and representation are ruled out. They are
+measurements, not tuning: each JSON carries *hints* (decision rules), the
+agent registers a belief per hint, and only `belief.py` sets the status. A
+framework winner is promoted only through the normal probe → confirm →
+promote path. The canonical scripts live in `src/analysis/` and are seeded
+into `Runtime/lab/analysis/` at every session start (`ensure_analysis_scripts`,
+like `belief.py`).
+
+#### `lab errors [--run DIR] [--images 5000] [--tail-frac 0.05]`
+
+**Framework 3 — error structure + data ceiling** ("is 90% even measurable
+here?"). CPU-only against the existing checkpoints (`ckpt_ep20/30`,
+`state.pt`), ~5-10 min. Measures: **top-k accuracy** (k = 1, 3, 5, 10 — the
+most decisive number for the 90% question), **superclass confusion**
+(name-keyed CIFAR-100 superclass mapping; coverage is reported — errors
+within a superclass = fine-grained confusion, across = semantic confusion),
+**mapping-free per-class error concentration** (top-10 class share,
+normalised entropy), **NCM/prototype analysis** on penultimate features
+(nearest-class-mean accuracy vs the trained head + mean per-class Fisher
+ratio), **linear CKA** ep20 ↔ final (is the representation still changing
+late?), and a **val-set noise audit** (rank val images by mean loss across
+checkpoints; the consistently-wrong top-loss tail estimates the val split's
+own ceiling). Separates *H-head* (top-10 high and NCM ≫ head → the decision
+boundary binds, optimization-fixable) vs *H-representation* (top-10 ≈ top-1,
+NCM ≈ head → features can't separate the classes) vs *H-data-ceiling*
+(errors concentrate on an identifiable ambiguous tail → the measurable
+ceiling is below the target). Output: `agent_state/analysis/errors.json`;
+`lab summary` gains a top-k + concentration line.
+
+#### `lab curve [--seeds 0] [--fracs 0.25,0.5] [--short 10,20] [--target 90]`
+
+**Framework 1 — learning-curve scaling** ("is 90% a budget problem?"). GPU:
+short from-scratch runs (10, 20 epochs) + train-set subsample runs at 25% /
+50% (7.5k / 15k images) via the diagnostic-only env `HARNESS_DATA_FRAC`
+(honored by `train.py`; `TRAIN_IMAGES_PER_CLASS` stays frozen; a run with
+frac ≠ 1 is never probe-able or promotable — a measurement, not a recipe
+change). The master's own 40-epoch curve is reused for free. Fits
+`val_acc(B) = a − b·B^(−c)` per axis and reports the **asymptote** (irreducible
+error at infinite budget), the **budget needed for the target** if the curve
+allows it, `val_at_4x_budget`, and whether the curve is **still rising steeply
+at ep40** (slope over the last 3 epochs). Separates *H-budget* ("curve still
+rising; the target needs B* — recipe fine, budget binding") vs *H-ceiling*
+("curve saturates well before ep40 — no budget reaches the target;
+recipe/capacity binding"). Runs are cached under
+`Runtime/lab/curve/<master_hash>/`; output: `agent_state/analysis/curves.json`
+→ one belief per axis, e.g. `curve_at_4x_budget > 0.75`. Cost ~35 min GPU.
+
+#### `lab frontier [--from 20] [--epochs 5] [--seeds 0] [--aug 0,0.5,1,2] [--wd 0.01,0.1,0.5] [--extra JSON]`
+
+**Framework 2 — regularization factorial** ("is the gap variance or bias?").
+GPU: a 2-D grid (augmentation strength — scales `MIXUP_ALPHA`,
+`CUTMIX_ALPHA`, `JITTER` — × `WEIGHT_DECAY`), ~12 cells, each a **5-epoch
+paired probe from ep20** against the cached master control (the master cell
+*is* the control; cells are cached under `Runtime/lab/frontier/<hash>/`).
+Every cell records `(train_clean_acc, val_acc)` (last-3-epoch means); the
+output is the **Pareto front** in the (bias, variance) plane plus its peak.
+Separates *H-variance* (peak beats the master cell by > floor → the gap is
+memorisation, knobs mis-set) vs *H-bias* (train_clean caps across the grid →
+optimisation binding) vs *H-knobs-exhausted* (peak at the master cell, knobs
+only trade one coordinate for the other → structural). `--extra` applies
+further overrides (e.g. `LABEL_SMOOTHING`, `STOCHASTIC_DEPTH`, `MLP_DROPOUT`,
+`ATTENTION_DROPOUT`) to every cell. Note: these knobs are policy-frozen for
+`lab probe --set`; the frontier sweeps them via `HARNESS_SET` as a
+harness-owned measurement — promoting a winning cell needs the normal path,
+i.e. the operator unfreezing the knob first. Cost ~30-45 min. Output:
+`agent_state/analysis/frontier.json`; `lab summary` gains a frontier-peak line.
 
 ---
 
@@ -784,6 +867,11 @@ MEASURE      split the problem, report a number for each part:
                                (lab summary, analysis/perclass_calibration.py)
                noise         — spread across seeds (noise.json) and across
                                halves of the validation set
+               frameworks    — the "why not 90%" decomposition, in order
+                               3 → 1 → 2 (see Measurement frameworks):
+                               lab errors  (head / features / data ceiling)
+                               lab curve   (budget vs recipe ceiling)
+                               lab frontier (variance vs bias vs structural)
 HYPOTHESISE  ≥ 2 competing explanations for the measurement; for each, a
              measurement on which they predict different results. Theory
              (bias-variance, flatness, PAC-Bayes) suggests hypotheses; it is
@@ -1012,6 +1100,13 @@ These are rejected by `probe --set` and refused by `precheck` if changed:
 
 Everything else in `config.py` is editable per experiment.
 
+**Diagnostic-only env** (not a config key, not probe-able): `HARNESS_DATA_FRAC`
+— honored by `train.py`'s `load_data`, subsamples the train split to the first
+*f* fraction of images per class (deterministic; val/test untouched). Set only
+by `lab curve` data-subsample runs; `probe`/`confirm` never set it, and a run
+with frac ≠ 1 is never probe-able or promotable. It is a measurement of the
+data axis, not a recipe change — `TRAIN_IMAGES_PER_CLASS` stays frozen.
+
 ### `src/utils.py` — harness constants
 
 | Constant | Default | Meaning |
@@ -1109,7 +1204,7 @@ never need to grep the code to answer "what's this?".
 | `CODE_MAP.md` | `ensure_master` | agent | ✅ pushed |
 | `CLAUDE.md` | `main()` (from `prompt.build_manual()`) | claude-code (auto-loaded) | ✅ pushed |
 | `belief.py` | `ensure_belief_script()` (copy of `src/belief.py`) | agent (`python3 belief.py`) | ❌ (regenerated from src each start) |
-| `analysis/*.py` | agent | agent (MEASURE step), `lab summary` | ✅ pushed |
+| `analysis/*.py` | harness (`src/analysis/`, seeded at start) + agent | agent (MEASURE step), `lab errors/curve/frontier`, `lab summary` | ✅ pushed |
 | `agent_state` | symlink → `Runtime/agent_state` | — | ✅ pushed (as symlink) |
 | `master/` | `ensure_master` (first time), `promote` | probes/controls/agent | ✅ pushed (curated) |
 | `exp_N/` | `lab new N` + agent edits | probes, confirms, agent | ✅ pushed (code + WHY + metrics only) |

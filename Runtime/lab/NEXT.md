@@ -1,5 +1,27 @@
 # Next action
 
+## Operator note (2026-12-26) — three measurement frameworks are now integrated into the harness
+The "analysis/ scripts absent from disk / no new measurement axis" gap (Session 3 open
+question 2) is FIXED. The harness now ships three MEASURE frameworks, seeded from
+`src/analysis/` into `lab/analysis/` at every session start (like `belief.py`):
+- `lab errors` — Framework 3: error structure + data ceiling from the existing checkpoints
+  (top-k 1/3/5/10, superclass + per-class error concentration, NCM vs head, CKA ep20→final,
+  val noise audit → ceiling estimate). CPU, ~5-10 min. → `agent_state/analysis/errors.json`
+- `lab curve` — Framework 1: learning-curve scaling (master 40-ep curve is free; short
+  10/20-ep runs + 25%/50% data subsamples via the diagnostic-only `HARNESS_DATA_FRAC`;
+  power-law fit → asymptote, budget-for-target, slope at ep40). GPU, ~35 min. → `curves.json`
+- `lab frontier` — Framework 2: regularization factorial (aug × weight-decay grid, each cell
+  a 5-ep paired probe from ep20 → Pareto front + peak vs the master cell). GPU, ~30-45 min.
+  → `frontier.json`
+Run them in order errors → curve → frontier. Each JSON carries hints (H-head /
+H-representation / H-data-ceiling / H-budget / H-ceiling / H-variance / H-bias /
+H-knobs-exhausted) — decision rules, not conclusions: register a belief per hint and TEST.
+`lab summary` now prints a line per framework whose JSON exists. See README "Measurement
+frameworks" + CLAUDE.md. The "no new measurement axis" claims in the sections below are
+STALE: a fresh session should re-evaluate STOP against these frameworks before re-touching
+STOP (the STOP condition is "nothing left to test within the rules" — these are new,
+registered-belief-compatible measurements).
+
 ## Session 6, Round 1 — STOP RE-EVALUATED and RE-WRITTEN (3rd identical cycle); nothing fired.
 Fresh session; harness again removed the Session-5 STOP file at start (pattern confirmed 3x: S4,
 S5, S6 — re-evaluate every fresh session). memory.md UNCHANGED (856 lines, tail checked);
