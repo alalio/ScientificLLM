@@ -8,9 +8,9 @@
 - Older master (LR 1e-3, no clip): 66.95, gap 11.19 — archived history/1221-181743
 
 ## Active runs
-- NONE. STOP WRITTEN (session rules: nothing left to test within the rules). Master INTACT (68.56, code
-  9916ca44817c, 3.74M params, artifacts under master/run/), GPUs idle for training (llama-server only),
-  0 open hypotheses, belief registry empty. Open questions: NEXT.md top section. Do NOT fire experiments.
+- NONE. S7R2: measurement frameworks in progress — errors ✓, curve ✓, frontier PENDING (next action).
+  Master INTACT (68.56, code 9916ca44817c). Beliefs B1-B4 registered+tested, all INCONCLUSIVE. STOP is
+  superseded (harness added frameworks); frameworks are MEASURE steps — do NOT fire tuning probes.
 
 ## Dead / refuted
 - exp_1 (input normalization): neutral (Δ-0.06). REFUTED.
@@ -95,32 +95,31 @@
   can't help), grad_mean 0.06-0.76 well-conditioned, upd_ratio ~1e-4 (converged), attn entropy
   0.64-0.90 healthy. Ceiling is GENUINE capacity/schedule, NOT a fixable internal defect.
 
-## Untested non-frozen knobs (candidate pool — ALL now dead or ≤5% with no mechanism)
-- Loss function (engine.py loss_fn): DEAD (round 14; code-confirmed R22 = standard CE vs mixed/smoothed
-  targets, LS frozen 0.1). A fitting aid can't help a model at its capacity ceiling (cannot fit more);
-  extra capacity underfits (exp_14). Model is UNDERCONFIDENT (conf 0.51<acc 0.68) -> nothing to fix.
-- Optimizer (engine.py build_optimizer = AdamW, editable): betas tested (exp_10). SGD/etc untested but
-  REJECTED (R22): slower convergence (wrong for frozen 40-ep schedule -> underfit), OneCycleLR tuned for
-  AdamW, HARNESS_RESUME assumes AdamW moments. Expected NEGATIVE. Do not switch optimizer.
-- Architecture shape (PARTITION_SIZES, STRIDES, SQUEEZE_RATIO, BLOCK_LAYERS, BLOCK_CHANNELS):
-  capacity CLOSED BOTH WAYS (exp_14 add→underfit, exp_15 remove→lower ceiling). Crash-risk, no
-  mechanism. ~5%.
-- Schedule DIV_FACTOR/FINAL_DIV_FACTOR (OneCycleLR, code-verified R22): init LR 7e-5 (div 25), final LR
-  1.4e-8 (fdiv 5000), peak @ep12; model CONVERGED. FINAL_DIV_FACTOR effect < noise floor (UNTESTABLE);
-  DIV_FACTOR a secondary knob on a flat frontier (expected <0.62, NOT-promotable, direction unclear).
-  Dead — do not fire.
-- Weight init (model.py _init_weights std=0.02): capacity-ceiling-limited, init won't raise the
-  ceiling. No mechanism. ~5%.
-- TESTED & DONE: erasing (exp_12 refuted), BN_MOMENTUM 0.005 (exp_13 refuted), conv capacity UP
-  BLOCK_CHANNELS (exp_14 refuted), conv capacity DOWN BLOCK_LAYERS (exp_15 refuted), LR 2e-3+clip
-  (exp_16 refuted), LR 1.75e-3 (exp_11 PROMOTED — the only win).
-- EXHAUSTED (all at sweet spots, do NOT retry): LR 1.75e-3 (2e-3 refuted exp_16), PCT_START 0.3,
-  ATTN_SCALE True, HEAD_DIM 32, GRAD_CLIP 1.0, BN_MOMENTUM 0.01, betas (0.9,0.999), input norm,
-  augmentation, BLOCK_CHANNELS, BLOCK_LAYERS/depth, loss_fn.
-- Model is CAPACITY-CEILING-limited at ~68.5-68.6 (3.74M model exactly matched to the 40-ep
-  schedule; capacity closed both directions). 11 losses (exp_6,7,8,9,10,12,13,14,15,16 + killed 3,4)
-  vs 1 win (exp_11). CONSOLIDATE: every lever tested or exhausted; no remaining lever has a
-  genuine mechanism. Do NOT fire more experiments.
+## Measurement frameworks — "why not 90%?" (S7; CLAUDE.md; order errors → curve → frontier)
+- errors (fw3, CPU, DONE via analysis/errors_run.py — Gotchas): top-1 67.82 / top-3 86.52 / top-5
+  91.44 / top-10 95.84 (5000 val, state.pt). NCM 66.02 ≈ head 67.82 (Δ-1.8), Fisher 0.6 → head NOT
+  the bottleneck; features coarse for top-1 BUT top-10 ≥ 90 → info IS in features. CKA ep20→final
+  0.6465 (representation still drifting). Noise audit: 5% top-loss tail (250/5000) 100% consistently
+  wrong at ALL ckpts → mislabel/ambiguity candidates; interpretable ceiling ~95 > 90 (script's
+  val_ceiling_estimate formula INVERTED — broken; ignore its 100.0). Superclass detail: errors.json.
+- curve (fw1, GPU, DONE): STEPS fit DEGENERATE (sse 3086, c at grid bound 0.05, asymptote 532%
+  impossible; short-run anchors OFF master trajectory — ep10 27.22 vs 24.01, ep20 48.03 vs 45.61) →
+  "H-budget plausible, B*=114.9ep, val@4x 97.27" UNRELIABLE. Direct: slope@ref 0.18 pts/ep. DATA
+  fit TRUSTWORTHY (c pinned 1.0, sse 0.46; 7.5k/15k/30k → 34.4/56.3/68.6): asymptote 79.51 < 90 →
+  H-ceiling: more data helps (val@4x 76.7) but saturates < 90 → recipe/capacity binds. Lab trains
+  300/class (30k); CIFAR has 500/class; fit predicts ~73.9 at 50k — TRAIN_IMAGES_PER_CLASS FROZEN.
+- frontier (fw2, GPU, PENDING — next action): aug × WD factorial, 5-ep paired probes from ep20 →
+  H-variance vs H-bias vs H-knobs-exhausted. Swept knobs policy-frozen for probe --set; winning cell
+  still needs the normal path + operator unfreezing.
+- Beliefs (all tested, all INCONCLUSIVE — none is a fact): B1 data-ceiling<90 (0.50, broken metric,
+  uninformative by design); B2 H-budget steps val@4x>75 (0.928, degenerate fit — unreliable pass);
+  B3 H-budget data val@4x>75 (0.900, pass 76.68); B4 H-ceiling data asymptote<90 (0.855, pass 79.51).
+  Priors + honest readings in the registration notes.
+
+## Untested non-frozen knobs — CLOSED (full ruled-out list: MEMORY_DIGEST.md)
+- Every knob tested-closed or code-verified-null (rounds 15-26). The S7 measurement frameworks are
+  the only open measurement axis (frontier pending). Do NOT fire tuning probes; framework winners go
+  through probe → confirm → promote only (frozen knobs need operator unfreezing first).
 
 ## Verified facts
 - 2 GPU DDP, ~22s/epoch, full run ~12.2 min (faster than the old 22 min estimate).
@@ -145,3 +144,7 @@
   training itself is start_new_session'd but the confirm wrapper would die).
 - gpus_free swaps llama-server out during training and back after — automatic, safe.
 - exp_1..4 remain "UNPROBED" in status; they are stale vs the new master. Ignore/reuse dirs.
+- S7 harness bugs (canonical analysis/ scripts — do NOT edit): errors.py uint8 input + superclass
+  typo super_of[classes[p]] → wrapper analysis/errors_run.py fixes both in-memory; curves.py steps
+  fit degenerates (sse 3086, asymptote 532%, short anchors off-trajectory); errors.json
+  val_ceiling_estimate formula inverted. Use wrapper + clean per-axis JSONs; report to operator.

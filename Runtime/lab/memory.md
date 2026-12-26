@@ -863,3 +863,43 @@
   code-verified-null; belief registry empty; analysis/ scripts still absent). STOP re-touched.
 - Health: master INTACT (68.56, code 9916ca44817c, artifacts under master/run/), GPUs llama-server
   only, no stray processes, 0 open hypotheses. Open questions unchanged (NEXT.md).
+
+## Session 7, Rounds 1-2: measurement frameworks "why not 90%?" — errors ✓, curve ✓, frontier PENDING; beliefs B1-B4 registered+tested (all inconclusive); 3 harness bugs documented
+- The harness ADDED the measurement frameworks (CLAUDE.md S7): analysis/ scripts (errors.py,
+  curves.py, frontier.py) + lab commands (lab errors/curve/frontier), run in order 3→1→2. This
+  SUPERSEDES the old "LAB DONE / STOP" state: frameworks are MEASURE steps (decompose the gap into
+  representation/data × budget × knobs), not tuning; winners go through probe→confirm→promote only.
+- S7R1: `lab errors` crashed — TWO bugs in canonical errors.py: (1) load_data returns raw uint8
+  (no to_input float/255) → conv2d type error; (2) superclass typo super_of[classes[p]] (double
+  indexing). Canonical copies uneditable (refreshed at session start) → wrote wrapper
+  analysis/errors_run.py (in-memory source patch + conditional preprocessing patch; no-op if
+  upstream fixes). Ran errors (5000 val, CPU): top-1 67.82 / top-3 86.52 / top-5 91.44 / top-10
+  95.84; NCM 66.02 ≈ head 67.82 (Δ-1.8), Fisher 0.6; CKA ep20→final 0.6465; noise audit: 5%
+  top-loss tail (250/5000) 100% consistently wrong at ALL ckpts; val_ceiling_estimate 100.0 but
+  formula INVERTED (broken — contradicts its own note); superclass coverage 65%, within-superclass
+  err 43.3%, top err superclasses aquatic_mammals 130 / people 128. Registered B1 (H-data-ceiling)
+  + B2 (H-budget steps) + B3 (H-budget data); tested B1 → inconclusive (0.50; broken metric,
+  uninformative by design). Launched `lab curve` detached.
+- S7R2: curve DONE (4 runs ~22 min: short_e10 3.5, short_e20 6.5, frac25 4.5, frac50 7.2). STEPS
+  axis fit DEGENERATE: sse 3086, c pinned at grid bound 0.05, asymptote 532% (impossible); short-run
+  anchors OFF master trajectory (ep10 27.22 vs 24.01; ep20 48.03 vs 45.61 — different schedule);
+  early master curve noisy non-monotonic (ep9 20.87, ep10 24.01, ep11 18.95) → its "H-budget
+  plausible, B*=114.9ep, val@4x 97.27" verdict UNRELIABLE. Direct: slope@ref 0.18 pts/ep (slight
+  rise). DATA axis fit TRUSTWORTHY (c pinned 1.0, sse 0.46; 3 monotonic points 7.5k/15k/30k →
+  34.4/56.3/68.6): asymptote 79.51 < 90 → H-ceiling: more data helps a lot (val@4x 76.7) but
+  saturates below 90 → recipe/capacity binds the target. NOTE: lab trains 300/class (30k); CIFAR-100
+  has 500/class (50k) available; fit predicts ~73.9 at 50k — but TRAIN_IMAGES_PER_CLASS is FROZEN
+  (operator decision).
+- Belief results (ALL inconclusive — none is a fact): B1 data-ceiling<90 (0.50, broken metric);
+  B2 H-budget steps val@4x>75 (0.928, pass 97.27 but degenerate fit — unreliable); B3 H-budget data
+  val@4x>75 (0.900, pass 76.68, clean JSON); B4 H-ceiling data asymptote<90 (0.855, pass 79.51,
+  registered after the hint fired, clean JSON). Honest priors in registration notes.
+- Interpretation so far ("why not 90%"): information IS in the features (top-10 95.8) but NOT
+  top-1-separable (NCM≈head, Fisher 0.6) → representation coarse for top-1 discrimination; head is
+  NOT the bottleneck; data axis saturates ~79.5 < 90 → recipe/capacity binds; ~5% consistently-wrong
+  tail → mislabel/ambiguity candidates (interpretable ceiling ~95 > 90, so data-ceiling-below-target
+  NOT supported). Consistent with the lab's capacity/schedule diagnosis, now with a quantitative
+  decomposition.
+- NEXT: `lab frontier` (fw2, GPU ~30-45 min) — aug × WD factorial, 5-ep paired probes from ep20 →
+  H-variance vs H-bias vs H-knobs-exhausted. Register a belief per hint; winners only via the normal
+  path (swept knobs are policy-frozen for probe --set).

@@ -27,7 +27,7 @@
  {
   "id": "B2",
   "claim": "H-budget (steps axis): the recipe is fine and the budget binds \u2014 the val curve is still rising at ep40 and 4x budget (160 epochs) reaches >=75% val",
-  "status": "open",
+  "status": "inconclusive",
   "prior": {
    "p_pass_if_true": 0.9,
    "p_pass_if_false": 0.25
@@ -37,12 +37,22 @@
   "threshold": 75.0,
   "note": "curves.json STEPS axis (first nested dict \u2014 direct extraction resolves to steps). Fit: master's free 40-ep curve + short_e10/e20 anchors, power law a-b*B^-c. Honest prior ~0.3 AGAINST: lab evidence says val flat last 6 ep, LR 1.56e-8 @ep40, converged, capacity ceiling both ways (exp_14/15); but CKA 0.65 (representation still drifting) + top-10 95.8 (information in features) keep it alive. Fail (<=75) supports H-ceiling (recipe/capacity binding).",
   "created": 1798311227,
-  "results": []
+  "results": [
+   {
+    "seed": 0,
+    "value": 97.27,
+    "pass": true,
+    "ts": 1798313092,
+    "code_version": "harness 4dd4df6b74e2 / master 9916ca44817c",
+    "result_file": "/kaggle/working/ScientificLLM/Runtime/agent_state/analysis/curves.json"
+   }
+  ],
+  "posterior": 0.9284
  },
  {
   "id": "B3",
   "claim": "H-budget (data axis): more training data raises val \u2014 4x current train images reaches >=75% val (the model is info-hungry)",
-  "status": "open",
+  "status": "inconclusive",
   "prior": {
    "p_pass_if_true": 0.9,
    "p_pass_if_false": 0.3
@@ -52,6 +62,41 @@
   "threshold": 75.0,
   "note": "DATA axis \u2014 TEST WITH A CLEAN JSON extracting data.val_at_4x_budget to top level (direct extraction from curves.json resolves to the STEPS axis first). Fit pins c=1.0 with 3 points (25/50/100%); 4x data exceeds CIFAR-100 availability (500/class) \u2014 pure extrapolation. Honest prior ~0.25: lab diagnosis is capacity/schedule, not data; but exp_12 (erasing underfit) shows info-hunger. Fail supports data-plateau.",
   "created": 1798311227,
-  "results": []
+  "results": [
+   {
+    "seed": 0,
+    "value": 76.68,
+    "pass": true,
+    "ts": 1798313109,
+    "code_version": "harness 4dd4df6b74e2 / master 9916ca44817c",
+    "result_file": "/tmp/b3_data_result.json"
+   }
+  ],
+  "posterior": 0.9
+ },
+ {
+  "id": "B4",
+  "claim": "H-ceiling (data axis): no data budget reaches the 90% target \u2014 the data-axis asymptote is below 90 (recipe/capacity binding, not data)",
+  "status": "inconclusive",
+  "prior": {
+   "p_pass_if_true": 0.85,
+   "p_pass_if_false": 0.35
+  },
+  "metric": "data_asymptote",
+  "op": "<",
+  "threshold": 90.0,
+  "note": "curves.json DATA axis hint fired (asymptote 79.51 < 90). Fit is the trustworthy one (c pinned 1.0, sse 0.46, 3 clean monotonic points 7.5k/15k/30k -> 34.4/56.3/68.6) BUT the asymptote is fit-dependent (c=1.0 assumption; 3 points) -> P(pass|true)=0.85 not 0.95. TEST with clean JSON carrying data_asymptote at top level (direct extraction from curves.json resolves 'asymptote' to the STEPS axis first). Honest prior ~0.75 FOR the claim.",
+  "created": 1798313104,
+  "results": [
+   {
+    "seed": 0,
+    "value": 79.51,
+    "pass": true,
+    "ts": 1798313109,
+    "code_version": "harness 4dd4df6b74e2 / master 9916ca44817c",
+    "result_file": "/tmp/b4_data_asymptote.json"
+   }
+  ],
+  "posterior": 0.855
  }
 ]
