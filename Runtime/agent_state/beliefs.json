@@ -1,0 +1,57 @@
+[
+ {
+  "id": "B1",
+  "claim": "H-data-ceiling: the measurable ceiling of the val split is below 90% (mislabel/ambiguity mass >10% of val caps any recipe)",
+  "status": "inconclusive",
+  "prior": {
+   "p_pass_if_true": 0.9,
+   "p_pass_if_false": 0.9
+  },
+  "metric": "val_ceiling_estimate",
+  "op": ">",
+  "threshold": 90.0,
+  "note": "errors.json noise_audit formula is INVERTED vs its own note (ceiling=val_acc+(1-val_acc)*frac_wrong gives 100 when the tail is 100% mislabel; should be (1-frac)) -> metric unreliable, test uninformative by construction (p_t=p_f, warning expected). Raw signal: 5% top-loss tail, 100% consistently wrong at ALL ckpts => interpretable ceiling ~95 > 90, argues AGAINST the claim; honest prior ~0.12 (belief.py bakes 0.5). Re-test if the harness fixes the formula.",
+  "created": 1798311212,
+  "results": [
+   {
+    "seed": 0,
+    "value": 100.0,
+    "pass": true,
+    "ts": 1798311234,
+    "code_version": "harness 4dd4df6b74e2 / master 9916ca44817c",
+    "result_file": "/kaggle/working/ScientificLLM/Runtime/agent_state/analysis/errors.json"
+   }
+  ],
+  "posterior": 0.5
+ },
+ {
+  "id": "B2",
+  "claim": "H-budget (steps axis): the recipe is fine and the budget binds \u2014 the val curve is still rising at ep40 and 4x budget (160 epochs) reaches >=75% val",
+  "status": "open",
+  "prior": {
+   "p_pass_if_true": 0.9,
+   "p_pass_if_false": 0.25
+  },
+  "metric": "val_at_4x_budget",
+  "op": ">",
+  "threshold": 75.0,
+  "note": "curves.json STEPS axis (first nested dict \u2014 direct extraction resolves to steps). Fit: master's free 40-ep curve + short_e10/e20 anchors, power law a-b*B^-c. Honest prior ~0.3 AGAINST: lab evidence says val flat last 6 ep, LR 1.56e-8 @ep40, converged, capacity ceiling both ways (exp_14/15); but CKA 0.65 (representation still drifting) + top-10 95.8 (information in features) keep it alive. Fail (<=75) supports H-ceiling (recipe/capacity binding).",
+  "created": 1798311227,
+  "results": []
+ },
+ {
+  "id": "B3",
+  "claim": "H-budget (data axis): more training data raises val \u2014 4x current train images reaches >=75% val (the model is info-hungry)",
+  "status": "open",
+  "prior": {
+   "p_pass_if_true": 0.9,
+   "p_pass_if_false": 0.3
+  },
+  "metric": "val_at_4x_budget",
+  "op": ">",
+  "threshold": 75.0,
+  "note": "DATA axis \u2014 TEST WITH A CLEAN JSON extracting data.val_at_4x_budget to top level (direct extraction from curves.json resolves to the STEPS axis first). Fit pins c=1.0 with 3 points (25/50/100%); 4x data exceeds CIFAR-100 availability (500/class) \u2014 pure extrapolation. Honest prior ~0.25: lab diagnosis is capacity/schedule, not data; but exp_12 (erasing underfit) shows info-hunger. Fail supports data-plateau.",
+  "created": 1798311227,
+  "results": []
+ }
+]

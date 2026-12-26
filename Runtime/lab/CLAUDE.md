@@ -10,9 +10,11 @@ experiments against a cached master control.
 - `probes/<id>/` — outputs from `lab probe`
 - `controls/` — cached master runs used as controls
 - `agent_state/` — ledger, hypotheses, beliefs, analysis output (also symlinked at `./agent_state`)
-- `analysis/` — diagnostic scripts (grad_noise.py, hessian_spectrum.py,
-  perclass_calibration.py, spectra_rank.py, line_search.py); each has a
-  docstring + `--help`, writes JSON you read
+- `analysis/` — diagnostic scripts, each with a docstring + `--help`, writing
+  JSON you read. Harness-provided (refreshed from `src/analysis/` at every
+  session start, like `belief.py` — do not edit the canonical copies):
+  `errors.py` (`lab errors`), `curves.py` (`lab curve`), `frontier.py`
+  (`lab frontier`). You may add your own scripts alongside them.
 - `facts.md`, `memory.md`, `NEXT.md` — durable state across rounds
 - `MEMORY_DIGEST.md` — `memory.md` compressed to ≤ 300 lines;
   written at session start, read before work (see "Session start" below)
@@ -48,6 +50,49 @@ Before getting into work, on every fresh conversation:
 - `lab noise` — re-measure the probe noise floor
 - `lab confirm N --why W --predict P [--hyp H#] [--seeds 0,1|auto]` — full run
 - `lab promote N` — master <- exp_N
+- `lab errors [--images 5000]` — MEASURE framework 3: error structure + data
+  ceiling from the existing checkpoints (top-k, superclass concentration, NCM,
+  CKA, val noise audit) → `agent_state/analysis/errors.json` (CPU, ~5-10 min)
+- `lab curve [--fracs 0.25,0.5] [--short 10,20] [--target 90]` — MEASURE
+  framework 1: learning-curve scaling (power-law fit: asymptote, budget for
+  the target, slope at ep40) → `agent_state/analysis/curves.json` (GPU, ~35 min)
+- `lab frontier [--aug 0,0.5,1,2] [--wd 0.01,0.1,0.5] [--extra JSON]` —
+  MEASURE framework 2: regularization factorial (aug × weight-decay grid, each
+  cell a 5-epoch paired probe from ep20) → Pareto front + peak →
+  `agent_state/analysis/frontier.json` (GPU, ~30-45 min)
+
+## Measurement frameworks — "why not 90%?" (run them in order 3 → 1 → 2)
+
+They decompose the gap into **representation/data × budget × knobs** with no
+overlap; each separates ≥ 2 competing hypotheses you can register and TEST.
+They are MEASURE steps, not tuning: read their JSON, register a belief per
+hint (`python3 belief.py new ...`), and let a frontier/curve winner through
+the normal probe → confirm → promote path only.
+
+| order | command | question | axis | decides |
+|---|---|---|---|---|
+| 1st | `lab errors` | where does the error live? is 90% even measurable? | head / features / data | optimization vs capacity vs data ceiling |
+| 2nd | `lab curve` | is 90% reachable with more budget? | time / data | budget vs recipe ceiling |
+| 3rd | `lab frontier` | is the gap variance or bias? | regularization knobs | fixable-knob vs structural |
+
+Decision rules (hints in the JSONs — register a belief, don't conclude):
+- `errors`: top-10 ≥ 90 and NCM ≫ head → **H-head** (information is in the
+  features; the head/optimisation binds). top-10 ≈ top-1 and NCM ≈ head →
+  **H-representation** (features can't separate the classes). A large
+  consistently-wrong top-loss tail → **H-data-ceiling** (the measurable
+  ceiling is below the target regardless of recipe).
+- `curve`: still rising at ep40 and the fit needs B* budget → **H-budget**
+  (recipe fine, budget binding). Asymptote below the target → **H-ceiling**
+  (no budget reaches it; recipe/capacity binding).
+- `frontier`: peak cell beats the master cell by > floor → **H-variance**
+  (the gap is memorisation; knobs mis-set). train_clean caps across the grid
+  → **H-bias** (optimisation binding; no regularisation helps). Peak at the
+  master cell, knobs only trade bias for variance → **H-knobs-exhausted**
+  (structural).
+Note: `lab frontier` sweeps knobs that are policy-frozen for `lab probe --set`
+(MIXUP_ALPHA, CUTMIX_ALPHA, JITTER, WEIGHT_DECAY, ...). The frontier is a
+harness-owned measurement; promoting a winning cell still needs the normal
+path, i.e. the operator unfreezing the knob first.
 
 ## Beliefs (`python3 belief.py`, harness-owned)
 
