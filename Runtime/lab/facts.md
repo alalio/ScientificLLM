@@ -8,54 +8,33 @@
 - Older master (LR 1e-3, no clip): 66.95, gap 11.19 — archived history/1221-181743
 
 ## Active runs
-- NONE. S7R2: measurement frameworks in progress — errors ✓, curve ✓, frontier PENDING (next action).
-  Master INTACT (68.56, code 9916ca44817c). Beliefs B1-B4 registered+tested, all INCONCLUSIVE. STOP is
-  superseded (harness added frameworks); frameworks are MEASURE steps — do NOT fire tuning probes.
+- NONE. S8R1: ALL THREE measurement frameworks COMPLETE — errors ✓, curve ✓, frontier ✓. Master
+  INTACT (68.56, code 9916ca44817c). Beliefs B1-B5 registered+tested, all INCONCLUSIVE. STOP condition
+  ("nothing left to test within the rules") is MET — STOP re-touched at lab root; open questions in
+  NEXT.md. Frameworks are MEASURE steps — do NOT fire tuning probes; the only material-gain paths
+  (EPOCHS / TRAIN_IMAGES_PER_CLASS / regularisers) are operator decisions.
 
-## Dead / refuted
-- exp_1 (input normalization): neutral (Δ-0.06). REFUTED.
-- exp_3 (LR 2e-3 + PCT_START 0.5): killed at ep20 twice. DROPPED.
-- exp_4 (LR 2e-3 + PCT_START 0.6): killed at ep20. DROPPED.
-- exp_6 (PCT_START 0.2): Δval -1.0, Δgap +0.63. REFUTED. Earlier peak (ep8) hurts:
-  less time learning at moderate LR outweighs extra annealing. H3 direction WRONG.
-- exp_7 (ATTN_SCALE_BY_HEAD_DIM False): KILLED ep25, val 58.1, 1-3 pts below master from ep19.
-  REFUTED. Cooler attention (scale 0.088 vs 0.177) → near-uniform softmax → severe UNDERFIT.
-  Model NEEDS sharp/standard attention. Keep ATTN_SCALE_BY_HEAD_DIM=True.
-- exp_8 (HEAD_DIM 32→16): Δval -0.1, Δgap +1.42. REFUTED. 2x heads + warmer scale (0.25),
-  param-neutral, but extra expressiveness → FITTING (train_clean +1.3), val flat. Model is
-  OVERFIT-LIMITED. HEAD_DIM 32 + ATTN_SCALE True is the sweet spot; don't add attn capacity.
-- exp_9 (BN_MOMENTUM 0.01→0.1): Δval -0.41, Δgap +0.74. REFUTED. Noisier eval-time running
-  stats hurt; 0.01 (smoother) is better. BN stats alone move val ~0.4 pts but recalibration
-  is in frozen train.py. Keep BN_MOMENTUM=0.01.
-- exp_10 (AdamW betas 0.999→0.95): Δval -0.62, Δgap +0.57. REFUTED. Noisier 2nd-moment →
-  aggressive fitting → overfit. Keep betas (0.9, 0.999). Optimisation FULLY exhausted.
-- exp_12 (random erasing / CutOut, prob 0.5, 8-14px box in data.augment): KILLED ep27 (epochs
-  25-27 ran -3.7/-3.6/-2.0 vs master), val 60.6 vs 68.56, gap 6.98 (master 12.08). REFUTED.
-  Erasing removed information the model could not afford: train_clean AND val both fell together
-  (small gap) = UNDERFIT, not overfit. H9 direction WRONG. See Key findings: model is
-  INFORMATION/FIT-LIMITED, not overfit-limited. Do NOT add occlusion/removal augmentations.
-- exp_13 (BN_MOMENTUM 0.01→0.005): KILLED ep27 (epochs 25-27 -2.0/-1.3/-3.3 vs master), val 59.3,
-  gap 7.91. REFUTED. train_loss IDENTICAL to master (weight trajectory seed-identical — BN momentum
-  IS eval-time-only), but staler running stats (0.005 ~200-step EMA) degrade eval-mode norm while
-  weights still move mid-training. BN momentum optimum ~0.01 (0.1 too noisy/exp_9, 0.005 too stale).
-  Do NOT change BN_MOMENTUM.
-- exp_14 (BLOCK_CHANNELS →[64,128,160,160], conv capacity): KILLED ep24 (epochs 22-24 -2.1/-2.2/
-  -1.6 vs master), val 55.59, gap 5.0. REFUTED. 4.70M params (vs 3.74M) but train_loss HIGHER
-  (2.95 vs 2.89) + lower val/train_clean = UNDERTRAINED with the fixed 40-ep schedule → UNDERFIT.
-  Model is OPTIMIZATION/SCHEDULE-LIMITED, not capacity-limited. Capacity direction CLOSED for good
-  (exp_8 attn cap→gap, exp_14 conv cap→underfit). Do NOT change BLOCK_CHANNELS/STEM/layers.
-- exp_15 (BLOCK_LAYERS [2,3,2,1]→[2,2,2,1], -15.2% params, THE SHRINK DIRECTION): seed 0 final 67.90
-  vs 68.56, Δval -0.66 (>> 0.31 seed-Δ, REAL loss), Δgap -0.52 (11.56 vs 12.08). REFUTED (H12).
-  Curve: smaller model converges FASTER EARLY (ep15 +2.1, ep20 +4.4, ep24 +0.6) but hits a LOWER
-  capacity ceiling — master overtakes by ep28 (-0.7), ahead to ep40 (-0.66). Capacity ceiling binds
-  at ep40, not convergence speed. Capacity now CLOSED BOTH WAYS (add→exp_14 underfit, remove→exp_15
-  lower ceiling). 3.74M is the capacity<->schedule SWEET SPOT. Do NOT change BLOCK_LAYERS/depth.
-- exp_16 (BASE_LEARNING_RATE 1.75e-3→2e-3, GRAD_CLIP 1.0 kept, THE LAST untested LR combo): seed 0
-  final 68.46 vs 68.56, Δval -0.10; gap 13.11 vs 12.08, Δgap +1.03 (2x the +0.5 tolerance). REFUTED
-  (H13, predict +0.15 → direction WRONG). The round-17/18 extrapolation (dgap ~+0.48, "at tolerance")
-  was WRONG: measured Δgap is +1.03. Clip 1.0 does NOT contain 2e-3 — train_clean rose to ~81.6 while
-  val fell = overfit even with clip. LR 2e-3 is past the gap cliff regardless of clip. LR lever now
-  CLOSED WITH DATA (not extrapolation): 1.75e-3 is the hard ceiling. Do NOT raise LR past 1.75e-3.
+## Dead / refuted (full detail: MEMORY_DIGEST.md + Key findings below)
+- exp_1 input norm: neutral (Δ-0.06). REFUTED.
+- exp_3/4 LR 2e-3 + PCT_START 0.5/0.6: killed at ep20. DROPPED (PCT_START>0.3 at 2e-3 unstable).
+- exp_6 PCT_START 0.2: Δval -1.0, Δgap +0.63. REFUTED — earlier peak (ep8) hurts.
+- exp_7 ATTN_SCALE False (cooler attn, 0.088 vs 0.177): KILLED ep25, val 58.1. REFUTED — near-
+  uniform softmax → severe UNDERFIT; model NEEDS sharp attention. Keep ATTN_SCALE=True.
+- exp_8 HEAD_DIM 32→16 (2x heads, param-neutral): Δval -0.1, Δgap +1.42. REFUTED — expressiveness
+  → FITTING (train_clean +1.3), val flat. Don't add attention capacity.
+- exp_9 BN_MOMENTUM 0.1: Δval -0.41, Δgap +0.74. REFUTED — noisier eval-time running stats. Keep 0.01.
+- exp_10 AdamW betas (0.9,0.95): Δval -0.62, Δgap +0.57. REFUTED — noisier 2nd moment → overfit.
+- exp_12 random erasing/CutOut (data.augment): KILLED ep27, val 60.6, gap 6.98. REFUTED — erasing
+  REMOVES info → UNDERFIT (train_clean AND val fell; model info-hungry). No occlusion/removal aug.
+- exp_13 BN_MOMENTUM 0.005: KILLED ep27, val 59.3. REFUTED — staler eval stats while weights move.
+  BN optimum ~0.01 (0.1 noisy/exp_9, 0.005 stale).
+- exp_14 BLOCK_CHANNELS →[64,128,160,160] (4.70M): KILLED ep24, val 55.59, gap 5.0. REFUTED —
+  larger model UNDERTRAINED in 40 ep (train_loss HIGHER 2.95 vs 2.89). ADD capacity hurts.
+- exp_15 BLOCK_LAYERS →[2,2,2,1] (3.17M): Δval -0.66, Δgap -0.52. REFUTED — converges FASTER early
+  (ep20 +4.4) but LOWER ceiling (master overtakes ep28). REMOVE capacity hurts. Capacity CLOSED BOTH
+  WAYS; 3.74M is the capacity↔schedule sweet spot.
+- exp_16 LR 2e-3 + GRAD_CLIP 1.0 (last untested LR combo): Δval -0.10, Δgap +1.03. REFUTED — clip
+  does NOT contain 2e-3 (gap cliff non-linear); LR 1.75e-3 is the HARD ceiling, proven with data.
 
 ## Key findings (mechanism map)
 - LR frontier (val / Δgap): 1.0e-3 → 66.95; 1.5e-3+clip1.0 → 68.49/+0.41; 1.75e-3+clip1.0 →
@@ -108,18 +87,28 @@
   fit TRUSTWORTHY (c pinned 1.0, sse 0.46; 7.5k/15k/30k → 34.4/56.3/68.6): asymptote 79.51 < 90 →
   H-ceiling: more data helps (val@4x 76.7) but saturates < 90 → recipe/capacity binds. Lab trains
   300/class (30k); CIFAR has 500/class; fit predicts ~73.9 at 50k — TRAIN_IMAGES_PER_CLASS FROZEN.
-- frontier (fw2, GPU, PENDING — next action): aug × WD factorial, 5-ep paired probes from ep20 →
-  H-variance vs H-bias vs H-knobs-exhausted. Swept knobs policy-frozen for probe --set; winning cell
-  still needs the normal path + operator unfreezing.
-- Beliefs (all tested, all INCONCLUSIVE — none is a fact): B1 data-ceiling<90 (0.50, broken metric,
+- frontier (fw2, GPU, DONE — 9 cells, measured in interrupted S7R3, consumed S8R1): aug × WD
+  factorial, 5-ep paired probes from ep20. Master cell a1.0_w0.1: val 58.51, train_clean 65.49, gap
+  6.98. PEAK a0.5_w0.01: val 59.44 (+0.93), train_clean 67.51 (+2.02), gap 8.07 (Δgap +1.09). aug
+  axis MONOTONIC (less aug → more fit AND more val, bigger gap: val 59.29→58.51→56.87 for
+  a0.5→a1.0→a2.0 at wd 0.1); wd axis FLAT within noise (w0.01 ≈ w0.1); w0.5 COLLAPSES (underfit,
+  train_clean 55.85-57.04). Pareto front = [a0.5_w0.01] only. Only H-knobs-exhausted FIRED (peak
+  beside master, knobs trade bias↔variance, structural); H-variance NOT fired (margin +0.93 < floor
+  1.56); H-bias NOT fired (train_clean varies 55.85-67.51, not capped). Peak NOT promotable: margin
+  < floor, Δgap +1.09 > +0.5, swept knobs policy-frozen, single-seed mid-training probe. HARNESS BUG
+  #4: a0.0 corner CRASHES (timm Mixup asserts alpha>0; default grid --aug 0,0.5,1,2 includes an
+  unrunnable value) → least-augmented corner UNMEASURABLE (needs frozen train.py edited).
+- Beliefs (all 5 tested, all INCONCLUSIVE — none is a fact): B1 data-ceiling<90 (0.50, broken metric,
   uninformative by design); B2 H-budget steps val@4x>75 (0.928, degenerate fit — unreliable pass);
-  B3 H-budget data val@4x>75 (0.900, pass 76.68); B4 H-ceiling data asymptote<90 (0.855, pass 79.51).
-  Priors + honest readings in the registration notes.
+  B3 H-budget data val@4x>75 (0.900, pass 76.68); B4 H-ceiling data asymptote<90 (0.855, pass 79.51);
+  B5 H-knobs-exhausted peak_margin<1.56 (0.819, pass 0.93, via analysis/frontier_belief.py). Priors +
+  honest readings in the registration notes.
 
 ## Untested non-frozen knobs — CLOSED (full ruled-out list: MEMORY_DIGEST.md)
-- Every knob tested-closed or code-verified-null (rounds 15-26). The S7 measurement frameworks are
-  the only open measurement axis (frontier pending). Do NOT fire tuning probes; framework winners go
-  through probe → confirm → promote only (frozen knobs need operator unfreezing first).
+- Every knob tested-closed or code-verified-null (rounds 15-26). The S7/S8 measurement frameworks
+  were the only open measurement axis — ALL NOW CONSUMED (errors ✓, curve ✓, frontier ✓). Do NOT fire
+  tuning probes; framework winners go through probe → confirm → promote only (frozen knobs need
+  operator unfreezing first). No framework winner exists (frontier peak is sub-floor + fails gap rule).
 
 ## Verified facts
 - 2 GPU DDP, ~22s/epoch, full run ~12.2 min (faster than the old 22 min estimate).
@@ -144,7 +133,12 @@
   training itself is start_new_session'd but the confirm wrapper would die).
 - gpus_free swaps llama-server out during training and back after — automatic, safe.
 - exp_1..4 remain "UNPROBED" in status; they are stale vs the new master. Ignore/reuse dirs.
-- S7 harness bugs (canonical analysis/ scripts — do NOT edit): errors.py uint8 input + superclass
+- S7/S8 harness bugs (canonical analysis/ scripts — do NOT edit): errors.py uint8 input + superclass
   typo super_of[classes[p]] → wrapper analysis/errors_run.py fixes both in-memory; curves.py steps
   fit degenerates (sse 3086, asymptote 532%, short anchors off-trajectory); errors.json
-  val_ceiling_estimate formula inverted. Use wrapper + clean per-axis JSONs; report to operator.
+  val_ceiling_estimate formula inverted; frontier.py a0.0 corner CRASHES (timm Mixup asserts
+  mixup_alpha>0 or cutmix_alpha>0 — default grid --aug 0,0.5,1,2 includes an unrunnable value; the
+  least-augmented corner is unmeasurable without editing frozen train.py). Use wrapper + clean
+  per-axis JSONs; report all four to operator.
+- analysis/frontier_belief.py (mine): extracts frontier peak_margin to top level for belief.py
+  (frontier.json nests peak/master_cell; a bare 'val_acc' would resolve to the first cell).

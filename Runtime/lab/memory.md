@@ -903,3 +903,49 @@
 - NEXT: `lab frontier` (fw2, GPU ~30-45 min) — aug × WD factorial, 5-ep paired probes from ep20 →
   H-variance vs H-bias vs H-knobs-exhausted. Register a belief per hint; winners only via the normal
   path (swept knobs are policy-frozen for probe --set).
+
+## Session 8, Round 1: frontier CONSUMED (measured in interrupted S7R3) — H-knobs-exhausted; all 3 frameworks complete; STOP re-evaluated
+- The previous (interrupted) session RAN `lab frontier` (9 cells, ~20 min) but did not record it or
+  register the belief. This session consumed it. Frontier = aug × WD factorial, each cell a 5-ep
+  paired probe from the ep20 branch point; (train_clean, val) are last-3-ep means; floor 1.56.
+- GRID (aug scales MIXUP_ALPHA/CUTMIX_ALPHA/JITTER together; master cell = a1.0_w0.1):
+  * master cell a1.0_w0.1_s0: val 58.51, train_clean 65.49, gap 6.98 (cached control).
+  * PEAK a0.5_w0.01_s0: val 59.44 (+0.93), train_clean 67.51 (+2.02), gap 8.07 (Δgap +1.09).
+  * aug axis MONOTONIC at wd 0.1: val 59.29 (a0.5) → 58.51 (a1.0) → 56.87 (a2.0); train_clean
+    67.38 → 65.49 → 63.03; gap 8.09 → 6.98 → 6.16. Less aug → MORE fit AND more val, bigger gap.
+  * wd axis FLAT within noise: w0.01 ≈ w0.1 at every aug (e.g. a0.5: 59.44 vs 59.29); w0.5 COLLAPSES
+    everything (underfit: train_clean 55.85-57.04, val 50.12-51.01).
+  * Pareto front = [a0.5_w0.01_s0] only (highest train_clean AND highest val).
+- HARNESS BUG #4 (4th after S7's three): the a0.0 corner (aug=0 → MIXUP_ALPHA=0, CUTMIX_ALPHA=0,
+  JITTER=0) CRASHES all 3 cells — timm Mixup asserts "One of mixup_alpha > 0., cutmix_alpha > 0.,
+  cutmix_minmax not None should be true" (timm/data/mixup.py:155). The default grid `--aug 0,0.5,1,2`
+  includes a value the training code cannot run. The a0.0 cells (least-augmented corner, the trend's
+  extrapolation point) are UNMEASURABLE: would need train.py edited (frozen, not in EDITABLE) to skip
+  mixup at alpha=0. frontier.json gracefully excludes them (n_cells=9). Report to operator.
+- HINTS: only H-knobs-exhausted FIRED ("peak sits at or beside the master cell; moving knobs only
+  trades one coordinate for the other — the constraint is structural"). H-VARIANCE did NOT fire (peak
+  margin +0.93 < floor 1.56 — decision rule needs peak > master + floor). H-BIAS did NOT fire
+  (train_clean does NOT cap across the grid: varies 55.85-67.51, strongly aug-responsive).
+- BELIEF B5 registered (H-knobs-exhausted: peak_margin < 1.56) + tested via analysis/frontier_belief.py
+  (extracts peak_margin to top level): seed 0 peak_margin=0.93 < 1.56 → PASS, posterior 0.819 →
+  INCONCLUSIVE (single seed; honest, not ESTABLISHED). Measured on harness 4dd4df6b74e2 / master
+  9916ca44817c. All 5 beliefs B1-B5 now INCONCLUSIVE (none a fact).
+- INTERPRETATION ("why not 90%", now fully decomposed): the frontier CONFIRMS the capacity-ceiling /
+  info-hungry diagnosis. The model is FIT-LIMITED: less regularisation (aug 0.5, wd 0.01) raises
+  train_clean (+2.02) and val (+0.93, sub-floor) but widens the gap (+1.09, > +0.5 tolerance). The
+  knobs only trade bias (train_clean) against variance (gap); the val coordinate is flat within noise
+  across the whole grid. No aug×wd cell is a genuine win. This is the structural constraint the
+  errors (representation coarse for top-1) + curve (data axis saturates ~79.5 < 90) frameworks
+  already pointed to — now confirmed on the regularization axis too.
+- PROMOTION: the peak is NOT promotable — (1) margin +0.93 < floor 1.56 (within noise); (2) Δgap
+  +1.09 > +0.5 tolerance; (3) swept knobs (MIXUP/CUTMIX/JITTER/WEIGHT_DECAY) are policy-frozen for
+  probe --set (operator must unfreeze first); (4) it is a single-seed 5-ep mid-training probe. No path.
+- STATE: all 3 measurement frameworks COMPLETE (errors ✓, curve ✓, frontier ✓); all fired hints have
+  beliefs (B1 H-data-ceiling, B2 H-budget-steps, B3 H-budget-data, B4 H-ceiling-data, B5
+  H-knobs-exhausted), all INCONCLUSIVE. Master 68.56 INTACT (code 9916ca44817c). GPUs llama-server
+  only, no stray training processes, 0 open hypotheses.
+- STOP RE-EVALUATED: condition "nothing left to test within the rules" is MET — every non-frozen knob
+  is tested-closed (rounds 21-26); all 3 frameworks consumed; no measurement could improve the
+  classifier within the frozen constraints (the only material-gain paths — EPOCHS, TRAIN_IMAGES_PER_CLASS,
+  regularisers — are operator decisions; the a0.0 frontier corner is blocked by harness bug #4 + frozen
+  train.py). STOP touched at lab root; open questions recorded in NEXT.md / facts.md.

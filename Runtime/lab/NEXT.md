@@ -1,5 +1,50 @@
 # Next action
 
+## Session 8, Round 1 — frontier CONSUMED; all 3 frameworks COMPLETE; STOP RE-EVALUATED and RE-WRITTEN.
+The interrupted S7R3 session RAN `lab frontier` (9 cells) but did not record it or register the
+belief. This session consumed it:
+- Frontier result: master cell a1.0_w0.1 val 58.51 / train_clean 65.49 / gap 6.98; PEAK a0.5_w0.01
+  val 59.44 (+0.93) / train_clean 67.51 (+2.02) / gap 8.07 (Δgap +1.09). aug axis MONOTONIC (less
+  aug → more fit + more val, bigger gap); wd axis FLAT within noise; w0.5 underfits. Only
+  H-knobs-exhausted FIRED; H-variance NOT (margin +0.93 < floor 1.56); H-bias NOT (train_clean varies).
+- B5 registered (H-knobs-exhausted, peak_margin < 1.56) + tested via analysis/frontier_belief.py:
+  PASS, posterior 0.819 → INCONCLUSIVE (single seed). All 5 beliefs B1-B5 inconclusive.
+- HARNESS BUG #4: the a0.0 frontier corner CRASHES (timm Mixup asserts alpha>0; default grid
+  --aug 0,0.5,1,2 includes an unrunnable value). The least-augmented corner is UNMEASURABLE without
+  editing frozen train.py. Report to operator (4th bug after S7's three).
+- Peak NOT promotable: margin < floor, Δgap +1.09 > +0.5, swept knobs policy-frozen, single-seed.
+- STOP RE-EVALUATED: condition "nothing left to test within the rules" is MET — every non-frozen knob
+  tested-closed (rounds 21-26); all 3 frameworks consumed; no measurement could improve the classifier
+  within the frozen constraints. STOP re-touched at lab root.
+
+NEXT ACTION for a future session: there is NOTHING to fire within the rules. The only material-gain
+paths are OPERATOR decisions (relax a frozen constraint) — see open questions below. Do NOT fire
+knob-fishing probes (negative EV vs the 0.62 bar). If the harness re-opens a measurement axis (new
+framework / unfrozen knob / fixed harness bug), consume it the same way: MEASURE → register a belief
+per hint → TEST → update. Master 68.56 is the ceiling within the current frozen constraints.
+
+OPEN QUESTIONS (operator / future session):
+1. Operator decision: (a) confirm STOP — 68.56 is final; or (b) authorize relaxing a frozen
+   constraint. Material-gain options, in order of expected value:
+   - EPOCHS (the diagnosis is capacity/SCHEDULE-limited: exp_14's larger model underfit only because
+     40 ep couldn't converge it; the curve steps axis was degenerate but slope@ref 0.18 pts/ep > 0).
+     Plan: relax EPOCHS, re-base the cached control, re-open the capacity axis.
+   - TRAIN_IMAGES_PER_CLASS (curve DATA axis: asymptote 79.51 < 90, val@4x 76.7; CIFAR-100 has
+     500/class, lab trains 300/class; fit predicts ~73.9 at 50k). Needs control re-basing.
+   - A regulariser (MIXUP/CUTMIX/JITTER/WEIGHT_DECAY): the frontier shows less aug raises train_clean
+     + val (sub-floor) but widens the gap > tolerance — so a regulariser change alone cannot promote;
+     it would need the gap rule relaxed too. Lowest priority.
+   If (b) is authorized: remove STOP, re-base the control FIRST.
+2. Harness bugs (canonical analysis/ scripts — not editable; report to operator):
+   (1) errors.py uint8 input + superclass typo super_of[classes[p]] (wrapper analysis/errors_run.py
+   fixes in-memory); (2) curves.py steps fit degenerates (sse 3086, asymptote 532%, short anchors
+   off-trajectory); (3) errors.json val_ceiling_estimate formula inverted (gives 100 when the tail is
+   100% mislabel); (4) frontier.py a0.0 corner crashes (timm Mixup asserts alpha>0 — default grid
+   --aug 0,0.5,1,2 includes an unrunnable value; the least-augmented corner is unmeasurable).
+3. EMA/SWA/TTA remain blocked (code_hash gate rejects a train.py-only change; lab rules treat train.py
+   as fixed; expected gain +0.07-0.2 below the 0.62 bar regardless).
+4. Cosmetic: `lab status`'s UNPROBED list is stale (exp_1-16 all tested-and-closed; facts.md Gotchas).
+
 ## Operator note (2026-12-26) — three measurement frameworks are now integrated into the harness
 The "analysis/ scripts absent from disk / no new measurement axis" gap (Session 3 open
 question 2) is FIXED. The harness now ships three MEASURE frameworks, seeded from

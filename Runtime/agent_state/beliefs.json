@@ -98,5 +98,30 @@
    }
   ],
   "posterior": 0.855
+ },
+ {
+  "id": "B5",
+  "claim": "H-knobs-exhausted: the frontier peak (best aug x wd cell) does NOT beat the master cell by more than the probe floor \u2014 no cell in the regularization grid is a genuine val win; the val plateau is robust across knobs (constraint is structural, not knob-mis-set)",
+  "status": "inconclusive",
+  "prior": {
+   "p_pass_if_true": 0.85,
+   "p_pass_if_false": 0.4
+  },
+  "metric": "peak_margin",
+  "op": "<",
+  "threshold": 1.56,
+  "note": "Measurement already complete (single seed, 5-ep paired probes from ep20); this belief formalizes the FIRED H-knobs-exhausted hint per the S7/B4 pattern (register after hint fires, test vs clean JSON). P(pass|true)=0.85: if structural (no genuine win), true peak margin ~0 and observed margin < floor 1.56 with high prob (3 sigma of paired rms 0.521); not 0.95 because the structural claim is broader than this one margin. P(pass|false)=0.4: if H-variance (genuine win exists) the win could be small (~+1) so observed margin still lands < 1.56 by noise. NOTE: the a0.0 corner CRASHED (harness bug: timm Mixup asserts alpha>0) and is unmeasurable \u2014 this belief covers only the measurable a0.5-a2.0 grid; peak margin +0.93 (a0.5_w0.01 vs master a1.0_w0.1), peak gap margin +1.09 (> +0.5 promo tolerance).",
+  "created": 1798316250,
+  "results": [
+   {
+    "seed": 0,
+    "value": 0.93,
+    "pass": true,
+    "ts": 1798316254,
+    "code_version": "harness 4dd4df6b74e2 / master 9916ca44817c",
+    "result_file": "/tmp/b5_result.json"
+   }
+  ],
+  "posterior": 0.8187
  }
 ]
