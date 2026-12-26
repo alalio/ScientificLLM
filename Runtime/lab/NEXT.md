@@ -1,5 +1,15 @@
 # Next action
 
+## Session 6, Round 1 — STOP RE-EVALUATED and RE-WRITTEN (3rd identical cycle); nothing fired.
+Fresh session; harness again removed the Session-5 STOP file at start (pattern confirmed 3x: S4,
+S5, S6 — re-evaluate every fresh session). memory.md UNCHANGED (856 lines, tail checked);
+MEMORY_DIGEST.md current (136 lines, header refreshed). Re-evaluation: condition "nothing left to
+test within the rules" STILL MET — search space closed at 5+ evidence levels (rounds 21-26); every
+non-frozen knob tested-closed or code-verified-null; belief registry empty; analysis/ scripts still
+absent from disk. STOP re-touched. Health: master INTACT (68.56, code 9916ca44817c, artifacts under
+master/run/), GPUs llama-server only, no stray processes, 0 open hypotheses. Open questions
+UNCHANGED (Session 3 section below). Do NOT fire, do NOT re-audit.
+
 ## Session 5, Round 1 — digest refreshed; STOP RE-EVALUATED and RE-WRITTEN; nothing fired.
 Fresh session: the harness again REMOVED the Session-4 STOP file at start (pattern confirmed:
 STOP must be re-evaluated every fresh session). Memory-digest ritual: memory.md verified UNCHANGED

@@ -854,3 +854,12 @@
   belief registry empty; analysis/ scripts still absent from disk). STOP re-touched at lab root.
 - Health: master INTACT (68.56, code 9916ca44817c, artifacts under master/run/), GPUs llama-server
   only, no stray processes, 0 open hypotheses. Open questions unchanged (NEXT.md).
+
+## Session 6, Round 1: STOP re-evaluated and re-written (3rd identical cycle); no experiment fired
+- Fresh session; harness again removed the Session-5 STOP file at start (pattern confirmed 3x: S4,
+  S5, S6). memory.md UNCHANGED (856 lines, tail checked); MEMORY_DIGEST.md current (136 lines,
+  header refreshed to S6). Re-evaluation: "nothing left to test within the rules" STILL MET
+  (search space closed at 5+ evidence levels; every non-frozen knob tested-closed or
+  code-verified-null; belief registry empty; analysis/ scripts still absent). STOP re-touched.
+- Health: master INTACT (68.56, code 9916ca44817c, artifacts under master/run/), GPUs llama-server
+  only, no stray processes, 0 open hypotheses. Open questions unchanged (NEXT.md).
