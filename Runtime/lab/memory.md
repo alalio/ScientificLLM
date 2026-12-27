@@ -989,3 +989,26 @@
   (knob-fishing / redundant measurement, negative EV — reasoning in S9R1 entry above). Master
   68.56 is FINAL within the frozen constraints; only operator decisions (EPOCHS, then
   TRAIN_IMAGES_PER_CLASS) can move it.
+
+## Session 11, Round 1 (fresh, 2026-12-27): memory-digest ritual done; harness added NO_EXP_STOP fail-safe; STOP re-confirmed (7th cycle); nothing fired
+- Fresh session; harness removed STOP and added a NEW mechanism: `NO_EXP_STOP_ROUNDS = 3`
+  (src/utils.py:121 + src/claude_code.py session_loop). The session loop now stops after 3
+  consecutive rounds with NO new experiment (no probe/confirm/promote ledger record AND no training
+  active) even if every round edits docs — the explicit fail-safe against the endless health-check
+  loop (~120 rounds). The loop also honors the STOP file (`while ... and not (ROOT/"STOP").exists()`).
+  The previous session's ledger already shows `{"kind":"no_exp_stop","round":3,"noexp":3}`.
+- Memory-digest ritual DONE: memory.md read in full (992 lines) → MEMORY_DIGEST.md rewritten (~120
+  lines: exp_1-16 one entry each, audit rounds 21-26, the 3 frameworks, 5 harness bugs, surviving
+  mechanisms, ruled-out list, state). Then read facts.md / NEXT.md / lab status / belief.py show.
+- Verified UNCHANGED since S10R1 (git diff HEAD empty for src/ AND analysis/): analysis scripts
+  byte-identical (ALL FIVE harness bugs persist); FROZEN set + COMMANDS unchanged (no new
+  framework/command); master 68.56 INTACT (code 9916ca44817c, artifacts present, config knobs all at
+  tested sweet spots); GPUs hold only this session's llama-server, no stray training; 0 open
+  hypotheses; B1-B5 all INCONCLUSIVE.
+- No measurement axis re-opened → STOP condition STILL MET. STOP re-touched. No lever fired: every
+  non-frozen knob is tested-closed (rounds 15-26), all 3 frameworks consumed, and NO unexplained
+  measurement motivates a probe (errors→capacity-coarse-for-top-1; curve→data saturates <90;
+  frontier→knobs trade bias↔variance, H-knobs-exhausted). Firing = knob-fishing, negative EV.
+- Lesson: the harness has now institutionalized the exit — NO_EXP_STOP=3 means a no-experiment
+  session self-terminates after 3 rounds. The correct behavior for a future fresh session is the
+  same: verify nothing changed, and if the search space is still closed, touch STOP and do NOT fire.

@@ -8,11 +8,16 @@
 - Older master (LR 1e-3, no clip): 66.95, gap 11.19 — archived history/1221-181743
 
 ## Active runs
-- NONE. S8R1: ALL THREE measurement frameworks COMPLETE — errors ✓, curve ✓, frontier ✓. Master
+- NONE. S11R1: ALL THREE measurement frameworks COMPLETE — errors ✓, curve ✓, frontier ✓. Master
   INTACT (68.56, code 9916ca44817c). Beliefs B1-B5 registered+tested, all INCONCLUSIVE. STOP condition
   ("nothing left to test within the rules") is MET — STOP re-touched at lab root; open questions in
   NEXT.md. Frameworks are MEASURE steps — do NOT fire tuning probes; the only material-gain paths
   (EPOCHS / TRAIN_IMAGES_PER_CLASS / regularisers) are operator decisions.
+- NEW harness mechanism (S11): `NO_EXP_STOP_ROUNDS = 3` (src/utils.py:121, src/claude_code.py). The
+  session loop stops after 3 consecutive rounds with no new experiment (no probe/confirm/promote
+  ledger record AND no training active), even if every round edits docs — the explicit fail-safe
+  against the endless health-check loop. The loop also honors the STOP file. A no-experiment session
+  now self-terminates after 3 rounds regardless of STOP.
 
 ## Dead / refuted (full detail: MEMORY_DIGEST.md + Key findings below)
 - exp_1 input norm: neutral (Δ-0.06). REFUTED.
