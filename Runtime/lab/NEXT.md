@@ -1,5 +1,13 @@
 # Next action
 
+## Session 10, Round 1 (resumed, 2026-12-27) — health check; identical to S9R1; STOP RE-CONFIRMED (6th cycle); nothing fired.
+Harness again removed STOP at session start and re-copied the analysis scripts. Verified UNCHANGED
+(scripts byte-identical to the last commit; all four harness bugs persist; FROZEN/COMMANDS unchanged;
+master 68.56 intact; 0 open hypotheses; B1-B5 inconclusive; the only new commit is the S9R1 work).
+No measurement axis re-opened → STOP condition still holds; STOP re-touched. There is NOTHING to fire
+within the rules — see the S9R1 section below for the full reasoning and the OPEN QUESTIONS (operator
+decisions: EPOCHS first, then TRAIN_IMAGES_PER_CLASS; 4 harness bugs to report).
+
 ## Session 9, Round 1 (resumed, 2026-12-27) — harness removed STOP + refreshed scripts UNCHANGED; STOP RE-CONFIRMED. Nothing fired.
 The harness removed the S8R1 STOP at session start and refreshed the canonical analysis scripts.
 VERIFIED nothing material changed (git diff af9ec83..HEAD + direct reads):

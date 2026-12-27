@@ -977,3 +977,15 @@
   and it is not promotable anyway (gap rule + frozen knobs). Firing any of these = knob-fishing /
   redundant measurement (negative EV). Master 68.56 is FINAL within the frozen constraints; the only
   material-gain paths are operator decisions (EPOCHS, then TRAIN_IMAGES_PER_CLASS).
+
+## Session 10, Round 1 (resumed, 2026-12-27): health check — identical to S9R1; STOP re-confirmed (6th cycle); nothing fired
+- Harness again removed STOP at session start and re-copied the analysis scripts (mtime 17:49).
+  Verified UNCHANGED: scripts byte-identical to the last commit (git clean); all four harness bugs
+  persist (errors.py :79 uint8, :235 superclass double-index, :276 inverted ceiling; curves steps
+  degenerate; frontier launcher --aug default still includes the crashing 0); FROZEN/COMMANDS
+  unchanged; master 68.56 intact (code 9916ca44817c); 0 open hypotheses; B1-B5 inconclusive.
+  The only new commit (01396d2) is the harness committing the S9R1 work.
+- No measurement axis re-opened → STOP condition STILL MET. STOP re-touched. No lever fired
+  (knob-fishing / redundant measurement, negative EV — reasoning in S9R1 entry above). Master
+  68.56 is FINAL within the frozen constraints; only operator decisions (EPOCHS, then
+  TRAIN_IMAGES_PER_CLASS) can move it.
