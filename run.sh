@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+
 # One-shot: clone + setup + start harness. Invoke from a notebook cell:
 #   !GITHUB_REMOTE=https://github.com/you/ScientificLLM.git \
 #    GITHUB_TOKEN=ghp_... bash /kaggle/working/ScientificLLM/run.sh
