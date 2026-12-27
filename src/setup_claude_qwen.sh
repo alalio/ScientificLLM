@@ -107,11 +107,11 @@ case "$PRESET" in
     SAMPLING=(--temp 1.0 --top-p 1.0 --top-k 0 --min-p 0.005)
     CACHE_RAM=1024                               # RAM is needed for the experts
     GPU_ARGS=()
-    if [ -n "${NCMOE:-}" ]; then
-      GPU_ARGS=(--n-cpu-moe "$NCMOE")
-    else
-      GPU_ARGS=(--cpu-moe --moe-cache-fit --fit-target 1024)
-    fi
+    #if [ -n "${NCMOE:-}" ]; then
+    #  GPU_ARGS=(--n-cpu-moe "$NCMOE")
+    #else
+    #  GPU_ARGS=(--cpu-moe --moe-cache-fit --fit-target 1024)
+    #fi
     ;;
   *) die "Unknown PRESET '$PRESET' (use qwen3.6, qwen3.8, qwen4, or mistral)" ;;
 esac
