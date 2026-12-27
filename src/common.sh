@@ -31,12 +31,25 @@ check_gpus() {
   [ "$n" -ge 2 ] || die "Found $n GPU. This setup needs 'GPU T4 x2'."
 }
 
+# Strata is several processes: the "strata launch" client, the Python server
+# (python -m serve.server) and the strata-nemochonk engine that holds the GPUs.
+STRATA_PROCS='launch --family nemochonk|-m serve\.server|serve/server\.py|strata_control|strata-nemochonk'
+stop_strata() {
+  pkill -f -- "$STRATA_PROCS" 2>/dev/null || true
+  for _ in $(seq 1 30); do pgrep -f -- "$STRATA_PROCS" >/dev/null || break; sleep 1; done
+  pkill -9 -f -- "$STRATA_PROCS" 2>/dev/null || true
+  # anything of Strata's still on a GPU under another name
+  local pid
+  for pid in $(nvidia-smi --query-compute-apps=pid --format=csv,noheader,nounits 2>/dev/null); do
+    if tr '\0' ' ' 2>/dev/null <"/proc/$pid/cmdline" | grep -qi strata; then kill -9 "$pid" 2>/dev/null || true; fi
+  done
+}
+
 # stop any old model server (either backend) and wait for the GPU memory
 free_gpus() {
 log "Stopping any old llama-server and waiting for GPU memory to free up"
 pkill -x llama-server 2>/dev/null || true
-pkill -f strata-nemochonk 2>/dev/null || true
-pkill -f 'strata.*serve/server\.py' 2>/dev/null || true
+stop_strata
 for _ in $(seq 1 30); do
   pgrep -x llama-server >/dev/null || break
   sleep 1

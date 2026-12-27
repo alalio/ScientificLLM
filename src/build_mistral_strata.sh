@@ -20,9 +20,22 @@ fi
 LAUNCH=("$STRATA" launch --family nemochonk --model compact --gpu 0,1
   --context "$CTX" --vision off --tune skip --access local --port "$PORT"
   --data-dir /kaggle/tmp/strata --yes --no-tui)
-# first run of a session: a normal launch installs the model and writes the config
+# First run of a session: a normal launch installs the model and writes the
+# config. It also starts a server with the default settings, and the launch may
+# not return, so run it in the background and stop everything once it has loaded.
+loaded() { curl -fs "http://127.0.0.1:$PORT/health" 2>/dev/null | grep -Eq '"loaded": *true'; }
 if [ ! -f "$CFG" ]; then
-  "${LAUNCH[@]}" >"$LOG" 2>&1 </dev/null || true
+  log "First launch: installing the model and writing the config"
+  setsid nohup "${LAUNCH[@]}" >"$LOG" 2>&1 </dev/null &
+  FIRST_PID=$!
+  for _ in $(seq 1 720); do
+    [ -f "$CFG" ] && loaded && break
+    # give up waiting if nothing of Strata is running any more
+    kill -0 "$FIRST_PID" 2>/dev/null || pgrep -f -- "$STRATA_PROCS" >/dev/null || break
+    sleep 5
+  done
+  log "Stopping the first server so that the new config is applied"
+  free_gpus
 fi
 [ -f "$CFG" ] || { tail -n 40 "$LOG" >&2; die "Strata config not found: $CFG"; }
 python3 - "$CFG" "$VRAM_RESERVE" <<'PY'
@@ -38,7 +51,7 @@ setsid nohup "${LAUNCH[@]}" >>"$LOG" 2>&1 </dev/null &
 log "Waiting for the model to load"
 READY=0
 for _ in $(seq 1 360); do
-  if curl -fs "http://127.0.0.1:$PORT/health" 2>/dev/null | grep -Eq '"loaded": *true'; then READY=1; break; fi
+  if loaded; then READY=1; break; fi
   sleep 5
 done
 if [ "$READY" != 1 ]; then
