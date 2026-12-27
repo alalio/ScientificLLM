@@ -66,6 +66,9 @@ GPU_ARGS=()
 CACHE_RAM=4096
 
 case "$PRESET" in
+  mistral)
+    # omit thisi sase, we will call another script to setup it ( #FIXME: nasty)
+    ;;
   qwen3.6)
     HF_REPO="unsloth/Qwen3.6-35B-A3B-GGUF"
     INCLUDE="Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf"    # 22.4 GB
