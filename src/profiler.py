@@ -76,10 +76,12 @@ def make_view():
         return Plain()
 
 
-def pump(stream, prof, view, raw_file, max_tools=None, wall_s=None, on_kill=None):
+def pump(stream, prof, view, raw_file, max_tools=None, wall_s=None, on_kill=None,
+         max_ctx=None):
     """Consume the Claude stream, feed profiler + view, enforce caps.
     Returns the killed_for reason if a cap was hit, else None."""
     killed_for = None
+    running = set()          # ids of tool calls that have no result yet
     for line in stream:
         raw_file.write(line)
         raw_file.flush()
@@ -88,6 +90,23 @@ def pump(stream, prof, view, raw_file, max_tools=None, wall_s=None, on_kill=None
             view.feed(line)
         except Exception as exc:
             print(f"[view error: {exc}] {line.rstrip()[:200]}", flush=True)
+        # Context cap: stop only right after a tool result, when nothing is
+        # running, so a training job is never killed half way.
+        got_result = False
+        try:
+            for c in json.loads(line)["message"]["content"]:
+                if c.get("type") == "tool_use":
+                    running.add(c["id"])
+                elif c.get("type") == "tool_result":
+                    running.discard(c["tool_use_id"])
+                    got_result = True
+        except (ValueError, KeyError, TypeError, AttributeError):
+            pass
+        if max_ctx and got_result and not running and prof.last_ctx > max_ctx:
+            killed_for = f"context_cap {prof.last_ctx}>{max_ctx}"
+            if on_kill:
+                on_kill()
+            break
         if max_tools and prof.sum_tools >= max_tools:
             killed_for = f"tool_cap {prof.sum_tools}"
             if on_kill:

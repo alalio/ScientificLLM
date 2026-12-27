@@ -58,6 +58,7 @@ def run_claude(cmd, deadline, max_tools=None, wall_s=None):
         with open(STATE / "claude.jsonl", "a") as raw:
             killed_for = pump(p.stdout, prof, view, raw,
                               max_tools=max_tools, wall_s=wall_s,
+                              max_ctx=CTX_RESET_THRESHOLD,
                               on_kill=lambda: kill_tree(p.pid))
         rc = p.wait()
         if killed_for:
@@ -202,10 +203,18 @@ def session_loop(deadline, settings):
                 save_sid(sid)
         changed = substantive_mark() != before
         doc_changed = doc_mark() != doc_before
-        stale = 0 if (changed or doc_changed) else stale + 1
+        # Too big to resume: drop it now, in single-session mode too.
+        full = getattr(res, "last_ctx", 0) > CTX_RESET_THRESHOLD
+        if full:
+            print(f"  context {res.last_ctx}>{CTX_RESET_THRESHOLD}: "
+                  "next round starts a fresh conversation", flush=True)
+            sid = None
+            window = 0
+            (STATE / "session.json").unlink(missing_ok=True)
+        stale = 0 if (changed or doc_changed or full) else stale + 1
         doc_only = doc_only + 1 if (not changed and doc_changed) else 0
         exp_now = exp_mark()
-        if exp_now != last_exp or training_active():
+        if exp_now != last_exp or training_active() or full:
             noexp = 0
         else:
             noexp += 1

@@ -173,7 +173,9 @@ ROUND_MAX_STALE = 3
 NO_EXP_STOP_ROUNDS = int(os.environ.get("HARNESS_NO_EXP_STOP_ROUNDS", "3"))
 MAX_DOC_ONLY_ROUNDS = int(os.environ.get("HARNESS_MAX_DOC_ONLY_ROUNDS", "1"))
 SESSION_MAX_TURNS = 200
-CTX_RESET_THRESHOLD = 200_000
+# 76% of the server's context window (262144 unless CTX says otherwise)
+CTX_RESET_THRESHOLD = int(os.environ.get("HARNESS_CTX_RESET")
+                          or 0.76 * int(os.environ.get("CTX", "262144")))
 CARD_MAX_CHARS = 2600
 
 # Ledger kinds that represent real information gain (not doc churn).
