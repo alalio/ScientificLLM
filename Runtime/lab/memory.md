@@ -949,3 +949,31 @@
   classifier within the frozen constraints (the only material-gain paths — EPOCHS, TRAIN_IMAGES_PER_CLASS,
   regularisers — are operator decisions; the a0.0 frontier corner is blocked by harness bug #4 + frozen
   train.py). STOP touched at lab root; open questions recorded in NEXT.md / facts.md.
+
+## Session 9, Round 1 (resumed conversation, 2026-12-27): harness removed STOP + refreshed scripts UNCHANGED; STOP re-confirmed; nothing fired
+- The harness removed the S8R1 STOP file at session start (pattern now 5x: S4, S5, S6, S8, S9) and
+  refreshed the canonical analysis scripts (mtime 17:24). VERIFIED by git diff + direct read that
+  NOTHING material changed:
+  * analysis/curves.py, errors.py, frontier.py are byte-identical to the last commit (git diff
+    af9ec83..HEAD shows only my frontier_belief.py added). All FOUR harness bugs persist: errors.py
+    uint8 input (line 79, no to_input), superclass double-index super_of[classes[p]] (line 235,
+    classes is a list), inverted val_ceiling_estimate (line 276); curves.py steps fit still
+    degenerate (c_fixed only pins the 3-point data axis, steps axis still grid-searches c); frontier
+    launcher cmd_frontier still defaults --aug 0,0.5,1,2 with no alpha=0 guard → a0.0 corner still
+    crashes in timm Mixup.
+  * FROZEN set (utils.py:90) UNCHANGED; COMMANDS (tools.py:1208) UNCHANGED (no new framework/command);
+    master/config.py frozen values unchanged (EPOCHS 40, TRAIN_IMAGES_PER_CLASS 300, WD 0.1, ...).
+  * master INTACT (68.56, code 9916ca44817c); 0 open hypotheses; beliefs B1-B5 all INCONCLUSIVE.
+  * The only real harness changes: mistral support in src/setup_claude_qwen.sh (qwen-engine setup,
+    irrelevant to this claude-code session) and the commit of the S8R1 work (9bc70bc).
+- NO measurement axis was re-opened (no new framework, no unfrozen knob, no fixed bug). The STOP
+  condition "nothing left to test within the rules" STILL MET. STOP re-touched at lab root.
+- Considered and REJECTED new MEASURE work (all confirmatory, none actionable): (a) creating the
+  missing grad_noise.py / hessian_spectrum.py / perclass_calibration.py — R21-R23 already did
+  per-class + gradient + internal-state audits ad hoc, and the model is converged (LR 1.56e-8,
+  upd_ratio ~1e-4) at its capacity ceiling, so these would only confirm; (b) re-running errors/curve/
+  frontier — scripts unchanged → identical (degenerate/broken) outputs; (c) measuring the a0.0 frontier
+  corner — needs master code edited (would invalidate the cached control) or a hacky timm workaround,
+  and it is not promotable anyway (gap rule + frozen knobs). Firing any of these = knob-fishing /
+  redundant measurement (negative EV). Master 68.56 is FINAL within the frozen constraints; the only
+  material-gain paths are operator decisions (EPOCHS, then TRAIN_IMAGES_PER_CLASS).

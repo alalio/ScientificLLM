@@ -1,5 +1,23 @@
 # Next action
 
+## Session 9, Round 1 (resumed, 2026-12-27) — harness removed STOP + refreshed scripts UNCHANGED; STOP RE-CONFIRMED. Nothing fired.
+The harness removed the S8R1 STOP at session start and refreshed the canonical analysis scripts.
+VERIFIED nothing material changed (git diff af9ec83..HEAD + direct reads):
+- analysis/curves.py, errors.py, frontier.py byte-identical to the last commit → ALL FOUR harness
+  bugs persist (errors uint8 + superclass double-index + inverted ceiling; curves steps fit degenerate;
+  frontier a0.0 crashes in timm Mixup). The 17:24 mtime is just a re-copy.
+- FROZEN set + COMMANDS unchanged; master/config.py frozen values unchanged; master 68.56 intact;
+  0 open hypotheses; beliefs B1-B5 all INCONCLUSIVE.
+- Only real changes: mistral support in the qwen-engine setup (irrelevant here) + the S8R1 commit.
+NO measurement axis was re-opened → the STOP condition still holds. STOP re-touched at lab root.
+Considered and REJECTED redundant/confirmatory MEASURE work (creating the missing grad_noise /
+hessian_spectrum / perclass_calibration scripts; re-running the unchanged frameworks; measuring the
+a0.0 corner) — all would only confirm the existing diagnosis (converged, capacity ceiling) and none
+is actionable; see memory.md S9R1 for the reasoning. Master 68.56 is FINAL within the frozen
+constraints. NEXT ACTION: there is NOTHING to fire within the rules. If the harness re-opens a
+measurement axis (new framework / unfrozen knob / fixed harness bug), consume it: MEASURE → register
+a belief per hint → TEST → update. The only material-gain paths are the OPERATOR decisions below.
+
 ## Session 8, Round 1 — frontier CONSUMED; all 3 frameworks COMPLETE; STOP RE-EVALUATED and RE-WRITTEN.
 The interrupted S7R3 session RAN `lab frontier` (9 cells) but did not record it or register the
 belief. This session consumed it:
