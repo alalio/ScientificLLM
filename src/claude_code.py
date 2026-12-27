@@ -102,6 +102,10 @@ def write_settings():
             "CLAUDE_CODE_ATTRIBUTION_HEADER": "0",
             "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
             "DISABLE_AUTO_COMPACT": "1",
+            # llama-server is alive whenever the agent runs a command: CPU only.
+            # `lab` training sets its own GPU list after stopping the server.
+            "CUDA_VISIBLE_DEVICES": "",
+            "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1",
             "MAX_THINKING_TOKENS": "8000",
         },
         "permissions": {"deny": deny},
@@ -122,7 +126,7 @@ def ensure_llama_ready(deadline):
         print("  clearing stale GPU_BUSY", flush=True)
         GPU_BUSY.unlink(missing_ok=True)
         GPU_BUSY_JSON.unlink(missing_ok=True)
-    if not healthy():
+    if not training_active() and not healthy():
         print("  llama-server not running; starting", flush=True)
         try:
             start()

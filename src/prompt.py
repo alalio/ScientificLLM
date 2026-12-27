@@ -153,6 +153,11 @@ Workflow for a round:
    Only `lab promote N` changes master; write durable notes at round end.
 
 Rules:
+- Your own commands are CPU only and light (torch.set_num_threads(2), under 5 minutes):
+  llama-server holds the GPUs. GPU work goes only through `lab`.
+- Run `lab smoke`, `noise`, `calibrate`, `probe` and `confirm` in the FOREGROUND, as one
+  command that waits for the result. Never use nohup, `&` or sleep polling: training stops
+  llama-server (your model) to free the GPUs, so any request made meanwhile fails.
 - Never consider a mechanism confirmed or refuted on a single seed or on a
   killed run. Kills are for compute safety, not falsification.
 - A positive result that widens the train-val gap by more than +0.5 pts is a

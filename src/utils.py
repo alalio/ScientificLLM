@@ -165,7 +165,7 @@ HOURS = float(os.environ.get("HARNESS_HOURS", "12"))
 N_ROUNDS_BEFORE_RESET = int(os.environ.get("HARNESS_N_ROUNDS_BEFORE_RESET", "1"))
 ROUND_TURNS = 150
 ROUND_TOOLS = 60
-ROUND_WALL_S = 3600
+ROUND_WALL_S = 3 * 3600   # must exceed a long foreground confirm
 ROUND_MAX_STALE = 3
 # Stop after this many consecutive rounds with no *substantive* scientific
 # activity (a distinct diagnosis card, probe, confirm, promote, or belief test).
@@ -400,16 +400,17 @@ def kill_tree(pid):
 class gpus_free:
     """Save KV cache, kill llama, run training, restart llama, restore KV cache.
 
-    The swap is skipped in qwen mode — the LLM there IS llama, so it must stay
-    up (qwen trains with a smaller batch and 32k context instead of swapping).
+    Both engines: GPU training never runs while llama-server is alive.
     """
     def __enter__(self):
-        self.swap = (HARNESS_ENGINE != "qwen"
-                     and bool(pids()) and LLAMA_SPEC.exists())
+        self.swap = bool(pids())
         if self.swap:
+            capture()           # remember how to restart it before killing it
             slot("save")
             stop()
             time.sleep(5)
+            if pids():
+                raise RuntimeError("llama-server is still alive; not training")
         return self
 
     def __exit__(self, *exc):
@@ -590,7 +591,9 @@ def start():
     spec, cmd, url = server()
     SLOTS.mkdir(parents=True, exist_ok=True)
     STATE.mkdir(parents=True, exist_ok=True)
-    env = dict(os.environ, **spec["env"])
+    env = dict(os.environ)
+    env.pop("CUDA_VISIBLE_DEVICES", None)   # never inherit the agent's CPU-only guard
+    env.update(spec["env"])
     with open(STATE / "llama.log", "a") as f:
         p = subprocess.Popen(cmd, cwd=spec["cwd"], env=env,
                              stdin=subprocess.DEVNULL, stdout=f, stderr=f,

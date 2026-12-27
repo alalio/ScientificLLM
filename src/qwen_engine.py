@@ -57,6 +57,8 @@ def start_llama():
 
 
 def ensure_llama():
+    while training_active():   # never bring llama up beside GPU training
+        time.sleep(10)
     if not healthy():
         start_llama()
 
