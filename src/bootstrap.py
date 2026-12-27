@@ -123,3 +123,19 @@ def ensure_belief_script():
     src = SRC / "belief.py"
     if src.exists():
         (ROOT / "belief.py").write_text(src.read_text())
+
+
+def ensure_analysis_scripts():
+    """Seed the harness-owned diagnostic scripts (src/analysis/*.py) into the
+    lab root's analysis/ dir, like belief.py: refreshed every session start,
+    the agent reads/runs them but the canonical copies live in git. These are
+    the MEASURE frameworks: errors.py (lab errors), curves.py (lab curve),
+    frontier.py (lab frontier). Agent-added scripts in the same dir are
+    overwritten only if they share a name with a canonical one."""
+    src_dir = SRC / "analysis"
+    if not src_dir.is_dir():
+        return
+    dst = ROOT / "analysis"
+    dst.mkdir(parents=True, exist_ok=True)
+    for p in sorted(src_dir.glob("*.py")):
+        (dst / p.name).write_text(p.read_text())

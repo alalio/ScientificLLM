@@ -16,6 +16,11 @@ Environment (all optional):
   HARNESS_SET=json           config overrides for this run, e.g. '{"LABEL_SMOOTHING": 0.05}'
   HARNESS_BRANCH_EPOCHS=a,b  epochs at which runs starting from scratch save checkpoints
   HARNESS_SYNC_BN=1          synchronise BatchNorm across GPUs (default: per-GPU BatchNorm)
+  HARNESS_DATA_FRAC=f        DIAGNOSTIC ONLY: train on the first f fraction of the images per
+                             class (e.g. 0.25 -> 7.5k images). Honoured only by `lab curve`
+                             data-subsample runs; probe/confirm never set it, and a run with
+                             f != 1 is never probe-able or promotable — a measurement, not a
+                             recipe change (TRAIN_IMAGES_PER_CLASS stays frozen).
 
 Outputs: metrics.json (rewritten every epoch), dynamics.jsonl (one line per epoch), state.pt,
 per_class_val_acc.json, ckpt_ep{10,20,30}.pt.
@@ -44,6 +49,8 @@ STAT_EVERY = 4            # iterations between gradient-norm samples
 CLEAN_TRAIN_STRIDE = 6    # every 6th training image (5,000) is evaluated without augmentation
 KINDS = {"l1": "mbconv", "l2": "win_attn", "l3": "grid_attn"}
 SYNC_BN = os.environ.get("HARNESS_SYNC_BN", "0") == "1"
+# Diagnostic-only train-set subsample (see `lab curve`); 1.0 = the frozen split.
+DATA_FRAC = float(os.environ.get("HARNESS_DATA_FRAC", "1.0"))
 
 warnings.filterwarnings("ignore", message=".*lr_scheduler.step.*")
 
@@ -81,10 +88,14 @@ def load_data(device):
     te = datasets.CIFAR100(root=config.DATA_DIR, train=False, download=True)
     targets = np.array(tr.targets)
     n_tr, n_va = config.TRAIN_IMAGES_PER_CLASS, config.VAL_IMAGES_PER_CLASS
+    # HARNESS_DATA_FRAC: diagnostic-only subsample (first f fraction per class,
+    # deterministic). Never set by probe/confirm; `lab curve` uses it to measure
+    # the data axis of the learning curve. The val/test splits are untouched.
+    n_tr_eff = max(1, int(round(n_tr * DATA_FRAC))) if DATA_FRAC < 1.0 else n_tr
     tr_idx, va_idx = [], []
     for c in range(config.NUM_CLASSES):
         idx = np.where(targets == c)[0]
-        tr_idx.append(idx[:n_tr])
+        tr_idx.append(idx[:n_tr_eff])
         va_idx.append(idx[n_tr:n_tr + n_va])
     x = torch.from_numpy(tr.data).permute(0, 3, 1, 2).contiguous()
     y = torch.tensor(tr.targets)
@@ -95,7 +106,7 @@ def load_data(device):
          "test_y": torch.tensor(te.targets)}
     d = {k: v.to(device) for k, v in d.items()}
     d["classes"] = tr.classes
-    assert len(d["train_x"]) == config.NUM_CLASSES * n_tr, "train subset size changed"
+    assert len(d["train_x"]) == config.NUM_CLASSES * n_tr_eff, "train subset size changed"
     assert len(d["test_x"]) == 10000
     return d
 
@@ -315,7 +326,8 @@ def main():
     probe_x = data.to_input(d["val_x"][::20][:512])          # spread over all classes
     meta = {"code_dir": os.getcwd(), "overrides": overrides, "seed": seed, "resume": resume,
             "start_epoch": start, "stop_epoch": stop, "params": n_params, "gpus": world,
-            "sync_bn": bool(ddp and SYNC_BN), "batch_size": config.BATCH_SIZE}
+            "sync_bn": bool(ddp and SYNC_BN), "batch_size": config.BATCH_SIZE,
+            "data_frac": DATA_FRAC}
     hist = {k: [] for k in ("val_acc", "val_loss", "train_clean_acc", "train_clean_loss", "train_loss_mix")}
     if main_proc:
         print(f"params {n_params:,} | epochs {start + 1}..{stop} of {config.EPOCHS} | seed {seed} "

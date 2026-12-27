@@ -1,0 +1,223 @@
+{
+ "master_run": "/kaggle/working/ScientificLLM/Runtime/lab/master/run",
+ "master_final_val_acc": 68.56,
+ "master_curve_len": 40,
+ "target": 90.0,
+ "steps": {
+  "points": [
+   [
+    1,
+    3.79
+   ],
+   [
+    2,
+    4.56
+   ],
+   [
+    3,
+    4.99
+   ],
+   [
+    4,
+    2.92
+   ],
+   [
+    5,
+    3.21
+   ],
+   [
+    6,
+    8.29
+   ],
+   [
+    7,
+    10.04
+   ],
+   [
+    8,
+    15.99
+   ],
+   [
+    9,
+    20.87
+   ],
+   [
+    10,
+    24.01
+   ],
+   [
+    10,
+    27.22
+   ],
+   [
+    11,
+    18.95
+   ],
+   [
+    12,
+    23.76
+   ],
+   [
+    13,
+    30.31
+   ],
+   [
+    14,
+    32.17
+   ],
+   [
+    15,
+    40.28
+   ],
+   [
+    16,
+    43.9
+   ],
+   [
+    17,
+    42.18
+   ],
+   [
+    18,
+    45.23
+   ],
+   [
+    19,
+    50.3
+   ],
+   [
+    20,
+    45.61
+   ],
+   [
+    20,
+    48.03
+   ],
+   [
+    21,
+    50.34
+   ],
+   [
+    22,
+    54.95
+   ],
+   [
+    23,
+    56.95
+   ],
+   [
+    24,
+    57.2
+   ],
+   [
+    25,
+    60.75
+   ],
+   [
+    26,
+    61.37
+   ],
+   [
+    27,
+    62.59
+   ],
+   [
+    28,
+    62.49
+   ],
+   [
+    29,
+    64.5
+   ],
+   [
+    30,
+    64.53
+   ],
+   [
+    31,
+    65.6
+   ],
+   [
+    32,
+    66.2
+   ],
+   [
+    33,
+    66.62
+   ],
+   [
+    34,
+    67.26
+   ],
+   [
+    35,
+    68.14
+   ],
+   [
+    36,
+    68.03
+   ],
+   [
+    37,
+    68.02
+   ],
+   [
+    38,
+    68.37
+   ],
+   [
+    39,
+    68.63
+   ],
+   [
+    40,
+    68.56
+   ]
+  ],
+  "fit": {
+   "a": 532.141,
+   "b": 560.4902,
+   "c": 0.05,
+   "sse": 3086.2451,
+   "c_fixed": false
+  },
+  "asymptote": 532.141,
+  "budget_for_target": 114.9,
+  "target": 90.0,
+  "val_at_4x_budget": 97.27,
+  "ref_budget": 40,
+  "slope_at_ref": 0.18000000000000002,
+  "rising_at_ref": true,
+  "verdict": "H-budget plausible: curve still rising at the reference budget; reaching 90.0% needs B=114.9 (2.9x current); asymptote 532.141"
+ },
+ "data": {
+  "points": [
+   [
+    7500,
+    34.44
+   ],
+   [
+    15000,
+    56.34
+   ],
+   [
+    30000,
+    68.56
+   ]
+  ],
+  "fit": {
+   "a": 79.51,
+   "b": 339385.7143,
+   "c": 1.0,
+   "sse": 0.4608,
+   "c_fixed": true
+  },
+  "asymptote": 79.51,
+  "budget_for_target": null,
+  "target": 90.0,
+  "val_at_4x_budget": 76.68,
+  "ref_budget": 30000,
+  "verdict": "H-ceiling plausible: asymptote 79.51 < 90.0% \u2014 no budget on this axis reaches the target; recipe/capacity binding"
+ },
+ "note": "steps axis: B = epochs from scratch (master curve is free); data axis: B = training images (HARNESS_DATA_FRAC subsamples). Fit: val_acc(B) = a - b*B^(-c). Hints are decision rules, not conclusions \u2014 register a belief per axis."
+}

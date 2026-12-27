@@ -1,11 +1,12 @@
-# Memory digest — memory.md compressed at session start (Session 6, Round 1)
+# Memory digest — memory.md compressed at session start (Session 8, Round 1)
 
-Source: memory.md (856 lines, append-only log). This digest is the working knowledge of the
-experiments; memory.md remains the full record. Current state: master 68.56 final (code
-9916ca44817c), 0 open hypotheses, belief registry empty. STOP pattern (confirmed 3x): written in
-Session 3 R1, removed by the harness at each subsequent session start (S4, S5, S6), re-evaluated
-and re-written each time — the condition "nothing left to test within the rules" has held every
-session; each fresh session must re-evaluate it from scratch.
+Source: memory.md (append-only, ~945 lines). This digest is the working knowledge of past
+experiments; memory.md remains the full record. Current state: master 68.56 (code 9916ca44817c),
+0 open hypotheses, beliefs B1-B5 all INCONCLUSIVE. ALL THREE measurement frameworks are COMPLETE
+(errors ✓, curve ✓, frontier ✓). The frameworks are MEASURE steps (decompose "why not 90%" into
+representation/data × budget × knobs); winners go through probe → confirm → promote only. With the
+frontier consumed, the STOP condition ("nothing left to test within the rules") is MET again — STOP
+re-touched at lab root; open questions in NEXT.md.
 
 ## Experiments (16 total: 1 win, 11 losses, 2 killed-dropped, 2 stale dirs)
 
@@ -53,49 +54,68 @@ session; each fresh session must re-evaluate it from scratch.
   cliff is non-linear); clip helps but cannot rescue 2e-3. LR 1.75e-3 is the HARD ceiling, now
   proven with data, not extrapolation.
 
-## Audit rounds 21-26 — consolidation at 5+ evidence levels; no experiments fired
+## Audit rounds 21-26 — consolidation at 5+ evidence levels (SUPERSEDED by the frameworks, then re-confirmed)
 - R21 (behavioural/per-class): worst classes = fine-grained animals (seal 0.28, otter 0.34, bear
   0.38, mouse 0.40); best = distinct objects (road 0.97, skunk 0.94). Typical CIFAR-100 shape,
-  NO pathology, NO targeted fix. Late dynamics: val flat ~68.5 over 6 ep, LR 1.56e-8 @ep40 =
-  FULLY CONVERGED; mean_conf 0.51 < acc 0.68 = UNDERCONFIDENT (well-regularised, not memorising).
-  Calibration is not a lever (the metric is val_acc; train.py frozen).
-- R22 (code): scheduler = OneCycleLR (max 1.75e-3, pct_start 0.3, div_factor 25 → init 7e-5,
-  final_div_factor 5000 → final 1.4e-8) — matches dynamics; model FULLY CONVERGED →
-  FINAL_DIV_FACTOR is below the noise floor (UNTESTABLE); DIV_FACTOR is a secondary knob on a
-  flat frontier (not promotable, direction unclear). Loss = standard CE vs mixed/smoothed targets
-  → nothing to fix (underconfident, at ceiling). Optimizer = AdamW; SGD rejected (slower
-  convergence is wrong for the frozen 40-ep schedule; OneCycle is tuned for AdamW;
-  HARNESS_RESUME assumes AdamW moments).
-- R23 (internals, dynamics.jsonl per-layer grads/acts): grads well-conditioned (grad_mean
-  0.06-0.76, no explosion/vanishing), upd_ratio ~1e-4 in ALL layers (converged), dead_frac 0.0
-  in EVERY mbconv layer (a different init cannot help), attn entropy 0.64-0.90 (sharp, not
-  collapsed), logit_std 1.1-3.0 stable. The ceiling is a GENUINE capacity/schedule limit, NOT a
-  fixable internal defect.
-- R24 (health/ledger): consistent; 17 confirms; 2 confirmed / 11 refuted / 0 open hypotheses.
-- R25 (harness mechanics, read src/tools.py + utils.py): training runs exp_N's OWN train.py; the
-  harness does NOT file-level-validate train.py (EDITABLE = config/model/engine/data only), BUT
-  the code_hash gate (probe + confirm) rejects a train.py-only change as "identical to master" →
-  EMA/SWA/TTA would need a hacky EDITABLE-file workaround, and the expected gain (+0.07-0.2) is
-  below the 0.62 bar anyway (converged model at its capacity ceiling → denoising cannot add
-  capacity). The "impossible" verdict holds in spirit.
-- R26: re-confirmed; ceiling at 5 levels; LAB DONE.
+  NO pathology. Late dynamics: val flat ~68.5 over 6 ep, LR 1.56e-8 @ep40 = FULLY CONVERGED;
+  mean_conf 0.51 < acc 0.68 = UNDERCONFIDENT (well-regularised, not memorising).
+- R22 (code): OneCycleLR (max 1.75e-3, pct_start 0.3, div 25 → init 7e-5, final_div 5000 →
+  1.4e-8); FINAL_DIV_FACTOR below noise floor (UNTESTABLE); DIV_FACTOR not promotable. Loss =
+  standard CE vs mixed/smoothed targets → nothing to fix. SGD rejected (slower convergence wrong
+  for frozen 40-ep schedule; OneCycle tuned for AdamW; HARNESS_RESUME assumes AdamW moments).
+- R23 (internals): grads well-conditioned, upd_ratio ~1e-4 all layers (converged), dead_frac 0.0
+  every layer (init can't help), attn entropy 0.64-0.90 healthy. Ceiling is GENUINE
+  capacity/schedule, NOT a fixable internal defect.
+- R25 (harness mechanics): train.py is not file-level-frozen but the code_hash gate rejects a
+  train.py-only change; EMA/SWA/TTA expected gain (+0.07-0.2) below the 0.62 bar anyway.
+- R26: re-confirmed. (These rounds concluded "LAB DONE / STOP"; the S7 frameworks re-opened a
+  measurement axis, which is now fully consumed — STOP holds again.)
 
 ## Rounds 28-96 + Session 2 Rounds 1-22 (~91 rounds): health checks only
-Each round: master INTACT (68.56, code 9916ca44817c, artifacts under master/run/), GPUs hold only
-llama-server, no stray processes, 0 open hypotheses. Nothing fired (firing = knob-fishing, negative
-EV vs the 0.62 bar). Operator decision pending throughout: (a) STOP — 68.56 is final; or (b)
-authorize relaxing a frozen constraint (ONLY EPOCHS has material expected gain; needs control
-re-basing).
+Master INTACT each round; nothing fired (knob-fishing, negative EV vs the 0.62 bar). Operator
+decision pending: STOP vs authorize relaxing a frozen constraint (EPOCHS = only material gain).
 
-## Session 3, Round 1 + Session 4, Round 1: STOP WRITTEN (rule-based exit), twice
-The session rules gained the exit mechanism: "If nothing is left to test within the rules, write
-STOP (touch STOP) and record the open questions." Condition met in S3R1 → STOP touched at lab
-root; open questions recorded in NEXT.md top. The harness REMOVED the STOP file at Session 4's
-start; S4R1 re-evaluated from scratch (condition still met) and re-touched STOP. Also noted in
-S3R1: the analysis/ scripts referenced in CLAUDE.md/README (grad_noise.py, hessian_spectrum.py,
-perclass_calibration.py, spectra_rank.py, line_search.py) DO NOT EXIST on disk — docs are ahead
-of implementation; no new measurement axis is actually available. S4R1 also performed the
-memory-digest ritual (this file, 133 lines).
+## Session 3-6: STOP written/removed/re-written 4x (pattern: harness removes STOP at each
+session start; re-evaluate from scratch each fresh session). The S7 frameworks re-opened the axis;
+now consumed, so STOP holds again (Session 8).
+
+## Session 7-8: measurement frameworks "why not 90%?" — errors ✓, curve ✓, frontier ✓ (ALL COMPLETE)
+- S7R1 `lab errors` (fw3, CPU, via wrapper analysis/errors_run.py — canonical errors.py has 2 bugs:
+  uint8 input + superclass typo): top-1 67.82 / top-3 86.52 / top-5 91.44 / top-10 95.84 (5000 val,
+  state.pt). NCM 66.02 ≈ head 67.82 (Δ-1.8), Fisher 0.6 → head NOT the bottleneck; features coarse
+  for top-1 BUT top-10 ≥ 90 → info IS in features. CKA ep20→final 0.6465. Noise audit: 5% top-loss
+  tail (250/5000) 100% consistently wrong at ALL ckpts; val_ceiling_estimate 100.0 but formula
+  INVERTED (broken — ignore); interpretable ceiling ~95 > 90. Superclass coverage 65%, within-super
+  err 43.3%, top err superclasses aquatic_mammals 130 / people 128. → B1 (H-data-ceiling).
+- S7R2 `lab curve` (fw1, GPU, 4 runs ~22 min): STEPS axis fit DEGENERATE (sse 3086, c pinned at grid
+  bound 0.05, asymptote 532% impossible; short-run anchors OFF master trajectory — ep10 27.22 vs
+  24.01, ep20 48.03 vs 45.61) → "H-budget plausible, B*=114.9ep, val@4x 97.27" UNRELIABLE. Direct:
+  slope@ref 0.18 pts/ep. DATA axis fit TRUSTWORTHY (c pinned 1.0, sse 0.46; 3 monotonic points
+  7.5k/15k/30k → 34.4/56.3/68.6): asymptote 79.51 < 90 → H-ceiling: more data helps a lot (val@4x
+  76.7) but saturates below 90 → recipe/capacity binds. Lab trains 300/class (30k); CIFAR-100 has
+  500/class; fit predicts ~73.9 at 50k — TRAIN_IMAGES_PER_CLASS FROZEN. → B2 (H-budget-steps),
+  B3 (H-budget-data), B4 (H-ceiling-data).
+- S8R1 `lab frontier` (fw2, GPU, 9 cells ~20 min, measured in interrupted S7R3, consumed in S8R1):
+  aug × WD factorial, 5-ep paired probes from ep20. Master cell a1.0_w0.1: val 58.51, train_clean
+  65.49, gap 6.98. PEAK a0.5_w0.01: val 59.44 (+0.93), train_clean 67.51 (+2.02), gap 8.07 (Δgap
+  +1.09). aug axis MONOTONIC (less aug → more fit AND more val, bigger gap: val 59.29→58.51→56.87
+  for a0.5→a1.0→a2.0 at wd 0.1). wd axis FLAT within noise (w0.01 ≈ w0.1); w0.5 COLLAPSES (underfit).
+  Pareto front = [a0.5_w0.01] only. HARNESS BUG #4: the a0.0 corner CRASHES (timm Mixup asserts
+  alpha>0; default grid --aug 0,0.5,1,2 includes an unrunnable value) → least-augmented corner
+  UNMEASURABLE (needs frozen train.py edited). Only H-knobs-exhausted FIRED (peak beside master,
+  knobs trade bias↔variance, structural); H-variance NOT fired (margin +0.93 < floor 1.56); H-bias
+  NOT fired (train_clean varies 55.85-67.51, not capped). → B5 (H-knobs-exhausted, peak_margin<1.56,
+  PASS, posterior 0.819, inconclusive).
+- Beliefs (ALL 5 inconclusive — none is a fact): B1 data-ceiling<90 (0.50, broken metric);
+  B2 H-budget steps val@4x>75 (0.928, degenerate fit — unreliable); B3 H-budget data val@4x>75
+  (0.900, pass 76.68); B4 H-ceiling data asymptote<90 (0.855, pass 79.51); B5 H-knobs-exhausted
+  peak_margin<1.56 (0.819, pass 0.93). Honest priors in registration notes.
+- FULL DECOMPOSITION ("why not 90%"): information IS in the features (top-10 95.8) but NOT
+  top-1-separable (NCM≈head, Fisher 0.6) → representation coarse for top-1; head is NOT the
+  bottleneck; data axis saturates ~79.5 < 90 → recipe/capacity binds; regularization knobs only
+  trade bias↔variance, val flat within noise → structural. The model is FIT-LIMITED / at its
+  capacity ceiling; ~5% consistently-wrong tail → mislabel/ambiguity (interpretable ceiling ~95 > 90,
+  so data-ceiling-below-target NOT supported). Consistent with the capacity/schedule diagnosis.
 
 ## Mechanisms that SURVIVED (the winners)
 - LR 1.75e-3 + GRAD_CLIP 1.0 + PCT_START 0.3 = the promoted recipe (exp_5 → exp_11). Clip trims
@@ -112,6 +132,8 @@ memory-digest ritual (this file, 133 lines).
   STEM / layers / sub-ratios (EXPANSION/MLP/SQUEEZE) are the same closed axis.
 - Attention capacity (HEAD_DIM → gap, not val) and sharpness (cooler → underfit).
 - Occlusion/removal augmentation (exp_12: the model is info-hungry; erasing underfits).
+- Regularization knobs as a val lever (frontier: aug×wd only trade bias↔variance, val flat within
+  noise; less aug raises train_clean+val but widens gap > tolerance; wd 0.5 underfits).
 - BN_MOMENTUM both directions; AdamW betas; input normalization; loss fn (nothing to fix).
 - Optimizer switch (expected negative); weight init (dead_frac 0.0 + converged → no mechanism).
 - DIV_FACTOR / FINAL_DIV_FACTOR (below noise floor / flat frontier — untestable or not promotable).
@@ -129,9 +151,14 @@ memory-digest ritual (this file, 133 lines).
 - Do NOT judge before epoch 35 (runs cross over late).
 - exp_1..4 dirs remain "UNPROBED" in `lab status` — stale vs the current master; ignore/reuse.
 - FROZEN: WD 0.1, STOCHASTIC_DEPTH 0.2, MLP/ATTENTION dropout 0, MIXUP_*, CUTMIX_ALPHA,
-  LABEL_SMOOTHING 0.1, JITTER, BATCH_SIZE, EPOCHS, all data keys.
+  LABEL_SMOOTHING 0.1, JITTER, BATCH_SIZE, EPOCHS, TRAIN_IMAGES_PER_CLASS, all data keys.
   NOT FROZEN: BASE_LEARNING_RATE, PCT_START, DIV_FACTOR, FINAL_DIV_FACTOR, GRAD_CLIP,
   BLOCK_CHANNELS, STEM_CHANNELS, BLOCK_LAYERS, SQUEEZE/EXPANSION/MLP ratios, BN_MOMENTUM,
   ATTN_SCALE_BY_HEAD_DIM, HEAD_DIM, STRIDES, PARTITION_SIZES.
-- The ONLY material-gain path: relax EPOCHS (an operator decision) → re-base the cached control →
-  re-open the capacity axis (exp_14's larger model underfit only because 40 ep couldn't converge it).
+- S7/S8 harness bugs (canonical analysis/ scripts — do NOT edit): (1) errors.py uint8 input +
+  superclass typo → wrapper analysis/errors_run.py fixes both in-memory; (2) curves.py steps fit
+  degenerates; (3) errors.json val_ceiling_estimate formula inverted; (4) frontier.py a0.0 corner
+  crashes (timm Mixup asserts alpha>0). Report to operator.
+- The ONLY material-gain paths within old rules: relax EPOCHS or TRAIN_IMAGES_PER_CLASS (operator
+  decision) → re-base the cached control → re-open the capacity/data axis. Framework winners (if
+  any) go probe → confirm → promote; frozen knobs need operator unfreezing first.

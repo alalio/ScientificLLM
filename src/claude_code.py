@@ -9,7 +9,7 @@ from profiler import Profiler, make_view, pump
 from tools import (Job, run_jobs, reconcile_probes, measure_noise, COMMANDS)
 
 from bootstrap import (ensure_master, ensure_baseline, ensure_noise, init_memory,
-                   ensure_lab_wrapper, ensure_belief_script,
+                   ensure_lab_wrapper, ensure_belief_script, ensure_analysis_scripts,
                    reset_if_harness_changed, ensure_state_symlink)
 
 # Ledger record kinds that count as "a new experiment happened" (launched or
@@ -247,6 +247,7 @@ def main():
     #reset_if_harness_changed()
     ensure_lab_wrapper()
     ensure_belief_script()
+    ensure_analysis_scripts()
     fz = frozen_values(MASTER / "config.py")
     print("frozen this session: " + ", ".join(f"{k}={v!r}" for k, v in fz.items()), flush=True)
     print(f"training GPUs: {TRAIN_GPUS} (one job at a time, DDP when more than one)", flush=True)

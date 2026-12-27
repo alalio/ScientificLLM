@@ -863,3 +863,89 @@
   code-verified-null; belief registry empty; analysis/ scripts still absent). STOP re-touched.
 - Health: master INTACT (68.56, code 9916ca44817c, artifacts under master/run/), GPUs llama-server
   only, no stray processes, 0 open hypotheses. Open questions unchanged (NEXT.md).
+
+## Session 7, Rounds 1-2: measurement frameworks "why not 90%?" — errors ✓, curve ✓, frontier PENDING; beliefs B1-B4 registered+tested (all inconclusive); 3 harness bugs documented
+- The harness ADDED the measurement frameworks (CLAUDE.md S7): analysis/ scripts (errors.py,
+  curves.py, frontier.py) + lab commands (lab errors/curve/frontier), run in order 3→1→2. This
+  SUPERSEDES the old "LAB DONE / STOP" state: frameworks are MEASURE steps (decompose the gap into
+  representation/data × budget × knobs), not tuning; winners go through probe→confirm→promote only.
+- S7R1: `lab errors` crashed — TWO bugs in canonical errors.py: (1) load_data returns raw uint8
+  (no to_input float/255) → conv2d type error; (2) superclass typo super_of[classes[p]] (double
+  indexing). Canonical copies uneditable (refreshed at session start) → wrote wrapper
+  analysis/errors_run.py (in-memory source patch + conditional preprocessing patch; no-op if
+  upstream fixes). Ran errors (5000 val, CPU): top-1 67.82 / top-3 86.52 / top-5 91.44 / top-10
+  95.84; NCM 66.02 ≈ head 67.82 (Δ-1.8), Fisher 0.6; CKA ep20→final 0.6465; noise audit: 5%
+  top-loss tail (250/5000) 100% consistently wrong at ALL ckpts; val_ceiling_estimate 100.0 but
+  formula INVERTED (broken — contradicts its own note); superclass coverage 65%, within-superclass
+  err 43.3%, top err superclasses aquatic_mammals 130 / people 128. Registered B1 (H-data-ceiling)
+  + B2 (H-budget steps) + B3 (H-budget data); tested B1 → inconclusive (0.50; broken metric,
+  uninformative by design). Launched `lab curve` detached.
+- S7R2: curve DONE (4 runs ~22 min: short_e10 3.5, short_e20 6.5, frac25 4.5, frac50 7.2). STEPS
+  axis fit DEGENERATE: sse 3086, c pinned at grid bound 0.05, asymptote 532% (impossible); short-run
+  anchors OFF master trajectory (ep10 27.22 vs 24.01; ep20 48.03 vs 45.61 — different schedule);
+  early master curve noisy non-monotonic (ep9 20.87, ep10 24.01, ep11 18.95) → its "H-budget
+  plausible, B*=114.9ep, val@4x 97.27" verdict UNRELIABLE. Direct: slope@ref 0.18 pts/ep (slight
+  rise). DATA axis fit TRUSTWORTHY (c pinned 1.0, sse 0.46; 3 monotonic points 7.5k/15k/30k →
+  34.4/56.3/68.6): asymptote 79.51 < 90 → H-ceiling: more data helps a lot (val@4x 76.7) but
+  saturates below 90 → recipe/capacity binds the target. NOTE: lab trains 300/class (30k); CIFAR-100
+  has 500/class (50k) available; fit predicts ~73.9 at 50k — but TRAIN_IMAGES_PER_CLASS is FROZEN
+  (operator decision).
+- Belief results (ALL inconclusive — none is a fact): B1 data-ceiling<90 (0.50, broken metric);
+  B2 H-budget steps val@4x>75 (0.928, pass 97.27 but degenerate fit — unreliable); B3 H-budget data
+  val@4x>75 (0.900, pass 76.68, clean JSON); B4 H-ceiling data asymptote<90 (0.855, pass 79.51,
+  registered after the hint fired, clean JSON). Honest priors in registration notes.
+- Interpretation so far ("why not 90%"): information IS in the features (top-10 95.8) but NOT
+  top-1-separable (NCM≈head, Fisher 0.6) → representation coarse for top-1 discrimination; head is
+  NOT the bottleneck; data axis saturates ~79.5 < 90 → recipe/capacity binds; ~5% consistently-wrong
+  tail → mislabel/ambiguity candidates (interpretable ceiling ~95 > 90, so data-ceiling-below-target
+  NOT supported). Consistent with the lab's capacity/schedule diagnosis, now with a quantitative
+  decomposition.
+- NEXT: `lab frontier` (fw2, GPU ~30-45 min) — aug × WD factorial, 5-ep paired probes from ep20 →
+  H-variance vs H-bias vs H-knobs-exhausted. Register a belief per hint; winners only via the normal
+  path (swept knobs are policy-frozen for probe --set).
+
+## Session 8, Round 1: frontier CONSUMED (measured in interrupted S7R3) — H-knobs-exhausted; all 3 frameworks complete; STOP re-evaluated
+- The previous (interrupted) session RAN `lab frontier` (9 cells, ~20 min) but did not record it or
+  register the belief. This session consumed it. Frontier = aug × WD factorial, each cell a 5-ep
+  paired probe from the ep20 branch point; (train_clean, val) are last-3-ep means; floor 1.56.
+- GRID (aug scales MIXUP_ALPHA/CUTMIX_ALPHA/JITTER together; master cell = a1.0_w0.1):
+  * master cell a1.0_w0.1_s0: val 58.51, train_clean 65.49, gap 6.98 (cached control).
+  * PEAK a0.5_w0.01_s0: val 59.44 (+0.93), train_clean 67.51 (+2.02), gap 8.07 (Δgap +1.09).
+  * aug axis MONOTONIC at wd 0.1: val 59.29 (a0.5) → 58.51 (a1.0) → 56.87 (a2.0); train_clean
+    67.38 → 65.49 → 63.03; gap 8.09 → 6.98 → 6.16. Less aug → MORE fit AND more val, bigger gap.
+  * wd axis FLAT within noise: w0.01 ≈ w0.1 at every aug (e.g. a0.5: 59.44 vs 59.29); w0.5 COLLAPSES
+    everything (underfit: train_clean 55.85-57.04, val 50.12-51.01).
+  * Pareto front = [a0.5_w0.01_s0] only (highest train_clean AND highest val).
+- HARNESS BUG #4 (4th after S7's three): the a0.0 corner (aug=0 → MIXUP_ALPHA=0, CUTMIX_ALPHA=0,
+  JITTER=0) CRASHES all 3 cells — timm Mixup asserts "One of mixup_alpha > 0., cutmix_alpha > 0.,
+  cutmix_minmax not None should be true" (timm/data/mixup.py:155). The default grid `--aug 0,0.5,1,2`
+  includes a value the training code cannot run. The a0.0 cells (least-augmented corner, the trend's
+  extrapolation point) are UNMEASURABLE: would need train.py edited (frozen, not in EDITABLE) to skip
+  mixup at alpha=0. frontier.json gracefully excludes them (n_cells=9). Report to operator.
+- HINTS: only H-knobs-exhausted FIRED ("peak sits at or beside the master cell; moving knobs only
+  trades one coordinate for the other — the constraint is structural"). H-VARIANCE did NOT fire (peak
+  margin +0.93 < floor 1.56 — decision rule needs peak > master + floor). H-BIAS did NOT fire
+  (train_clean does NOT cap across the grid: varies 55.85-67.51, strongly aug-responsive).
+- BELIEF B5 registered (H-knobs-exhausted: peak_margin < 1.56) + tested via analysis/frontier_belief.py
+  (extracts peak_margin to top level): seed 0 peak_margin=0.93 < 1.56 → PASS, posterior 0.819 →
+  INCONCLUSIVE (single seed; honest, not ESTABLISHED). Measured on harness 4dd4df6b74e2 / master
+  9916ca44817c. All 5 beliefs B1-B5 now INCONCLUSIVE (none a fact).
+- INTERPRETATION ("why not 90%", now fully decomposed): the frontier CONFIRMS the capacity-ceiling /
+  info-hungry diagnosis. The model is FIT-LIMITED: less regularisation (aug 0.5, wd 0.01) raises
+  train_clean (+2.02) and val (+0.93, sub-floor) but widens the gap (+1.09, > +0.5 tolerance). The
+  knobs only trade bias (train_clean) against variance (gap); the val coordinate is flat within noise
+  across the whole grid. No aug×wd cell is a genuine win. This is the structural constraint the
+  errors (representation coarse for top-1) + curve (data axis saturates ~79.5 < 90) frameworks
+  already pointed to — now confirmed on the regularization axis too.
+- PROMOTION: the peak is NOT promotable — (1) margin +0.93 < floor 1.56 (within noise); (2) Δgap
+  +1.09 > +0.5 tolerance; (3) swept knobs (MIXUP/CUTMIX/JITTER/WEIGHT_DECAY) are policy-frozen for
+  probe --set (operator must unfreeze first); (4) it is a single-seed 5-ep mid-training probe. No path.
+- STATE: all 3 measurement frameworks COMPLETE (errors ✓, curve ✓, frontier ✓); all fired hints have
+  beliefs (B1 H-data-ceiling, B2 H-budget-steps, B3 H-budget-data, B4 H-ceiling-data, B5
+  H-knobs-exhausted), all INCONCLUSIVE. Master 68.56 INTACT (code 9916ca44817c). GPUs llama-server
+  only, no stray training processes, 0 open hypotheses.
+- STOP RE-EVALUATED: condition "nothing left to test within the rules" is MET — every non-frozen knob
+  is tested-closed (rounds 21-26); all 3 frameworks consumed; no measurement could improve the
+  classifier within the frozen constraints (the only material-gain paths — EPOCHS, TRAIN_IMAGES_PER_CLASS,
+  regularisers — are operator decisions; the a0.0 frontier corner is blocked by harness bug #4 + frozen
+  train.py). STOP touched at lab root; open questions recorded in NEXT.md / facts.md.

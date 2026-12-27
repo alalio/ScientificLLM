@@ -520,6 +520,15 @@ def summarize(rec):
         return (f"belief {rec.get('id')} seed {rec.get('seed')}: {rec.get('value')} "
                 f"{'PASS' if rec.get('pass') else 'fail'} -> {rec.get('status')} "
                 f"(posterior {rec.get('posterior')}) {rec.get('code_version', '')}")
+    if k == "analysis":
+        body = {kk: vv for kk, vv in rec.items()
+                if kk not in ("kind", "script", "ts", "out")}
+        return f"analysis {rec.get('script')}: {json.dumps(body)[:140]} -> {rec.get('out', '')}"
+    if k == "frontier":
+        pk = rec.get("peak") or {}
+        return (f"frontier: {rec.get('n_cells')} cells, peak {pk.get('tag')} "
+                f"val {pk.get('val_acc')} train_clean {pk.get('train_clean_acc')} "
+                f"| front {rec.get('front')}")
     return json.dumps(rec)[:160]
 
 
@@ -650,6 +659,30 @@ def cmd_summary(argv):
                         print(f"  {k}: " + ", ".join(f"{kk}={vv:.3g}" for kk, vv in worst))
                     else:
                         print(f"  {k}: {v}")
+    # Measurement-framework lines (lab errors / lab curve / lab frontier).
+    er = read_json(STATE / "analysis" / "errors.json")
+    if er:
+        tk = ((er.get("per_checkpoint") or {}).get("state.pt") or {}).get("topk") or {}
+        ncm, na = er.get("ncm") or {}, er.get("noise_audit") or {}
+        print(f"  errors: top1 {tk.get('1')} top3 {tk.get('3')} top5 {tk.get('5')} "
+              f"top10 {tk.get('10')} | NCM {ncm.get('val_acc')} "
+              f"(Δ vs head {ncm.get('delta_vs_head')}) | CKA ep20→final "
+              f"{er.get('cka_ep20_vs_final')} | val ceiling ~{na.get('val_ceiling_estimate')}")
+    fr = read_json(STATE / "analysis" / "frontier.json")
+    if fr:
+        pk = fr.get("peak") or {}
+        print(f"  frontier: peak {pk.get('tag')} val {pk.get('val_acc')} "
+              f"train_clean {pk.get('train_clean_acc')} (master "
+              f"{(fr.get('master_ref') or {}).get('val_acc')}) | front "
+              f"{fr.get('pareto_front')} | {'; '.join(fr.get('hints') or {})}")
+    cv = read_json(STATE / "analysis" / "curves.json")
+    if cv:
+        st, da = cv.get("steps") or {}, cv.get("data") or {}
+        print(f"  curves: steps asymptote {st.get('asymptote')} "
+              f"budget@{cv.get('target')} {st.get('budget_for_target')} "
+              f"rising@ref {st.get('rising_at_ref')} | data asymptote "
+              f"{da.get('asymptote')} budget@{cv.get('target')} "
+              f"{da.get('budget_for_target')}")
     if (STATE / "analysis").exists():
         for f in sorted((STATE / "analysis").glob("*.json"))[-2:]:
             print(f"-- {f.name}: {f.read_text()[:800]}")
@@ -871,6 +904,250 @@ def cmd_compare(argv):
               f"{gap if gap is None else round(gap, 2):>8}")
 
 
+# ============================== measurement frameworks ==============================
+# `lab errors` / `lab curve` / `lab frontier` decompose "why not 90%" into
+# representation/data x budget x knobs, in that order (3 -> 1 -> 2: cheapest
+# and most decisive first). The canonical scripts live in src/analysis/
+# (harness-owned, seeded into Runtime/lab/analysis/ at session start by
+# ensure_analysis_scripts); these commands own the GPU runs and the JSON.
+
+def _analysis_script(name):
+    p = ROOT / "analysis" / f"{name}.py"
+    if not p.exists():
+        sys.exit(f"analysis/{name}.py missing — the harness seeds src/analysis/ at "
+                 f"session start; check ensure_analysis_scripts()")
+    return p
+
+
+def _cpu_env():
+    return dict(os.environ, CUDA_VISIBLE_DEVICES="", PYTHONUNBUFFERED="1",
+                OMP_NUM_THREADS="2")
+
+
+def cmd_errors(argv):
+    """Framework 3 — error structure + data ceiling (CPU, ~5-10 min)."""
+    ap = argparse.ArgumentParser(prog="errors")
+    ap.add_argument("--run", default=None, help="run dir with checkpoints (default master/run)")
+    ap.add_argument("--images", type=int, default=5000, help="val images to analyse")
+    ap.add_argument("--out", default=None)
+    a = ap.parse_args(argv)
+    run = Path(a.run) if a.run else MASTER / "run"
+    out = Path(a.out) if a.out else STATE / "analysis" / "errors.json"
+    script = _analysis_script("errors")
+    print(f"lab errors: {run} ({a.images} val images, CPU) -> {out}", flush=True)
+    p = subprocess.run([sys.executable, str(script), "--run", str(run),
+                        "--code", str(MASTER), "--images", str(a.images),
+                        "--out", str(out)],
+                       cwd=str(MASTER), env=_cpu_env(), timeout=7200)
+    if p.returncode != 0:
+        sys.exit("errors analysis failed (see output above)")
+    er = read_json(out) or {}
+    tk = ((er.get("per_checkpoint") or {}).get("state.pt") or {}).get("topk") or {}
+    ncm, na, sc = er.get("ncm") or {}, er.get("noise_audit") or {}, er.get("superclass") or {}
+    ledger({"kind": "analysis", "script": "errors", "out": str(out), "topk": tk,
+            "ncm_val_acc": ncm.get("val_acc"), "ncm_delta_vs_head": ncm.get("delta_vs_head"),
+            "cka_ep20_vs_final": er.get("cka_ep20_vs_final"),
+            "val_ceiling_estimate": na.get("val_ceiling_estimate"),
+            "superclass_coverage": sc.get("coverage"),
+            "within_superclass_error_frac": sc.get("within_superclass_error_frac")})
+    print(f"errors: top1 {tk.get('1')} top3 {tk.get('3')} top5 {tk.get('5')} top10 {tk.get('10')} | "
+          f"NCM {ncm.get('val_acc')} (Δ vs head {ncm.get('delta_vs_head')}) | "
+          f"CKA ep20→final {er.get('cka_ep20_vs_final')} | "
+          f"val ceiling est {na.get('val_ceiling_estimate')} | "
+          f"superclasses: {sc.get('coverage')}, within-superclass err frac "
+          f"{sc.get('within_superclass_error_frac')}")
+    for k, v in (er.get("hints") or {}).items():
+        print(f"  {k}: {v}")
+
+
+def cmd_curve(argv):
+    """Framework 1 — learning-curve scaling (GPU: short runs + data subsamples)."""
+    ap = argparse.ArgumentParser(prog="curve")
+    ap.add_argument("--seeds", default="0")
+    ap.add_argument("--fracs", default="0.25,0.5",
+                    help="train-set subsample fractions (HARNESS_DATA_FRAC; empty = skip)")
+    ap.add_argument("--short", default="10,20",
+                    help="short from-scratch runs, epochs (empty = skip; the master's own "
+                         "40-ep curve already anchors ep1-40 for free)")
+    ap.add_argument("--target", type=float, default=90.0)
+    ap.add_argument("--out", default=None)
+    a = ap.parse_args(argv)
+    seeds = [int(s) for s in a.seeds.split(",") if s.strip()]
+    fracs = [float(f) for f in a.fracs.split(",") if f.strip()]
+    shorts = [int(e) for e in a.short.split(",") if e.strip()]
+    h8 = code_hash(MASTER)[:8]
+    cdir = ROOT / "curve" / h8
+    cdir.mkdir(parents=True, exist_ok=True)
+    out = Path(a.out) if a.out else STATE / "analysis" / "curves.json"
+
+    mm = read_json(MASTER / "run" / "metrics.json") or {}
+    runs = [{"role": "master", "metrics": str(MASTER / "run" / "metrics.json"),
+             "epochs": mm.get("epochs_done"), "final_val_acc": mm.get("final_val_acc")}]
+    jobs = []
+    for s in seeds:
+        for e in shorts:
+            tag, od = f"short_e{e}_s{s}", cdir / f"short_e{e}_s{s}"
+            m = read_json(od / "metrics.json")
+            if m and m.get("epochs_done") == e and not (od / "KILLED").exists():
+                print(f"  curve {tag}: cached")
+            else:
+                jobs.append(Job(f"curve {tag}", MASTER, od,
+                                {"HARNESS_SEED": str(s), "HARNESS_STOP_EPOCH": str(e)}))
+            runs.append({"role": "short", "epochs": e, "seed": s,
+                         "metrics": str(od / "metrics.json")})
+        for f in fracs:
+            tag = f"frac{int(round(f * 100))}_s{s}"
+            od = cdir / tag
+            m = read_json(od / "metrics.json")
+            if m and m.get("epochs_done") == EPOCHS and not (od / "KILLED").exists():
+                print(f"  curve {tag}: cached")
+            else:
+                jobs.append(Job(f"curve {tag}", MASTER, od,
+                                {"HARNESS_SEED": str(s), "HARNESS_DATA_FRAC": str(f)}))
+            runs.append({"role": "frac", "frac": f, "seed": s,
+                         "metrics": str(od / "metrics.json")})
+    if jobs:
+        print(f"lab curve: {len(jobs)} run(s) on GPUs {TRAIN_GPUS} (short: {shorts} ep; "
+              f"data fracs: {fracs}; the master 40-ep curve is free)", flush=True)
+        run_jobs(jobs)
+    (cdir / "manifest.json").write_text(json.dumps({"runs": runs, "target": a.target}, indent=1))
+
+    script = _analysis_script("curves")
+    p = subprocess.run([sys.executable, str(script), "--master-run", str(MASTER / "run"),
+                        "--curve-dir", str(ROOT / "curve"), "--target", str(a.target),
+                        "--out", str(out)],
+                       cwd=str(MASTER), env=_cpu_env(), timeout=600)
+    if p.returncode != 0:
+        sys.exit("curves analysis failed (see output above)")
+    cv = read_json(out) or {}
+    keys = ("asymptote", "budget_for_target", "slope_at_ref", "rising_at_ref",
+            "val_at_4x_budget", "verdict")
+    ledger({"kind": "analysis", "script": "curve", "out": str(out),
+            "steps": {k: (cv.get("steps") or {}).get(k) for k in keys},
+            "data": {k: (cv.get("data") or {}).get(k) for k in keys}})
+    for axis in ("steps", "data"):
+        r = cv.get(axis) or {}
+        print(f"curve[{axis}]: asymptote {r.get('asymptote')} | budget for {a.target}% "
+              f"{r.get('budget_for_target')} | val@4x {r.get('val_at_4x_budget')} | "
+              f"slope@ref {r.get('slope_at_ref')} | {r.get('verdict')}")
+
+
+def _cfg_val(name, default):
+    """Read a numeric config value from master's config.py (regex; no import)."""
+    p = MASTER / "config.py"
+    if p.exists():
+        m = re.search(rf"^{name}\s*=\s*([0-9.eE+-]+)", p.read_text(), re.M)
+        if m:
+            try:
+                return float(m.group(1))
+            except ValueError:
+                pass
+    return default
+
+
+def cmd_frontier(argv):
+    """Framework 2 — regularization factorial (GPU: 5-ep paired probes per cell).
+
+    Grid: augmentation strength (scales MIXUP_ALPHA, CUTMIX_ALPHA, JITTER) x
+    weight decay. Each cell is a probe from the branch point against the cached
+    master control; the master cell (aug=1, wd=master) IS the control. The
+    swept knobs are policy-frozen for `lab probe --set` — the frontier sets
+    them via HARNESS_SET as a harness-owned MEASUREMENT, not a recipe change;
+    a winning cell is promoted only through the normal probe->confirm->promote
+    path (which needs the operator to unfreeze the knob first)."""
+    ap = argparse.ArgumentParser(prog="frontier")
+    ap.add_argument("--from", dest="frm", type=int, default=20)
+    ap.add_argument("--epochs", type=int, default=5)
+    ap.add_argument("--seeds", default="0")
+    ap.add_argument("--aug", default="0,0.5,1,2", help="augmentation-strength multipliers")
+    ap.add_argument("--wd", default="0.01,0.1,0.5", help="weight-decay values")
+    ap.add_argument("--extra", default="{}",
+                    help="JSON overrides applied to every cell (e.g. LABEL_SMOOTHING, "
+                         "STOCHASTIC_DEPTH, MLP_DROPOUT, ATTENTION_DROPOUT)")
+    ap.add_argument("--out", default=None)
+    a = ap.parse_args(argv)
+    seeds = [int(s) for s in a.seeds.split(",") if s.strip()]
+    augs = [float(x) for x in a.aug.split(",") if x.strip()]
+    wds = [float(x) for x in a.wd.split(",") if x.strip()]
+    try:
+        extra = json.loads(a.extra)
+        assert isinstance(extra, dict)
+    except Exception:
+        sys.exit("--extra must be a JSON object")
+    if a.frm not in (0,) + BRANCH_EPOCHS:
+        sys.exit(f"--from must be one of {(0,) + BRANCH_EPOCHS}")
+    if a.frm + a.epochs > EPOCHS:
+        sys.exit(f"--from + --epochs must be <= {EPOCHS}")
+    if a.frm and not (MASTER / "run" / f"ckpt_ep{a.frm}.pt").exists():
+        sys.exit(f"master has no ckpt_ep{a.frm}.pt")
+
+    h8 = code_hash(MASTER)[:8]
+    fdir = ROOT / "frontier" / h8
+    fdir.mkdir(parents=True, exist_ok=True)
+    out = Path(a.out) if a.out else STATE / "analysis" / "frontier.json"
+    floor = noise_floor()
+    base = {"MIXUP_ALPHA": _cfg_val("MIXUP_ALPHA", 0.8),
+            "CUTMIX_ALPHA": _cfg_val("CUTMIX_ALPHA", 1.0),
+            "JITTER": _cfg_val("JITTER", 0.2),
+            "WEIGHT_DECAY": _cfg_val("WEIGHT_DECAY", 0.1)}
+
+    jobs, cells = [], []
+    for s in seeds:
+        ctrl_out, ctrl_job = control_job(a.frm, a.epochs, s)
+        if ctrl_job:
+            jobs.append(ctrl_job)
+        for aug in augs:
+            for wd in wds:
+                ov = {"MIXUP_ALPHA": round(base["MIXUP_ALPHA"] * aug, 4),
+                      "CUTMIX_ALPHA": round(base["CUTMIX_ALPHA"] * aug, 4),
+                      "JITTER": round(base["JITTER"] * aug, 4),
+                      "WEIGHT_DECAY": wd, **extra}
+                is_master = (aug == 1.0 and wd == base["WEIGHT_DECAY"] and not extra)
+                tag = f"a{aug}_w{wd}_s{s}"
+                if is_master:
+                    print(f"  frontier {tag}: master cell = cached control")
+                    metrics_dir = str(ctrl_out)
+                else:
+                    od = fdir / tag
+                    m = read_json(od / "metrics.json")
+                    if m and m.get("epochs_done") == a.frm + a.epochs \
+                            and not (od / "KILLED").exists():
+                        print(f"  frontier {tag}: cached")
+                    else:
+                        jobs.append(Job(f"frontier {tag}", MASTER, od,
+                                        probe_env(a.frm, a.epochs, s, ov)))
+                    metrics_dir = str(od)
+                cells.append({"tag": tag, "aug": aug, "wd": wd, "set": ov, "seed": s,
+                              "metrics": metrics_dir, "is_master_cell": is_master})
+
+    if jobs:
+        print(f"lab frontier: {len(jobs)} run(s) on GPUs {TRAIN_GPUS} "
+              f"(branch {a.frm}, {a.epochs} ep/cell, control cached; floor ±{floor})",
+              flush=True)
+        run_jobs(jobs)
+    (fdir / "manifest.json").write_text(json.dumps(
+        {"cells": cells, "floor": floor, "from": a.frm, "epochs": a.epochs,
+         "grid": {"aug": augs, "wd": wds, "extra": extra, "base": base}}, indent=1))
+
+    script = _analysis_script("frontier")
+    p = subprocess.run([sys.executable, str(script), "--frontier-dir", str(ROOT / "frontier"),
+                        "--out", str(out)],
+                       cwd=str(MASTER), env=_cpu_env(), timeout=600)
+    if p.returncode != 0:
+        sys.exit("frontier analysis failed (see output above)")
+    fr = read_json(out) or {}
+    pk = fr.get("peak") or {}
+    ledger({"kind": "frontier", "out": str(out), "n_cells": fr.get("n_cells"),
+            "peak": {"tag": pk.get("tag"), "val_acc": pk.get("val_acc"),
+                     "train_clean_acc": pk.get("train_clean_acc")},
+            "front": fr.get("pareto_front"), "floor": floor})
+    print(f"frontier: peak {pk.get('tag')} (val {pk.get('val_acc')}, train_clean "
+          f"{pk.get('train_clean_acc')}) vs master cell "
+          f"{(fr.get('master_ref') or {}).get('val_acc')} | front {fr.get('pareto_front')}")
+    for k, v in (fr.get("hints") or {}).items():
+        print(f"  {k}: {v}")
+
+
  
 
 # ============================== reconcile_probes ==============================
@@ -944,4 +1221,8 @@ COMMANDS = {
     "wait": cmd_wait,
     "diff": cmd_diff,
     "compare": cmd_compare,
+    # measurement frameworks (why-not-90% decomposition; order: errors -> curve -> frontier)
+    "errors": cmd_errors,
+    "curve": cmd_curve,
+    "frontier": cmd_frontier,
 }

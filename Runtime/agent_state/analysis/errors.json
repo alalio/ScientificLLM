@@ -1,0 +1,83 @@
+{
+ "run": "/kaggle/working/ScientificLLM/Runtime/lab/master/run",
+ "code_dir": "/kaggle/working/ScientificLLM/Runtime/lab/master",
+ "images": 5000,
+ "checkpoints": [
+  "ckpt_ep20.pt",
+  "ckpt_ep30.pt",
+  "state.pt"
+ ],
+ "per_checkpoint": {
+  "ckpt_ep20.pt": {
+   "topk": {
+    "1": 44.5,
+    "3": 66.72,
+    "5": 76.08,
+    "10": 85.48
+   },
+   "val_acc": 44.5
+  },
+  "ckpt_ep30.pt": {
+   "topk": {
+    "1": 63.9,
+    "3": 83.42,
+    "5": 89.42,
+    "10": 94.9
+   },
+   "val_acc": 63.9
+  },
+  "state.pt": {
+   "topk": {
+    "1": 67.82,
+    "3": 86.52,
+    "5": 91.44,
+    "10": 95.84
+   },
+   "val_acc": 67.82
+  }
+ },
+ "error_concentration": {
+  "top10_class_share_of_errors": 0.192,
+  "uniform_share": 0.1,
+  "normalised_entropy": 0.972,
+  "note": "entropy 1 = diffuse, low = concentrated; top10_share 0.10 = uniform"
+ },
+ "superclass": {
+  "coverage": "3250/5000 images mapped",
+  "within_superclass_error_frac": 0.433,
+  "top5_superclasses_share_of_mapped_errors": 0.481,
+  "per_superclass_errors": {
+   "aquatic_mammals": 130,
+   "fish": 79,
+   "flowers": 65,
+   "food_containers": 76,
+   "fruit_and_vegetables": 61,
+   "household_electrical_devices": 77,
+   "household_furniture": 66,
+   "insects": 72,
+   "large_carnivores": 73,
+   "large_natural_outdoor_scenes": 56,
+   "medium_man-made_outdoor_things": 70,
+   "people": 128,
+   "trees": 86
+  },
+  "note": "coverage < 100%: only the embedded (unambiguous) superclasses count"
+ },
+ "ncm": {
+  "val_acc": 66.02,
+  "head_acc": 67.82,
+  "delta_vs_head": -1.8,
+  "mean_fisher_ratio": 0.6
+ },
+ "cka_ep20_vs_final": 0.6465,
+ "noise_audit": {
+  "tail_frac": 0.05,
+  "tail_size": 250,
+  "tail_consistently_wrong_frac": 1.0,
+  "val_ceiling_estimate": 100.0,
+  "note": "ceiling = val_acc + (1-val_acc)*frac(tail wrong at ALL ckpts): if the top-loss tail is mislabels/ambiguity, no recipe reaches 100%"
+ },
+ "hints": {
+  "H-data-ceiling": "plausible: 100% of the top-loss tail is wrong at every checkpoint -> measurable ceiling ~100.0"
+ }
+}

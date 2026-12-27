@@ -8,7 +8,7 @@ import prompt
 import sync                          # ← add
 
 from bootstrap import (ensure_master, ensure_baseline, init_memory,ensure_noise,
-                   ensure_lab_wrapper, ensure_belief_script,
+                   ensure_lab_wrapper, ensure_belief_script, ensure_analysis_scripts,
                    reset_if_harness_changed, ensure_state_symlink)
 
 
@@ -410,6 +410,7 @@ def main():
     ensure_master()
     ensure_lab_wrapper()          # ← add
     ensure_belief_script()
+    ensure_analysis_scripts()
     ensure_state_symlink()
     seal_existing()
     reset_if_harness_changed()
