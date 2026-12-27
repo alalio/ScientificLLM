@@ -6,6 +6,9 @@
 #   PRESET=qwen3.6 bash setup_claude_qwen.sh   # Qwen3.6-35B-A3B (mature)
 #   PRESET=qwen4 bash setup_claude_qwen.sh     # Qwen4-35B-A3B UD-IQ4_XS (~20.5 GB resident)
 #
+#   PRESET=mistral bash setup_claude_qwen.sh   # Mistral 5 Nano 95B UD-IQ3_XXS (GPU + RAM)
+#     NCMOE=14  (if mistral fails to load: keep experts of the first 14 layers on CPU)
+#
 # Optional: CTX=65536  THINKING=off  PORT=8001
 #           REBUILD=1  (git update + incremental rebuild of llama.cpp)
 #           FRESH=1    (wipe the build dir, full rebuild)
@@ -24,7 +27,12 @@ THINKING="${THINKING:-on}"
 PORT="${PORT:-8001}"
 REBUILD="${REBUILD:-0}"
 FRESH="${FRESH:-0}"
-LLAMA_REF="${LLAMA_REF:-77d428c}"
+# Mistral 5 Nano (arch "nemochonk") needs llama.cpp b13445 or newer
+if [ "$PRESET" = mistral ]; then
+  LLAMA_REF="${LLAMA_REF:-b13667}"
+else
+  LLAMA_REF="${LLAMA_REF:-77d428c}"
+fi
 WORK="${WORK:-/kaggle/tmp/claude-qwen}"          # model — outside the repo, never pushed
 REPO="${REPO:-/kaggle/working/ScientificLLM}"
 KEEP="${KEEP:-$REPO/Runtime/claude-qwen}"        # builds, binaries, claude-config — all u
@@ -34,13 +42,19 @@ ALIAS="qwen-local"
 KEEP_BIN="$KEEP/bin"
 SRC="$KEEP/llama.cpp"
 SERVER="$KEEP_BIN/llama-server"
+RESTORE_MATCH=(-name llama-server)
+if [ "$PRESET" = mistral ]; then
+  # separate binary, so the saved Qwen build is never reused for Mistral
+  SERVER="$KEEP_BIN/$LLAMA_REF/llama-server"
+  RESTORE_MATCH=(-path "*/$LLAMA_REF/llama-server")
+fi
 CLAUDE_BIN="$KEEP_BIN/claude"
 LAUNCHER="$KEEP_BIN/claude-qwen"
 
 log() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
 die() { printf '\n\033[1;31mERROR: %s\033[0m\n' "$*" >&2; exit 1; }
 
-mkdir -p "$KEEP_BIN" "$KEEP/claude-config" "$WORK/models/$PRESET"
+mkdir -p "$KEEP_BIN" "$(dirname "$SERVER")" "$KEEP/claude-config" "$WORK/models/$PRESET"
 
 # Both T4s must be visible to llama-server (nvidia-smi ignores this variable,
 # so a stray CUDA_VISIBLE_DEVICES=0 would silently hide GPU 1).
@@ -51,6 +65,9 @@ export PATH="$KEEP_BIN:$HOME/.local/bin:$PATH"
 cat >"$KEEP/env.sh" <<EOF
 export PATH="$KEEP_BIN:\$HOME/.local/bin:\$PATH"
 EOF
+
+GPU_ARGS=()
+CACHE_RAM=4096
 
 case "$PRESET" in
   qwen3.6)
@@ -80,7 +97,22 @@ case "$PRESET" in
     EXTRA=()
     SAMPLING=(--temp 0.6 --top-p 0.95 --top-k 20 --min-p 0.0)
     ;;
-  *) die "Unknown PRESET '$PRESET' (use qwen3.6, qwen3.8, or qwen4)" ;;
+  mistral)
+    HF_REPO="unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF"
+    INCLUDE="*UD-IQ3_XXS*.gguf"                  # ~41.4 GB
+    PATTERN="*UD-IQ3_XXS*.gguf"
+    NEED_GB=46
+    CTX="${CTX:-65536}"
+    EXTRA=()
+    SAMPLING=(--temp 1.0 --top-p 1.0 --top-k 0 --min-p 0.005)
+    CACHE_RAM=1024                               # RAM is needed for the experts
+    if [ -n "${NCMOE:-}" ]; then
+      GPU_ARGS=(--n-cpu-moe "$NCMOE")
+    else
+      GPU_ARGS=(--cpu-moe --moe-cache-fit --fit-target 1024)
+    fi
+    ;;
+  *) die "Unknown PRESET '$PRESET' (use qwen3.6, qwen3.8, qwen4, or mistral)" ;;
 esac
 
 case "$THINKING" in
@@ -136,7 +168,7 @@ fi
 usable() { [ -x "$1" ] && "$1" --version >/dev/null 2>&1; }
 
 if [ "$REBUILD" != 1 ] && [ "$FRESH" != 1 ] && ! usable "$SERVER" && [ -d /kaggle/input ]; then
-  FOUND=$(find /kaggle/input -type f -name llama-server -print -quit 2>/dev/null || true)
+  FOUND=$(find /kaggle/input -type f "${RESTORE_MATCH[@]}" -print -quit 2>/dev/null || true)
   if [ -n "$FOUND" ]; then
     log "Restoring llama-server from $FOUND"
     cp "$FOUND" "$SERVER"; chmod +x "$SERVER"
@@ -240,14 +272,15 @@ setsid nohup "$SERVER" \
   --n-gpu-layers 99 --split-mode layer --tensor-split 1,1 --main-gpu 0 \
   --flash-attn on \
   --cache-type-k q8_0 --cache-type-v q8_0 \
-  --cache-ram 4096 \
+  --cache-ram "$CACHE_RAM" \
+  "${GPU_ARGS[@]}" \
   "${EXTRA[@]}" "${SAMPLING[@]}" \
   >"$LOG" 2>&1 </dev/null &
 SERVER_PID=$!
 
 log "Waiting for the model to load"
 READY=0
-for _ in $(seq 1 180); do
+for _ in $(seq 1 360); do
   if curl -fs "http://127.0.0.1:$PORT/health" 2>/dev/null | grep -q '"ok"'; then READY=1; break; fi
   kill -0 "$SERVER_PID" 2>/dev/null || break
   sleep 5
