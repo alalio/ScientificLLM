@@ -70,6 +70,9 @@ HARNESS_FILES = (
     "promote.py",
     "belief.py",
     "setup_claude_qwen.sh",
+    "common.sh",
+    "setup_client.sh",
+    "build_mistral_strata.sh",
 )
 
 # ====================== hyperparameters ======================

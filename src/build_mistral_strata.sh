@@ -1,14 +1,12 @@
 #!/usr/bin/env bash
 # Serves Mistral (NemoChonk Compact) with Strata on two T4s.
-# Called by setup_claude_qwen.sh when PRESET=mistral. Returns once the model is loaded.
+# Called by run.sh when PRESET=mistral. Returns once the model is loaded.
 set -euo pipefail
 
-CTX="${CTX:-65536}"
-PORT="${PORT:-8001}"
-KEEP="${KEEP:-/kaggle/working/ScientificLLM/Runtime/claude-qwen}"
-log() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
-die() { printf '\n\033[1;31mERROR: %s\033[0m\n' "$*" >&2; exit 1; }
-mkdir -p "$KEEP"
+source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
+[ "$PRESET" = mistral ] || die "build_mistral_strata.sh needs PRESET=mistral"
+check_gpus
+free_gpus
 
 log "Starting Strata (NemoChonk Compact on 2 GPUs, context $CTX)"
 LOG="$KEEP/strata.log"
