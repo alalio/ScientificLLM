@@ -35,15 +35,18 @@ def log(*a):
 def healthy():
     try:
         with urllib.request.urlopen(URL + "/health", timeout=5) as r:
-            return b"ok" in r.read()
+            body = r.read()
+            if os.environ.get("PRESET") == "mistral":
+                return json.loads(body).get("loaded") is True
+            return b"ok" in body
     except Exception:
         return False
 
 
 def start_llama():
     log(f"starting llama-server with CTX={CTX}")
-    setup_sh = next((p for p in (SRC / "setup_claude_qwen.sh",
-                                 REPO / "setup_claude_qwen.sh") if p.exists()), None)
+    name = "build_mistral_strata.sh" if os.environ.get("PRESET") == "mistral" else "setup_claude_qwen.sh"
+    setup_sh = next((p for p in (SRC / name, REPO / name) if p.exists()), None)
     if setup_sh is None:
         raise RuntimeError("setup_claude_qwen.sh not found in src/ or repo root")
     with open(STATE / "setup.log", "a") as f:

@@ -124,7 +124,9 @@ ROUND_MAX_STALE = 3
 NO_EXP_STOP_ROUNDS = 3
 SESSION_MAX_TURNS = 200
 # FIX 4 — only reset a productive conversation near the window (76% of 256k).
-CTX_RESET_THRESHOLD = 200_000
+# Mistral is served by Strata, not llama-server.
+MISTRAL = os.environ.get("PRESET") == "mistral"
+CTX_RESET_THRESHOLD = int(0.76 * int(os.environ.get("CTX", "65536"))) if MISTRAL else 200_000
 
 
 # ============================== file I/O ==============================
@@ -288,14 +290,21 @@ def kill_tree(pid):
 class gpus_free:
     """Save KV cache, kill llama, run training, restart llama, restore KV cache.
 
+    Mistral (Strata): always stopped for training, in both engines, and started
+    again afterwards. There is no KV cache to save.
+
     The swap is skipped in qwen mode — the LLM there IS llama, so it must stay
     up (qwen trains with a smaller batch and 32k context instead of swapping).
     """
     def __enter__(self):
-        self.swap = (HARNESS_ENGINE != "qwen"
-                     and bool(pids()) and LLAMA_SPEC.exists())
+        if MISTRAL:
+            self.swap = True      # restart afterwards even if it had crashed
+        else:
+            self.swap = (HARNESS_ENGINE != "qwen"
+                         and bool(pids()) and LLAMA_SPEC.exists())
         if self.swap:
-            slot("save")
+            if not MISTRAL:
+                slot("save")
             stop()
             time.sleep(5)
         return self
@@ -304,7 +313,8 @@ class gpus_free:
         if getattr(self, "swap", False):
             try:
                 start()
-                slot("restore")
+                if not MISTRAL:
+                    slot("restore")
             except Exception as exc:
                 print(f"  llama restart/restore failed: {exc}", flush=True)
 
@@ -345,6 +355,10 @@ def pids():
 
 def stop():
     """SIGTERM, wait up to 30s, then SIGKILL."""
+    if MISTRAL:
+        # free_gpus also waits until the GPU memory is really released
+        subprocess.run(["bash", "-c", 'source "$1"; free_gpus', "_", str(SRC / "common.sh")])
+        return
     for sig in (signal.SIGTERM, signal.SIGKILL):
         for pid in pids():
             try:
@@ -378,7 +392,14 @@ def llama_port():
 
 
 def healthy():
-    """True if llama-server is up and answering /health."""
+    """True if the model server is up and answering /health."""
+    if MISTRAL:
+        try:
+            with urllib.request.urlopen(
+                    f"http://127.0.0.1:{os.environ.get('PORT', '8001')}/health", timeout=5) as r:
+                return json.load(r).get("loaded") is True
+        except Exception:
+            return False
     try:
         with urllib.request.urlopen(
                 f"http://127.0.0.1:{llama_port()}/health", timeout=5) as r:
@@ -388,8 +409,8 @@ def healthy():
 
 
 def run_setup():
-    """Run setup_claude_qwen.sh. SKIP_HARNESS=1 prevents it exec'ing harness.py."""
-    setup_sh = SRC / "setup_claude_qwen.sh"
+    """Run the server script of the current backend."""
+    setup_sh = SRC / ("build_mistral_strata.sh" if MISTRAL else "setup_claude_qwen.sh")
     if not setup_sh.exists():
         raise FileNotFoundError(f"setup script not found: {setup_sh}")
     STATE.mkdir(parents=True, exist_ok=True)
@@ -406,6 +427,8 @@ def run_setup():
 def capture():
     """Save the running llama-server's cmdline + cwd + env to llama.json so
     start() can restart it in seconds without re-running the whole setup."""
+    if MISTRAL:          # nothing to capture: restarts go through the Strata script
+        return
     if LLAMA_SPEC.exists() and spec_valid():
         return
     LLAMA_SPEC.unlink(missing_ok=True)
@@ -462,6 +485,10 @@ def start():
     """Restart llama-server from llama.json — fast, preserves all flags.
 
     Falls back to run_setup() + capture() if llama.json is missing."""
+    if MISTRAL:
+        if not healthy():
+            run_setup()
+        return
     if not LLAMA_SPEC.exists() or not spec_valid():
         run_setup()
         capture()
