@@ -28,11 +28,7 @@ PORT="${PORT:-8001}"
 REBUILD="${REBUILD:-0}"
 FRESH="${FRESH:-0}"
 # Mistral 5 Nano (arch "nemochonk") needs llama.cpp b13445 or newer
-if [ "$PRESET" = mistral ]; then
-  LLAMA_REF="${LLAMA_REF:-b13667}"
-else
-  LLAMA_REF="${LLAMA_REF:-77d428c}"
-fi
+LLAMA_REF="${LLAMA_REF:-77d428c}"
 WORK="${WORK:-/kaggle/tmp/claude-qwen}"          # model — outside the repo, never pushed
 REPO="${REPO:-/kaggle/working/ScientificLLM}"
 KEEP="${KEEP:-$REPO/Runtime/claude-qwen}"        # builds, binaries, claude-config — all u
@@ -97,22 +93,6 @@ case "$PRESET" in
     EXTRA=()
     SAMPLING=(--temp 0.6 --top-p 0.95 --top-k 20 --min-p 0.0)
     ;;
-  mistral)
-    HF_REPO="unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF"
-    INCLUDE="*UD-IQ3_XXS*.gguf"                  # ~41.4 GB
-    PATTERN="*UD-IQ3_XXS*.gguf"
-    NEED_GB=46
-    CTX="${CTX:-65536}"
-    EXTRA=()
-    SAMPLING=(--temp 1.0 --top-p 1.0 --top-k 0 --min-p 0.005)
-    CACHE_RAM=1024                               # RAM is needed for the experts
-    GPU_ARGS=()
-    if [ -n "${NCMOE:-}" ]; then
-      GPU_ARGS=(--n-cpu-moe "$NCMOE")
-    else
-      GPU_ARGS=(--cpu-moe --moe-cache-fit --fit-target 1024)
-    fi
-    ;;
   glimmer)
     HF_REPO="unsloth/Muse-Glimmer-1.5-30B-GGUF"
     INCLUDE="*UD-Q4_K_XL*.gguf"
@@ -170,10 +150,11 @@ nvidia-smi --query-gpu=index,name,memory.total --format=csv
 
 HAVE_MODEL=$(find "$WORK/models/$PRESET" -name "$PATTERN" -print -quit)
 FREE_GB=$(df -BG --output=avail "$WORK" | tail -1 | tr -dc '0-9')
-if [ -z "$HAVE_MODEL" ] && [ "$FREE_GB" -lt "$NEED_GB" ]; then
+if [ "$PRESET" != mistral ] && [ -z "$HAVE_MODEL" ] && [ "$FREE_GB" -lt "$NEED_GB" ]; then
   die "Need about ${NEED_GB} GB free in $WORK, found ${FREE_GB} GB. Delete old model files in $WORK/models to make room."
 fi
 
+if [ "$PRESET" != mistral ]; then   # mistral is served by Strata, not llama.cpp
 # ---------------------------------------------------------------- llama.cpp
 usable() { [ -x "$1" ] && "$1" --version >/dev/null 2>&1; }
 
@@ -229,6 +210,8 @@ MODEL=$(find "$WORK/models/$PRESET" -name "$PATTERN" -print -quit)
 [ -n "$MODEL" ] || die "Model file not found. Check the file list on huggingface.co/$HF_REPO"
 log "Using model: $MODEL"
 
+fi
+
 # ---------------------------------------------------------------- Claude Code
 if ! [ -x "$CLAUDE_BIN" ] && [ -d /kaggle/input ]; then
   FOUND=$(find /kaggle/input -type f -path '*claude-qwen/bin/claude' -print -quit 2>/dev/null || true)
@@ -251,6 +234,8 @@ fi
 # ---------------------------------------------------------------- free the GPUs
 log "Stopping any old llama-server and waiting for GPU memory to free up"
 pkill -x llama-server 2>/dev/null || true
+pkill -f strata-nemochonk 2>/dev/null || true
+pkill -f 'strata.*serve/server\.py' 2>/dev/null || true
 for _ in $(seq 1 30); do
   pgrep -x llama-server >/dev/null || break
   sleep 1
@@ -270,6 +255,11 @@ if [ "$BUSY" -ne 0 ]; then
 fi
 
 # ---------------------------------------------------------------- server
+if [ "$PRESET" = mistral ]; then
+  # separate script; CTX, PORT, KEEP and VRAM_RESERVE are passed on
+  CTX="$CTX" PORT="$PORT" KEEP="$KEEP" bash "$REPO/src/build_mistral_strata.sh" \
+    || die "Mistral (Strata) setup failed"
+else   # llama-server presets
 log "Starting llama-server ($PRESET, context $CTX, thinking $THINKING)"
 LOG="$KEEP/llama-server.log"
 
@@ -299,6 +289,8 @@ if [ "$READY" != 1 ]; then
   tail -n 40 "$LOG" >&2
   nvidia-smi --query-gpu=index,memory.used,memory.total --format=csv >&2
   die "Server did not start. Full log: $LOG  (out of memory? try CTX=32768)"
+fi
+
 fi
 
 # ---------------------------------------------------------------- launcher
@@ -333,7 +325,7 @@ chmod +x "$LAUNCHER"
 mkdir -p "$BIN_DIR"
 ln -sf "$LAUNCHER" "$BIN_DIR/claude-qwen"
 ln -sf "$CLAUDE_BIN" "$BIN_DIR/claude"
-ln -sf "$SERVER" "$BIN_DIR/llama-server"
+[ "$PRESET" = mistral ] || ln -sf "$SERVER" "$BIN_DIR/llama-server"
 
 # ---------------------------------------------------------------- smoke test
 log "Testing a tool call through the Anthropic-style API"
