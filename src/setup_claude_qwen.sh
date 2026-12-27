@@ -113,6 +113,15 @@ case "$PRESET" in
       GPU_ARGS=(--cpu-moe --moe-cache-fit --fit-target 1024)
     fi
     ;;
+  glimmer)
+    HF_REPO="unsloth/Muse-Glimmer-1.5-30B-GGUF"
+    INCLUDE="*UD-Q4_K_XL*.gguf"
+    PATTERN="*UD-Q4_K_XL*.gguf"
+    NEED_GB=24
+    CTX="${CTX:-262144}"
+    EXTRA=()
+    SAMPLING=(--temp 0.6 --top-p 0.95 --top-k 20 --min-p 0.0)   # starting guess
+    ;;
   *) die "Unknown PRESET '$PRESET' (use qwen3.6, qwen3.8, qwen4, or mistral)" ;;
 esac
 
