@@ -1,0 +1,83 @@
+{
+ "run": "master/run",
+ "code_dir": "master",
+ "images": 5000,
+ "checkpoints": [
+  "ckpt_ep20.pt",
+  "ckpt_ep30.pt",
+  "state.pt"
+ ],
+ "per_checkpoint": {
+  "ckpt_ep20.pt": {
+   "topk": {
+    "1": 47.82,
+    "3": 68.52,
+    "5": 77.14,
+    "10": 86.52
+   },
+   "val_acc": 47.82
+  },
+  "ckpt_ep30.pt": {
+   "topk": {
+    "1": 63.34,
+    "3": 82.62,
+    "5": 88.98,
+    "10": 94.76
+   },
+   "val_acc": 63.34
+  },
+  "state.pt": {
+   "topk": {
+    "1": 66.82,
+    "3": 85.32,
+    "5": 91.02,
+    "10": 95.66
+   },
+   "val_acc": 66.82
+  }
+ },
+ "error_concentration": {
+  "top10_class_share_of_errors": 0.19,
+  "uniform_share": 0.1,
+  "normalised_entropy": 0.97,
+  "note": "entropy 1 = diffuse, low = concentrated; top10_share 0.10 = uniform"
+ },
+ "superclass": {
+  "coverage": "3250/5000 images mapped",
+  "within_superclass_error_frac": 0.428,
+  "top5_superclasses_share_of_mapped_errors": 0.482,
+  "per_superclass_errors": {
+   "aquatic_mammals": 125,
+   "fish": 83,
+   "flowers": 72,
+   "food_containers": 73,
+   "fruit_and_vegetables": 60,
+   "household_electrical_devices": 87,
+   "household_furniture": 70,
+   "insects": 70,
+   "large_carnivores": 80,
+   "large_natural_outdoor_scenes": 56,
+   "medium_man-made_outdoor_things": 72,
+   "people": 130,
+   "trees": 90
+  },
+  "note": "coverage < 100%: only the embedded (unambiguous) superclasses count"
+ },
+ "ncm": {
+  "val_acc": 64.9,
+  "head_acc": 66.82,
+  "delta_vs_head": -1.92,
+  "mean_fisher_ratio": 0.611
+ },
+ "cka_ep20_vs_final": 0.6742,
+ "noise_audit": {
+  "tail_frac": 0.05,
+  "tail_size": 250,
+  "tail_consistently_wrong_frac": 1.0,
+  "val_ceiling_estimate": 100.0,
+  "note": "ceiling = val_acc + (1-val_acc)*frac(tail wrong at ALL ckpts): if the top-loss tail is mislabels/ambiguity, no recipe reaches 100%"
+ },
+ "hints": {
+  "H-data-ceiling": "plausible: 100% of the top-loss tail is wrong at every checkpoint -> measurable ceiling ~100.0"
+ }
+}
