@@ -1,0 +1,16 @@
+[
+ {
+  "id": "H1",
+  "claim": "More training budget is the main limiter: the ep40 curve is still rising, so a longer run should improve validation accuracy by more than the probe noise floor.",
+  "status": "open",
+  "ledger": [],
+  "created": 1798420356
+ },
+ {
+  "id": "H2",
+  "claim": "The recipe/capacity or data axis has a ceiling below 90%: additional budget alone will not produce a greater-than-floor validation improvement.",
+  "status": "open",
+  "ledger": [],
+  "created": 1798420358
+ }
+]
