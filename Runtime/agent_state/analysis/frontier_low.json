@@ -1,0 +1,131 @@
+{
+ "manifest": "/kaggle/working/ScientificLLM/Runtime/lab/frontier/539fc780/manifest.json",
+ "floor": 1.51,
+ "n_cells": 6,
+ "cells": [
+  {
+   "tag": "a0.125_w0.001_s0",
+   "aug": 0.125,
+   "wd": 0.001,
+   "set": {
+    "MIXUP_ALPHA": 0.1,
+    "CUTMIX_ALPHA": 0.125,
+    "JITTER": 0.025,
+    "WEIGHT_DECAY": 0.001
+   },
+   "val_acc": 59.37,
+   "train_clean_acc": 68.31,
+   "gap": 8.94,
+   "metrics": "/kaggle/working/ScientificLLM/Runtime/lab/frontier/539fc780/a0.125_w0.001_s0",
+   "is_master_cell": false
+  },
+  {
+   "tag": "a0.125_w0.01_s0",
+   "aug": 0.125,
+   "wd": 0.01,
+   "set": {
+    "MIXUP_ALPHA": 0.1,
+    "CUTMIX_ALPHA": 0.125,
+    "JITTER": 0.025,
+    "WEIGHT_DECAY": 0.01
+   },
+   "val_acc": 59.16,
+   "train_clean_acc": 67.93,
+   "gap": 8.77,
+   "metrics": "/kaggle/working/ScientificLLM/Runtime/lab/frontier/539fc780/a0.125_w0.01_s0",
+   "is_master_cell": false
+  },
+  {
+   "tag": "a0.125_w0.1_s0",
+   "aug": 0.125,
+   "wd": 0.1,
+   "set": {
+    "MIXUP_ALPHA": 0.1,
+    "CUTMIX_ALPHA": 0.125,
+    "JITTER": 0.025,
+    "WEIGHT_DECAY": 0.1
+   },
+   "val_acc": 59.25,
+   "train_clean_acc": 67.75,
+   "gap": 8.5,
+   "metrics": "/kaggle/working/ScientificLLM/Runtime/lab/frontier/539fc780/a0.125_w0.1_s0",
+   "is_master_cell": false
+  },
+  {
+   "tag": "a0.25_w0.001_s0",
+   "aug": 0.25,
+   "wd": 0.001,
+   "set": {
+    "MIXUP_ALPHA": 0.2,
+    "CUTMIX_ALPHA": 0.25,
+    "JITTER": 0.05,
+    "WEIGHT_DECAY": 0.001
+   },
+   "val_acc": 56.95,
+   "train_clean_acc": 64.7,
+   "gap": 7.75,
+   "metrics": "/kaggle/working/ScientificLLM/Runtime/lab/frontier/539fc780/a0.25_w0.001_s0",
+   "is_master_cell": false
+  },
+  {
+   "tag": "a0.25_w0.01_s0",
+   "aug": 0.25,
+   "wd": 0.01,
+   "set": {
+    "MIXUP_ALPHA": 0.2,
+    "CUTMIX_ALPHA": 0.25,
+    "JITTER": 0.05,
+    "WEIGHT_DECAY": 0.01
+   },
+   "val_acc": 56.74,
+   "train_clean_acc": 64.5,
+   "gap": 7.76,
+   "metrics": "/kaggle/working/ScientificLLM/Runtime/lab/frontier/539fc780/a0.25_w0.01_s0",
+   "is_master_cell": false
+  },
+  {
+   "tag": "a0.25_w0.1_s0",
+   "aug": 0.25,
+   "wd": 0.1,
+   "set": {
+    "MIXUP_ALPHA": 0.2,
+    "CUTMIX_ALPHA": 0.25,
+    "JITTER": 0.05,
+    "WEIGHT_DECAY": 0.1
+   },
+   "val_acc": 57.42,
+   "train_clean_acc": 65.15,
+   "gap": 7.73,
+   "metrics": "/kaggle/working/ScientificLLM/Runtime/lab/frontier/539fc780/a0.25_w0.1_s0",
+   "is_master_cell": false
+  }
+ ],
+ "pareto_front": [
+  "a0.125_w0.001_s0"
+ ],
+ "peak": {
+  "tag": "a0.125_w0.001_s0",
+  "aug": 0.125,
+  "wd": 0.001,
+  "set": {
+   "MIXUP_ALPHA": 0.1,
+   "CUTMIX_ALPHA": 0.125,
+   "JITTER": 0.025,
+   "WEIGHT_DECAY": 0.001
+  },
+  "val_acc": 59.37,
+  "train_clean_acc": 68.31,
+  "gap": 8.94,
+  "metrics": "/kaggle/working/ScientificLLM/Runtime/lab/frontier/539fc780/a0.125_w0.001_s0",
+  "is_master_cell": false
+ },
+ "master_cell": null,
+ "master_ref": {
+  "val_acc": 59.37,
+  "train_clean_acc": 68.31
+ },
+ "hints": {
+  "H-bias": "plausible: train_clean_acc caps at 68.31 across the whole grid (master cell 68.31) and no cell beats it on val \u2014 bias/optimisation is binding; no regularisation will help"
+ },
+ "note": "cells are 5-epoch paired probes from the branch point; (train_clean_acc, val_acc) are last-3-epoch means. Hints are decision rules \u2014 register a belief per hint. The peak cell is promoted only via probe->confirm->promote."
+}

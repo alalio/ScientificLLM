@@ -1,1 +1,16 @@
-[]
+[
+ {
+  "id": "H1",
+  "claim": "The train-val gap is variance: some aug x weight-decay cell beats the master cell by more than the probe floor in 5-epoch probes from ep20",
+  "status": "open",
+  "ledger": [],
+  "created": 1798496782
+ },
+ {
+  "id": "H2",
+  "claim": "Regularization knobs only trade bias for variance: no aug x wd cell beats the master cell by more than the probe floor, and train_clean caps across the grid",
+  "status": "open",
+  "ledger": [],
+  "created": 1798496783
+ }
+]
