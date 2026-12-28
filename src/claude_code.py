@@ -50,7 +50,8 @@ def run_claude(cmd, deadline, max_tools=None, wall_s=None):
     view, prof = make_view(), Profiler(STATE / "train_times.jsonl")
     p = subprocess.Popen(cmd, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                          stderr=subprocess.STDOUT, text=True, bufsize=1, errors="replace",
-                         env=dict(os.environ, HARNESS_IN_SESSION="1"))
+                         env=dict(os.environ, HARNESS_IN_SESSION="1"),
+                         start_new_session=True)   # own group: kill_tree must not hit the harness
     timer = threading.Timer(max(1, deadline - time.time()), lambda: kill_tree(p.pid))
     timer.start()
     try:
@@ -97,6 +98,8 @@ def write_settings():
             "CLAUDE_CODE_ATTRIBUTION_HEADER": "0",
             "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
             "DISABLE_AUTO_COMPACT": "1",
+            # GPU lab commands stop llama-server, so the agent must wait in the foreground
+            "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1",
             "MAX_THINKING_TOKENS": "4000",
         },
         "permissions": {"deny": deny},
