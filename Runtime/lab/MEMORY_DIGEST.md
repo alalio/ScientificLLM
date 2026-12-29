@@ -1,15 +1,15 @@
 # Memory digest
 
-Round 2 fresh-session digest. `memory.md` was read in full; it contains only the append-only header and no experiment entries.
+`memory.md` was read in full for this fresh session. It contains only the append-only header and no experiment entries.
 
 ## Experiments
-- None recorded in `memory.md`; there are no questions, predictions, results, or conclusions to compress.
+- None recorded; there are no questions, predictions, results, or conclusions to compress.
 
 ## Surviving mechanisms
 - None recorded in `memory.md`.
 
 ## Ruled out
-- None recorded in `memory.md`.
+- Nothing is ruled out by `memory.md`; earlier state must be established from `facts.md`, `NEXT.md`, `lab status`, and `python3 belief.py show`.
 
-## Current round
-- Establish the baseline from `facts.md`, `NEXT.md`, `lab status`, and `python3 belief.py show` before choosing or running an experiment.
+## Next step
+- Review the baseline, open beliefs, and unprobed experiments before registering or running the next action.
