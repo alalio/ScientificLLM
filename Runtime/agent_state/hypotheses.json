@@ -30,8 +30,17 @@
  {
   "id": "H5",
   "claim": "Increasing MBConv BatchNorm momentum from 0.01 to 0.1 improves branch validation by more than the measured noise floor and narrows the train-validation gap; if the gap is structural instead, this change will not help.",
+  "status": "refuted",
+  "ledger": [
+   "1229-153843"
+  ],
+  "created": 1798556940
+ },
+ {
+  "id": "H6",
+  "claim": "Raising the OneCycle final learning rate by reducing FINAL_DIV_FACTOR from 5000 to 100 improves paired branch validation beyond the noise floor; if memorization rather than the late schedule is binding, this change will not help.",
   "status": "open",
   "ledger": [],
-  "created": 1798556940
+  "created": 1798561593
  }
 ]

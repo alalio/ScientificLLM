@@ -73,5 +73,53 @@
    }
   ],
   "posterior": 0.9529
+ },
+ {
+  "id": "B4",
+  "claim": "Increasing MBConv BatchNorm momentum from 0.01 to 0.1 improves paired branch validation by more than the noise floor.",
+  "status": "inconclusive",
+  "prior": {
+   "p_pass_if_true": 0.8,
+   "p_pass_if_false": 0.1
+  },
+  "metric": "d_val_acc_last3",
+  "op": ">",
+  "threshold": 1.34,
+  "note": "If stale BN running stats bind, p(pass|true)=0.8; if the gap is structural, p(pass|false)=0.1; threshold 1.34 is the measured one-seed floor.",
+  "created": 1798558700,
+  "results": [
+   {
+    "seed": 0,
+    "value": 1.69,
+    "pass": true,
+    "ts": 1798559746,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/kaggle/working/ScientificLLM/Runtime/lab/probes/1229-153843/b4_seed0.json"
+   },
+   {
+    "seed": 1,
+    "value": 0.54,
+    "pass": false,
+    "ts": 1798559746,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/kaggle/working/ScientificLLM/Runtime/lab/probes/1229-153843/b4_seed1.json"
+   }
+  ],
+  "posterior": 0.9343
+ },
+ {
+  "id": "B5",
+  "claim": "A higher OneCycle final learning rate improves paired branch validation beyond the noise floor.",
+  "status": "open",
+  "prior": {
+   "p_pass_if_true": 0.75,
+   "p_pass_if_false": 0.15
+  },
+  "metric": "d_val_acc_last3",
+  "op": ">",
+  "threshold": 1.34,
+  "note": "If late LR decay is binding, p(pass|true)=0.75; if memorization is binding, p(pass|false)=0.15; threshold 1.34 is the measured one-seed floor.",
+  "created": 1798561593,
+  "results": []
  }
 ]
