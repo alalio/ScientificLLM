@@ -44,5 +44,14 @@
    "1229-164520"
   ],
   "created": 1798561593
+ },
+ {
+  "id": "H7",
+  "claim": "Late attention is over-sharpened by head-dimension scaling (32^-0.5); switching to feature-dimension scaling will improve paired branch validation beyond the noise floor. If structural representation or memorization instead binds the gap, this change will not help.",
+  "status": "inconclusive",
+  "ledger": [
+   "1229-173126"
+  ],
+  "created": 1798564624
  }
 ]

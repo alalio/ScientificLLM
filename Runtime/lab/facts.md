@@ -18,15 +18,16 @@
 - B2 ESTABLISHED (posterior 0.9529): additional step budget can reach 90 under the master recipe; measured on `harness ? / master 539fc780b93b`, master 40-epoch recipe/final_div=5000, diagnostic curves.json.
 - B3 ESTABLISHED (posterior 0.9529): more training data alone cannot reach 90 under the master recipe; measured on `harness ? / master 539fc780b93b`, diagnostic data fractions 0.25/0.5/1.0.
 - B1 inconclusive (posterior 0.36): val_ceiling_estimate=100 did not support a sub-90 ceiling; not a fact.
-- B4 inconclusive after two probe seeds (posterior 0.934); B5 inconclusive after two probe seeds (posterior 0.302). Neither is an established fact.
+- B4 inconclusive after two probe seeds (posterior 0.934); B5 inconclusive after two probe seeds (posterior 0.302); B6 inconclusive after two probe seeds (posterior 0.302). None is an established fact.
 
-## Experiments this round
+## Experiments
 - exp_1 / H5 / B4: MBConv BN_MOMENTUM 0.01 -> 0.1. Probe `1229-153843`, branch20+5, seeds 0,1: mean Δval=+1.11 (floor/sqrt2=0.95), Δgap=+0.01; seed deltas +1.69/+0.54. Full confirm seed0: final=66.7 vs master 66.9 (Δ=-0.2), gap=11.15 (Δgap=-0.15). H5 refuted at full-run level; no promotion.
 - exp_2 / H6 / B5: FINAL_DIV_FACTOR 5000 -> 100. Smoke val_acc=4.54 (pass). Probe `1229-164520`, branch20+5, seeds 0,1: mean Δval=+0.46 within floor ±0.95, Δgap=-0.02; per-seed last3 deltas +0.78/+0.14. H6 inconclusive; no full confirm.
+- exp_3 / H7 / B6: ATTN_SCALE_BY_HEAD_DIM True -> False. Smoke val_acc=4.54 (pass). Probe `1229-173126`, branch20+5, seeds 0,1: mean Δval=+0.27 within floor ±0.95, Δgap=+0.08; per-seed last3 deltas +0.82/-0.29. H7 inconclusive; no full confirm and no promotion.
 
 ## Current bottleneck
-- Master is unchanged at 66.9%. The large train-val gap and late rising curve remain; BN momentum and higher final LR have not produced a promotable full-run improvement.
+- Master is unchanged at 66.9%. The large train-val gap and late rising curve remain; BN momentum, higher final LR, and attention scaling have not produced a promotable full-run improvement.
 
 ## Next experiments (ranked; top = next run)
-1. Register H7/B6 before probing `exp_3` with non-frozen `ATTN_SCALE_BY_HEAD_DIM=False`; use master attention stats (scale 0.17678, entropy/logit variation) as the measurement, and include the structural-representation alternative.
-2. Do not probe frozen frontier knobs through `lab probe --set`; a frontier winner requires operator unfreezing plus the normal probe -> confirm -> promote path.
+1. Register H8/B7 before any candidate result for a new non-frozen optimization/schedule probe; use the late-curve and dynamics measurements to state competing explanations. Do not probe frozen frontier knobs through `--set`.
+2. A frontier winner requires operator unfreezing plus the normal probe -> confirm -> promote path.

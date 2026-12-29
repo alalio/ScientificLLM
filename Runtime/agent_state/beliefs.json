@@ -139,5 +139,38 @@
    }
   ],
   "posterior": 0.3019
+ },
+ {
+  "id": "B6",
+  "claim": "Feature-dimension attention scaling improves paired branch validation beyond the one-seed noise floor.",
+  "status": "inconclusive",
+  "prior": {
+   "p_pass_if_true": 0.75,
+   "p_pass_if_false": 0.15
+  },
+  "metric": "d_val_acc_last3",
+  "op": ">",
+  "threshold": 1.34,
+  "note": "If over-sharpened attention logits bind, p(pass|true)=0.75; if structural representation or memorization binds, p(pass|false)=0.15; threshold 1.34 is the measured one-seed floor.",
+  "created": 1798564624,
+  "results": [
+   {
+    "seed": 0,
+    "value": 0.82,
+    "pass": false,
+    "ts": 1798566482,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/kaggle/working/ScientificLLM/Runtime/lab/probes/1229-173126/b6_seed0.json"
+   },
+   {
+    "seed": 1,
+    "value": -0.29,
+    "pass": false,
+    "ts": 1798566482,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/kaggle/working/ScientificLLM/Runtime/lab/probes/1229-173126/b6_seed1.json"
+   }
+  ],
+  "posterior": 0.3019
  }
 ]
