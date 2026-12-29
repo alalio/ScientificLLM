@@ -1,23 +1,32 @@
 # facts.md — lab state (HARD LIMIT 150 lines: rewrite and compress, never append history)
 
-## Setup (verify by reading config.py on first visit)
-- CIFAR-100, TRAIN_IMAGES_PER_CLASS=300 (30k train), VAL_IMAGES_PER_CLASS=100 (10k val). No Normalize.
-- BATCH_SIZE=512 → ~59 steps/epoch. EPOCHS=40.
-- OneCycle, pct_start 0.3 → peak LR at epoch ~12, div_factor 25, final_div 5000.
-- AdamW wd 0.1; BN/LN gains are decayed; biases + rel-pos tables exempt.
-- Loss: soft-target CE on timm Mixup/CutMix (alpha 0.8/1.0, switch 0.5, smoothing 0.1).
-- Model: MaxViT-style, STOCHASTIC_DEPTH 0.2.
+## Setup / master
+- Master code `539fc780b93b`; CIFAR-100, 300 train and 100 val images/class, 32x32, no Normalize.
+- BATCH_SIZE=512 (~59 steps/epoch), EPOCHS=40; OneCycle pct_start=0.3, div_factor=25, final_div=5000.
+- AdamW wd=0.1; BN/LN gains decayed; biases and relative-position tables exempt.
+- Soft-target CE with timm Mixup/CutMix (alpha 0.8/1.0, switch 0.5, smoothing 0.1).
+- MaxViT-style model; STOCHASTIC_DEPTH=0.2; MBConv BN momentum=0.01; per-GPU BN (sync_bn=false).
 
-## Run costs
-- 2 GPUs (DDP): ~32 s/epoch, ~22 min/run.
+## Master measurements (code `539fc780b93b`, master config)
+- final_val_acc=66.9, best=66.9 @ep40, test_acc=66.55; clean train=78.2; train-val gap=11.31 pts (last 3 ep).
+- Validation slope last 5 ep=0.11 pts/epoch and still climbing; AMP skipped steps=0; final LR≈8.94e-9.
+- errors.json: top1=66.86, top3=85.44, top5=90.78, top10=95.7; NCM=65.12 vs head=66.86; val ceiling estimate=100.0.
+- curves.json steps axis: rising at ep40; diagnostic fit val_at_4x_budget=96.09. Data axis asymptote=79.905.
+- frontier.json: 9 cells; peak a0.5_w0.1_s0 val=57.99, train_clean=65.35 at branch20+5; master cell val=56.63, clean=63.69. H-variance is a hint, not a promotion.
 
-## Gotchas
-- Checkpoints: torch.load(p, map_location="cpu", weights_only=False); keys start with "model0.".
-- metrics.json val_acc is a fraction (0.68), not a percentage.
-- train_loss on mixed batches is not comparable across mixup settings; compare val_loss.
+## Belief registry status
+- B2 ESTABLISHED (posterior 0.9529): additional step budget can reach 90 under the master recipe; measured on `harness ? / master 539fc780b93b`, master 40-epoch recipe/final_div=5000, diagnostic curves.json.
+- B3 ESTABLISHED (posterior 0.9529): more training data alone cannot reach 90 under the master recipe; measured on `harness ? / master 539fc780b93b`, diagnostic data fractions 0.25/0.5/1.0.
+- B1 inconclusive (posterior 0.36): val_ceiling_estimate=100 did not support a sub-90 ceiling; not a fact.
+- B4 inconclusive after two probe seeds (posterior 0.934); B5 inconclusive after two probe seeds (posterior 0.302). Neither is an established fact.
 
-## Current bottleneck hypothesis
-(update each DECIDE episode)
+## Experiments this round
+- exp_1 / H5 / B4: MBConv BN_MOMENTUM 0.01 -> 0.1. Probe `1229-153843`, branch20+5, seeds 0,1: mean Δval=+1.11 (floor/sqrt2=0.95), Δgap=+0.01; seed deltas +1.69/+0.54. Full confirm seed0: final=66.7 vs master 66.9 (Δ=-0.2), gap=11.15 (Δgap=-0.15). H5 refuted at full-run level; no promotion.
+- exp_2 / H6 / B5: FINAL_DIV_FACTOR 5000 -> 100. Smoke val_acc=4.54 (pass). Probe `1229-164520`, branch20+5, seeds 0,1: mean Δval=+0.46 within floor ±0.95, Δgap=-0.02; per-seed last3 deltas +0.78/+0.14. H6 inconclusive; no full confirm.
+
+## Current bottleneck
+- Master is unchanged at 66.9%. The large train-val gap and late rising curve remain; BN momentum and higher final LR have not produced a promotable full-run improvement.
 
 ## Next experiments (ranked; top = next run)
-1. ...
+1. Register H7/B6 before probing `exp_3` with non-frozen `ATTN_SCALE_BY_HEAD_DIM=False`; use master attention stats (scale 0.17678, entropy/logit variation) as the measurement, and include the structural-representation alternative.
+2. Do not probe frozen frontier knobs through `lab probe --set`; a frontier winner requires operator unfreezing plus the normal probe -> confirm -> promote path.

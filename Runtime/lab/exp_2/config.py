@@ -15,7 +15,7 @@ BASE_LEARNING_RATE = 1e-3      # peak of the cycle
 WEIGHT_DECAY = 0.1
 PCT_START = 0.3
 DIV_FACTOR = 25.0
-FINAL_DIV_FACTOR = 5000
+FINAL_DIV_FACTOR = 100                 # one-change test of H6
 GRAD_CLIP = 0.0                # 0 = off
 
 # Augmentation

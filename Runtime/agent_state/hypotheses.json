@@ -39,8 +39,10 @@
  {
   "id": "H6",
   "claim": "Raising the OneCycle final learning rate by reducing FINAL_DIV_FACTOR from 5000 to 100 improves paired branch validation beyond the noise floor; if memorization rather than the late schedule is binding, this change will not help.",
-  "status": "open",
-  "ledger": [],
+  "status": "inconclusive",
+  "ledger": [
+   "1229-164520"
+  ],
   "created": 1798561593
  }
 ]
