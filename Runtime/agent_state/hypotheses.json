@@ -12,5 +12,19 @@
   "status": "open",
   "ledger": [],
   "created": 1798420358
+ },
+ {
+  "id": "H3",
+  "claim": "The train-validation gap is primarily variance/memorisation: a different augmentation or weight-decay setting will raise validation accuracy by more than the probe noise floor.",
+  "status": "open",
+  "ledger": [],
+  "created": 1798551036
+ },
+ {
+  "id": "H4",
+  "claim": "The train-validation gap is primarily bias/optimisation or structural capacity: regularization changes will not improve validation beyond the noise floor.",
+  "status": "open",
+  "ledger": [],
+  "created": 1798551038
  }
 ]

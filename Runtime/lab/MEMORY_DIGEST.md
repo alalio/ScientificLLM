@@ -1,12 +1,12 @@
-# Memory digest — fresh conversation
+# Memory digest
 
-`memory.md` contains only the append-only log header; there are no experiment entries to compress.
+`memory.md` contains only the append-only header; there are no experiment entries to compress.
 
 ## Surviving mechanisms
-- None recorded yet.
+- None recorded.
 
 ## Ruled out
-- None recorded yet.
+- None recorded.
 
-## State for the next round
-- Read `facts.md`, `NEXT.md`, `lab status`, and `python3 belief.py show` before choosing an action.
+## Next round
+- Establish the baseline from `facts.md`, `NEXT.md`, `lab status`, and `belief.py show`; no prior experiment constrains the next hypothesis.

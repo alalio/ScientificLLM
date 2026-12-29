@@ -1,0 +1,77 @@
+[
+ {
+  "id": "B1",
+  "claim": "A consistently wrong top-loss tail implies a measurable validation ceiling below 90 percent.",
+  "status": "inconclusive",
+  "prior": {
+   "p_pass_if_true": 0.9,
+   "p_pass_if_false": 0.2
+  },
+  "metric": "val_ceiling_estimate",
+  "op": "<",
+  "threshold": 90.0,
+  "note": "If the tail is wrong, a sub-90 ceiling is likely; if not, a sub-90 ceiling is uncommon but possible.",
+  "created": 1798551042,
+  "results": [
+   {
+    "seed": 0,
+    "value": 100.0,
+    "pass": false,
+    "ts": 1798551090,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/kaggle/working/ScientificLLM/Runtime/agent_state/analysis/errors.json"
+   }
+  ],
+  "posterior": 0.36
+ },
+ {
+  "id": "B2",
+  "claim": "Additional step budget can reach the 90 percent validation target under the master recipe.",
+  "status": "ESTABLISHED",
+  "prior": {
+   "p_pass_if_true": 0.9,
+   "p_pass_if_false": 0.2
+  },
+  "metric": "val_at_4x_budget",
+  "op": ">",
+  "threshold": 90.0,
+  "note": "If budget binds, a four-times budget should exceed target; if capacity binds, it usually will not.",
+  "created": 1798551047,
+  "results": [
+   {
+    "seed": 0,
+    "value": 96.09,
+    "pass": true,
+    "ts": 1798551090,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/kaggle/working/ScientificLLM/Runtime/agent_state/analysis/curves.json"
+   }
+  ],
+  "posterior": 0.9529
+ },
+ {
+  "id": "B3",
+  "claim": "More training data alone cannot reach the 90 percent validation target under the master recipe.",
+  "status": "ESTABLISHED",
+  "prior": {
+   "p_pass_if_true": 0.9,
+   "p_pass_if_false": 0.2
+  },
+  "metric": "asymptote",
+  "op": "<",
+  "threshold": 90.0,
+  "note": "If the data axis saturates below target, the fit is below 90; if data is not binding, its asymptote is usually above target.",
+  "created": 1798551051,
+  "results": [
+   {
+    "seed": 0,
+    "value": 79.905,
+    "pass": true,
+    "ts": 1798551090,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/kaggle/working/ScientificLLM/Runtime/agent_state/analysis/data_curve_seed0.json"
+   }
+  ],
+  "posterior": 0.9529
+ }
+]
