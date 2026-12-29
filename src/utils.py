@@ -126,7 +126,18 @@ SESSION_MAX_TURNS = 200
 # FIX 4 — only reset a productive conversation near the window (76% of 256k).
 # Mistral is served by Strata, not llama-server.
 MISTRAL = os.environ.get("PRESET") == "mistral"
-CTX_RESET_THRESHOLD = int(0.76 * int(os.environ.get("CTX", "65536"))) if MISTRAL else 200_000
+CTX = int(os.environ.get("CTX") or (65536 if MISTRAL else 262144))
+OUTPUT_PCT = float(os.environ.get("HARNESS_OUTPUT_PCT", "12"))
+RESET_PCT = float(os.environ.get("HARNESS_CTX_RESET_PCT", "60"))
+# output reservation: percent of CTX, kept between 6,000 and 20,000
+MAX_OUTPUT = int(os.environ.get("CLAUDE_CODE_MAX_OUTPUT_TOKENS")
+                 or max(6000, min(20000, CTX * OUTPUT_PCT / 100)))
+os.environ["CLAUDE_CODE_MAX_OUTPUT_TOKENS"] = str(MAX_OUTPUT)   # inherited by claude
+# estimated point where Claude Code refuses the prompt; stay 12k or more below it
+CTX_BLOCK = CTX - min(MAX_OUTPUT, 20000) - 3000
+CTX_RESET_THRESHOLD = min(int(CTX * RESET_PCT / 100), CTX_BLOCK - 12000)
+# stop after this many consecutive rounds cut short by the context window
+MAX_CUT_ROUNDS = 8
 
 
 # ============================== file I/O ==============================

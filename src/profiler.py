@@ -3,7 +3,7 @@
 import json, sys, time
 from pathlib import Path
 
-from utils import W
+from utils import W, CTX_RESET_THRESHOLD
 
 RED, RESET = "\033[91m", "\033[0m"
 
@@ -19,6 +19,8 @@ class Profiler:
         self.last_ctx = 0
         self.result_subtype = ""
         self.session_id = None
+        self.pending = set()          # tool calls still running
+        self.tool_done = False        # last event was a tool result
 
     def feed(self, line):
         try:
@@ -27,6 +29,13 @@ class Profiler:
             return
         if isinstance(ev, dict) and ev.get("session_id"):
             self.session_id = ev["session_id"]
+        self.tool_done = False
+        if ev.get("type") == "user":
+            content = (ev.get("message") or {}).get("content")
+            for c in content if isinstance(content, list) else []:
+                if isinstance(c, dict) and c.get("type") == "tool_result":
+                    self.pending.discard(c.get("tool_use_id"))
+                    self.tool_done = True
         if ev.get("type") == "assistant":
             msg = ev.get("message", {}) or {}
             usage, content = msg.get("usage", {}) or {}, msg.get("content", []) or []
@@ -41,6 +50,8 @@ class Profiler:
                           and c.get("type") in ("thinking", "redacted_thinking"))
             n_tool = sum(1 for c in content if isinstance(c, dict)
                          and c.get("type") == "tool_use")
+            self.pending.update(c.get("id") for c in content
+                                if isinstance(c, dict) and c.get("type") == "tool_use")
             now = time.time()
             step, self.last = now - self.last, now
             self.turn += 1
@@ -90,6 +101,13 @@ def pump(stream, prof, view, raw_file, max_tools=None, wall_s=None, on_kill=None
             print(f"[view error: {exc}] {line.rstrip()[:200]}", flush=True)
         if max_tools and prof.sum_tools >= max_tools:
             killed_for = f"tool_cap {prof.sum_tools}"
+            if on_kill:
+                on_kill()
+            break
+        # only between tool calls, so a running `lab` job is never killed
+        if (max_tools and prof.tool_done and not prof.pending
+                and prof.last_ctx > CTX_RESET_THRESHOLD):
+            killed_for = f"ctx_cap {prof.last_ctx}"
             if on_kill:
                 on_kill()
             break

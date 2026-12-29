@@ -149,6 +149,7 @@ def session_loop(deadline, settings):
     wall_s = None if single else ROUND_WALL_S
     stale = rnd = window = 0
     noexp = 0
+    cut_rounds = 0
     last_exp = exp_mark()
     sid = load_sid()
     if sid:
@@ -192,12 +193,19 @@ def session_loop(deadline, settings):
             if res.session_id and res.session_id != sid:
                 sid = res.session_id
                 save_sid(sid)
+        # round ended by the context window: drop the conversation
+        overflow = not res.killed_for and res.rc != 0 and res.last_ctx == 0
+        cut = overflow or str(res.killed_for).startswith("ctx_cap")
+        if cut:
+            sid = None
+            (STATE / "session.json").unlink(missing_ok=True)
+        cut_rounds = cut_rounds + 1 if cut else 0
         changed = progress_mark() != before
         stale = 0 if changed else stale + 1
         exp_now = exp_mark()
         if exp_now != last_exp or training_active():
             noexp = 0
-        else:
+        elif not cut:
             noexp += 1
         last_exp = exp_now
         print(f"claude exited rc={res.rc} subtype={res.subtype or '-'} turns={res.turns} "
@@ -205,6 +213,10 @@ def session_loop(deadline, settings):
         last_res = res
         if changed:
             push_safe(reason=f"round_{rnd}")
+        if cut_rounds >= MAX_CUT_ROUNDS:
+            print(f"  stopping: {cut_rounds} consecutive rounds cut by the context window",
+                  flush=True)
+            break
         if noexp >= NO_EXP_STOP_ROUNDS:
             print(f"  stopping: {noexp} consecutive rounds with no new experiment "
                   f"(no probe/confirm/promote ledger record, no training active)", flush=True)
