@@ -26,5 +26,12 @@
   "status": "open",
   "ledger": [],
   "created": 1798551038
+ },
+ {
+  "id": "H5",
+  "claim": "Increasing MBConv BatchNorm momentum from 0.01 to 0.1 improves branch validation by more than the measured noise floor and narrows the train-validation gap; if the gap is structural instead, this change will not help.",
+  "status": "open",
+  "ledger": [],
+  "created": 1798556940
  }
 ]
