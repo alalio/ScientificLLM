@@ -172,5 +172,38 @@
    }
   ],
   "posterior": 0.3019
+ },
+ {
+  "id": "B7",
+  "claim": "Lowering peak learning rate to 5e-4 improves paired branch validation beyond the one-seed noise floor.",
+  "status": "ESTABLISHED",
+  "prior": {
+   "p_pass_if_true": 0.75,
+   "p_pass_if_false": 0.15
+  },
+  "metric": "d_val_acc_last3",
+  "op": ">",
+  "threshold": 1.34,
+  "note": "If memorization binds, p(pass|true)=0.75; if optimization or capacity binds, p(pass|false)=0.15; threshold 1.34 is the measured one-seed floor.",
+  "created": 1798578872,
+  "results": [
+   {
+    "seed": 0,
+    "value": 2.91,
+    "pass": true,
+    "ts": 1798580909,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/kaggle/working/ScientificLLM/Runtime/lab/probes/1229-213024/b7_seed0.json"
+   },
+   {
+    "seed": 1,
+    "value": 3.17,
+    "pass": true,
+    "ts": 1798580909,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/kaggle/working/ScientificLLM/Runtime/lab/probes/1229-213024/b7_seed1.json"
+   }
+  ],
+  "posterior": 0.9921
  }
 ]
