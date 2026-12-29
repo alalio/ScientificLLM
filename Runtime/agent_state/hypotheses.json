@@ -62,5 +62,12 @@
    "1229-213024"
   ],
   "created": 1798578872
+ },
+ {
+  "id": "H9",
+  "claim": "Late-only LR scaling after epoch 20 improves paired branch validation beyond the noise floor without widening the gap; if optimization or capacity instead binds, it will not.",
+  "status": "open",
+  "ledger": [],
+  "created": 1798585391
  }
 ]

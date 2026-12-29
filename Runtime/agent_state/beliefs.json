@@ -205,5 +205,20 @@
    }
   ],
   "posterior": 0.9921
+ },
+ {
+  "id": "B8",
+  "claim": "Late-only LR scaling after epoch 20 improves paired branch validation beyond the one-seed noise floor",
+  "status": "open",
+  "prior": {
+   "p_pass_if_true": 0.75,
+   "p_pass_if_false": 0.15
+  },
+  "metric": "d_val_acc_last3",
+  "op": ">",
+  "threshold": 1.34,
+  "note": "p(pass|true)=0.75: preserving early optimization while reducing late LR should target the measured memorisation gap; p(pass|false)=0.15: if optimization or capacity binds, late scaling will not help; threshold is the measured one-seed floor.",
+  "created": 1798585400,
+  "results": []
  }
 ]
