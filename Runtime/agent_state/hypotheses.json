@@ -12,5 +12,40 @@
   "status": "open",
   "ledger": [],
   "created": 1798496783
+ },
+ {
+  "id": "H3",
+  "claim": "Optimization pressure is binding at ep20: doubling BASE_LEARNING_RATE improves 5-epoch probe val by > floor over the paired control",
+  "status": "refuted",
+  "ledger": [],
+  "created": 1798499684
+ },
+ {
+  "id": "H4",
+  "claim": "The low-aug gain is mixup-specific (feature sharpness), not generic optimization pressure: doubling BASE_LEARNING_RATE does not beat the control by > floor",
+  "status": "confirmed",
+  "ledger": [],
+  "created": 1798499685
+ },
+ {
+  "id": "H5",
+  "claim": "BN_MOMENTUM 0.01 (100-batch running-stat window, per-GPU BN) lags the training distribution: raising it to 0.1 improves 5-epoch probe val by > floor",
+  "status": "inconclusive",
+  "ledger": [],
+  "created": 1798500491
+ },
+ {
+  "id": "H6",
+  "claim": "BN running stats have converged by ep20: BN_MOMENTUM 0.1 does not beat the control by > floor",
+  "status": "confirmed",
+  "ledger": [],
+  "created": 1798500491
+ },
+ {
+  "id": "H7",
+  "claim": "Capacity binds fine-grained discrimination: deepening BLOCK_LAYERS [2,3,2,1]->[3,4,3,2] improves full-run final_val_acc by >0.78 pts over master seed 0",
+  "status": "open",
+  "ledger": [],
+  "created": 1798501011
  }
 ]

@@ -1,0 +1,149 @@
+[
+ {
+  "id": "B1",
+  "claim": "Some aug x wd cell beats the master cell by >1.51 pts (probe floor) in 5-epoch probes from ep20",
+  "status": "ESTABLISHED",
+  "prior": {
+   "p_pass_if_true": 0.8,
+   "p_pass_if_false": 0.2
+  },
+  "metric": "frontier_peak_delta_vs_master",
+  "op": ">",
+  "threshold": 1.51,
+  "note": "prior 0.5 (default): gap 11.4pts and top-10 95.5% suggest regularization headroom, but NCM~head and diffuse errors suggest structural. P(pass|true)=0.8: if a cell truly beats master by >floor, 1-seed probes usually show it (paired rms 0.5). P(pass|false)=0.2: 12 cells scanned, max-of-many can exceed floor by chance ~1 in 5.",
+  "created": 1798496955,
+  "results": [
+   {
+    "seed": 0,
+    "value": 2.25,
+    "pass": true,
+    "ts": 1798498852,
+    "code_version": "harness ? / master e3b0c44298fc",
+    "result_file": "/tmp/frontier_result.json"
+   },
+   {
+    "seed": 1,
+    "value": 2.740000000000002,
+    "pass": true,
+    "ts": 1798499177,
+    "code_version": "harness ? / master e3b0c44298fc",
+    "result_file": "/tmp/frontier_result_s1.json"
+   }
+  ],
+  "posterior": 0.9846
+ },
+ {
+  "id": "B2",
+  "claim": "No aug x wd cell beats the master cell by >1.51 pts (knobs exhausted / structural)",
+  "status": "inconclusive",
+  "prior": {
+   "p_pass_if_true": 0.8,
+   "p_pass_if_false": 0.2
+  },
+  "metric": "frontier_peak_delta_vs_master",
+  "op": "<=",
+  "threshold": 1.51,
+  "note": "prior 0.5 (default): mirror of B1. P(pass|true)=0.8: if knobs truly exhausted, peak stays within floor. P(pass|false)=0.2: a real >floor cell could be missed by 1-seed noise ~1 in 5.",
+  "created": 1798496955,
+  "results": [
+   {
+    "seed": 0,
+    "value": 2.25,
+    "pass": false,
+    "ts": 1798498852,
+    "code_version": "harness ? / master e3b0c44298fc",
+    "result_file": "/tmp/frontier_result.json"
+   },
+   {
+    "seed": 1,
+    "value": 2.740000000000002,
+    "pass": false,
+    "ts": 1798499177,
+    "code_version": "harness ? / master e3b0c44298fc",
+    "result_file": "/tmp/frontier_result_s1.json"
+   }
+  ],
+  "posterior": 0.2
+ },
+ {
+  "id": "B3",
+  "claim": "Doubling BASE_LEARNING_RATE (1e-3 -> 2e-3) improves 5-epoch probe val (branch ep20) by >1.51 pts vs paired control",
+  "status": "inconclusive",
+  "prior": {
+   "p_pass_if_true": 0.8,
+   "p_pass_if_false": 0.2
+  },
+  "metric": "probe_delta_val",
+  "op": ">",
+  "threshold": 1.51,
+  "note": "prior 0.5 (default): frontier showed underfitting (train_clean rises with less aug), CKA 0.68 and curve rising suggest optimization binding; but low-aug gain may be mixup-specific. P(pass|true)=0.8: paired rms 0.5, a real >floor effect usually shows per seed. P(pass|false)=0.2: single-seed noise can exceed floor ~1 in 5.",
+  "created": 1798499685,
+  "results": [
+   {
+    "seed": 0,
+    "value": -5.27,
+    "pass": false,
+    "ts": 1798500227,
+    "code_version": "harness ? / master e3b0c44298fc",
+    "result_file": "/tmp/exp1_s0.json"
+   },
+   {
+    "seed": 1,
+    "value": -4.29,
+    "pass": false,
+    "ts": 1798500227,
+    "code_version": "harness ? / master e3b0c44298fc",
+    "result_file": "/tmp/exp1_s1.json"
+   }
+  ],
+  "posterior": 0.2
+ },
+ {
+  "id": "B4",
+  "claim": "BN_MOMENTUM 0.01 -> 0.1 improves 5-epoch probe val (branch ep20) by >1.51 pts vs paired control",
+  "status": "inconclusive",
+  "prior": {
+   "p_pass_if_true": 0.8,
+   "p_pass_if_false": 0.2
+  },
+  "metric": "probe_delta_val",
+  "op": ">",
+  "threshold": 1.51,
+  "note": "prior 0.5 (default): momentum 0.01 is a flagged quirk and per-GPU BN stats lag, but 20 epochs may have converged them. P(pass|true)=0.8: paired rms 0.5. P(pass|false)=0.2: single-seed noise can exceed floor ~1 in 5.",
+  "created": 1798500491,
+  "results": [
+   {
+    "seed": 0,
+    "value": 1.24,
+    "pass": false,
+    "ts": 1798500970,
+    "code_version": "harness ? / master e3b0c44298fc",
+    "result_file": "/tmp/exp2_s0.json"
+   },
+   {
+    "seed": 1,
+    "value": 0.6,
+    "pass": false,
+    "ts": 1798500970,
+    "code_version": "harness ? / master e3b0c44298fc",
+    "result_file": "/tmp/exp2_s1.json"
+   }
+  ],
+  "posterior": 0.2
+ },
+ {
+  "id": "B5",
+  "claim": "Deeper BLOCK_LAYERS [3,4,3,2] improves full-run final_val_acc by >0.78 pts over master seed 0 (66.88)",
+  "status": "open",
+  "prior": {
+   "p_pass_if_true": 0.8,
+   "p_pass_if_false": 0.2
+  },
+  "metric": "confirm_delta_val",
+  "op": ">",
+  "threshold": 0.78,
+  "note": "prior 0.5 (default): errors diffuse with 43% within-superclass and train_clean only 78% (not saturated) suggest capacity headroom; but curve data-axis asymptote 80.16 (weak, 3 pts) and heavy mixup may mask capacity gains. P(pass|true)=0.8: full-run seed delta 0.39, a real >0.78 effect usually shows on seed 0. P(pass|false)=0.2: seed noise can exceed 0.78 ~1 in 5.",
+  "created": 1798501011,
+  "results": []
+ }
+]

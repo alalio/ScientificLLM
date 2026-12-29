@@ -1,0 +1,1 @@
+Double BASE_LEARNING_RATE 1e-3->2e-3: test whether optimization pressure is binding at ep20 (vs mixup-specific low-aug gain)
