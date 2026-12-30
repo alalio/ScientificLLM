@@ -136,8 +136,19 @@
  {
   "id": "H17",
   "claim": "Delaying the OneCycle peak from PCT_START=0.3 to 0.6 keeps more learning rate in late epochs; if late optimization/budget binds, paired branch20+5 validation improves beyond the noise floor without widening the gap, while if memorisation or structural representation binds it will not.",
-  "status": "open",
-  "ledger": [],
+  "status": "refuted",
+  "ledger": [
+   "1230-210814"
+  ],
   "created": 1798664165
+ },
+ {
+  "id": "H18",
+  "claim": "Increasing only MLP_RATIO from 4 to 8 strengthens weak residual MLP branches; if under-active representation capacity binds, from-scratch paired epoch0+5 validation improves beyond the measured epoch0 noise floor without widening the gap, while if data ambiguity or memorisation dominates it will not.",
+  "status": "inconclusive",
+  "ledger": [
+   "1230-215414"
+  ],
+  "created": 1798666731
  }
 ]

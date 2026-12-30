@@ -455,7 +455,7 @@
  {
   "id": "B16",
   "claim": "Delaying the OneCycle peak from PCT_START=0.3 to 0.6 improves paired branch20+5 validation beyond the one-seed noise floor without widening the gap.",
-  "status": "open",
+  "status": "inconclusive",
   "prior": {
    "p_pass_if_true": 0.65,
    "p_pass_if_false": 0.2
@@ -465,6 +465,57 @@
   "threshold": 1.93,
   "note": "p(pass|true)=0.65: the ep40 curve is still rising and final LR is near zero, so late undertraining may bind; p(pass|false)=0.20: top-k/NCM and the data-axis fit suggest representation or memorisation may dominate; threshold 1.93 is the current one-seed noise floor.",
   "created": 1798664175,
-  "results": []
+  "results": [
+   {
+    "seed": 0,
+    "value": -2.22,
+    "pass": false,
+    "ts": 1798666280,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "probes/1230-210814/b16_seed0.json"
+   },
+   {
+    "seed": 1,
+    "value": -5.17,
+    "pass": false,
+    "ts": 1798666280,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "probes/1230-210814/b16_seed1.json"
+   }
+  ],
+  "posterior": 0.3835
+ },
+ {
+  "id": "B17",
+  "claim": "From scratch, increasing only MLP_RATIO from 4 to 8 improves paired epoch0+5 validation beyond the measured epoch0 noise floor without widening the gap.",
+  "status": "inconclusive",
+  "prior": {
+   "p_pass_if_true": 0.6,
+   "p_pass_if_false": 0.2
+  },
+  "metric": "d_val_acc_last3",
+  "op": ">",
+  "threshold": 2.8,
+  "note": "p(pass|true)=0.60: later master and failed-branch MLP residual ratios are only about 0.03-0.08, so under-active representation capacity may bind; p(pass|false)=0.20: the data-axis asymptote and per-class gap suggest data ambiguity or memorisation may dominate; threshold 2.80 is the measured epoch0+5 one-seed noise floor.",
+  "created": 1798666744,
+  "results": [
+   {
+    "seed": 0,
+    "value": 0.94,
+    "pass": false,
+    "ts": 1798668765,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "probes/1230-215414/b17_seed0.json"
+   },
+   {
+    "seed": 1,
+    "value": -0.51,
+    "pass": false,
+    "ts": 1798668765,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "probes/1230-215414/b17_seed1.json"
+   }
+  ],
+  "posterior": 0.4286
  }
 ]

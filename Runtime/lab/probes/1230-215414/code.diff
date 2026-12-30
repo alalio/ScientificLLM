@@ -1,0 +1,11 @@
+--- master/config.py
++++ exp_13/config.py
+@@ -36,7 +36,7 @@
+ STOCHASTIC_DEPTH = 0.2
+ SQUEEZE_RATIO = 0.25
+ EXPANSION_RATIO = 4
+-MLP_RATIO = 4
++MLP_RATIO = 8
+ MLP_DROPOUT = 0.0
+ ATTENTION_DROPOUT = 0.0
+ 
