@@ -24,3 +24,13 @@
   gap +0.21); mean Δ +1.75, mean Δgap +0.43. B5 ESTABLISHED (0.985).
   PROMOTED → master 70824a4bc4bc. Promotion lost checkpoints → branch
   probes blocked (precheck: no ckpt_ep20.pt in master/run).
+
+## Round 3-4 (master 70824a4bc4bc)
+- exp_4: BLOCK_CHANNELS [64,128,128,128]->[96,192,192,192], confirm seed 0.
+  69.80 (Δ +1.35) but gap +3.19 — promotion blocked. Width buys train fit.
+- exp_5: BLOCK_LAYERS [3,4,3,2]->[4,5,4,3], confirm seeds 0,1.
+  69.60/69.35 (Δ +1.15/+0.90), mean Δgap +1.15 — promotion blocked.
+  B7 ESTABLISHED on val (0.985); depth saturating.
+- errors re-run on new master (exp_3/runs/full_s1): top1 68.06/top10 95.88,
+  NCM 66.90 ≈ head 68.06, CKA 0.69 — error structure unchanged by depth.
+- STOP: all justified non-frozen levers exhausted; low-aug lever frozen.

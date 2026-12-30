@@ -19,6 +19,9 @@
 - B5 (posterior 0.985): BLOCK_LAYERS [3,4,3,2] improves full-run
   final_val_acc by +1.57 (seed 0) / +1.92 (seed 1) over master 539fc780b93b
   (66.88). Promoted → master 70824a4bc4bc.
+- B7 (posterior 0.985): BLOCK_LAYERS [4,5,4,3] improves full-run
+  final_val_acc by +1.15 (seed 0) / +0.90 (seed 1) over master 70824a4bc4bc
+  (68.45) — but mean Δgap +1.15 > +0.5, so NOT promotable. Depth saturates.
 
 ## Setup
 - CIFAR-100, TRAIN_IMAGES_PER_CLASS=300 (30k train), VAL_IMAGES_PER_CLASS=100
@@ -58,6 +61,12 @@
 - BN_MOMENTUM 0.01→0.1: Δval +1.24 / +0.60, mean +0.92 — within 2-seed
   floor ±1.07 (H5 inconclusive, H6 confirmed: no >floor effect).
 - Head-capacity bottleneck (NCM ≈ head, top-10 95.5%).
+- Width BLOCK_CHANNELS [96,192,192,192] (exp_4, seed 0): 69.80 (Δ +1.35)
+  but gap +3.19 — promotion blocked; width buys train fit, not generalization.
+- Depth [4,5,4,3] (exp_5, seeds 0,1): 69.60/69.35 (Δ +1.15/+0.90) but mean
+  Δgap +1.15 — promotion blocked. Depth saturating.
+- Errors re-run on new master (exp_3/runs/full_s1): top1 68.06/top10 95.88,
+  NCM 66.90 ≈ head 68.06, CKA 0.69 — error structure unchanged by depth.
 
 ## Gotchas
 - Checkpoints: torch.load(p, map_location="cpu", weights_only=False); keys
@@ -70,10 +79,15 @@
   EMA impossible (train.py harness-owned, no hook). HARNESS_SYNC_BN not
   passable via lab probe (probe_env sets only seed/stop/resume/set).
 
-## Next experiments (ranked; top = next run)
-1. exp_4: BLOCK_CHANNELS [64,128,128,128]→[96,192,192,192] (width, on the
-   deeper master) — confirm seed 0, then seed 1 if Δ>0.78 and Δgap ok.
-2. exp_5: BLOCK_LAYERS [4,5,4,3] (deeper still) — only if width fails and
-   depth trend holds; watch gap widening.
-3. If both capacity axes fail: STOP — remaining known lever (low-aug) is
-   frozen; record open questions.
+## STOP — nothing left to test within the rules (2026-12-30)
+All justified non-frozen levers tested: LR (harmful), BN momentum
+(sub-floor), depth (promoted once, then saturating/gap), width (gap).
+Remaining known lever (low-aug, B1) is frozen. Branch probes blocked by
+missing master checkpoints. Open questions for a future operator:
+1. Unfreeze MIXUP_ALPHA/CUTMIX_ALPHA/JITTER/WEIGHT_DECAY → promote the
+   low-aug cell (MIXUP 0.1 / CUTMIX 0.125 / JITTER 0.025 / WD 0.001,
+   probe Δ +2.25/+2.74 on old master; re-confirm on new master).
+2. Regenerate a master run with checkpoints to unblock branch probes.
+3. Curve hints (H-budget vs H-ceiling) still unproven; 90% target likely
+   unreachable at 30k train images under this recipe (data-axis asymptote
+   80.16, weak fit).
