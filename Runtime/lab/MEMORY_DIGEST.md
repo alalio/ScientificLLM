@@ -58,7 +58,7 @@
 - **Question:** does a bounded 0.8 scale window, followed by master LR after epoch 30, improve the branch interval?
 - **Prediction:** paired branch20+10 gain beyond the one-seed noise floor without widening the gap.
 - **Result:** probe `1230-164016`: mean +0.37 (seeds +0.18/+0.56), Δgap -0.08, within floor ±0.95. Both B12 seeds failed the registered threshold 1.34; B12 inconclusive.
-- **Conclusion:** H13 inconclusive; no full confirm and no promotion. The saved NEXT action was stale because H13/B12 and exp_9 were already completed.
+- **Conclusion:** H13 inconclusive; no full confirm and no promotion.
 
 ## exp_10 / H14 / B13 — classifier-head BatchNorm1d momentum 0.1 -> 0.01
 - **Question:** does changing only the classifier-head BN momentum improve branch20+5 validation?
@@ -66,10 +66,21 @@
 - **Result:** smoke passed at 4.32. Probe `1230-174424`: mean -0.65 (seeds +0.22/-1.51), Δgap -0.14, within floor ±0.95; both B13 seeds failed threshold 1.34. H14 marked inconclusive.
 - **Conclusion:** no full confirm and no promotion; the predicted positive direction was wrong.
 
+## Round 9 measurement
+- **Question:** do per-class calibration and head-BN statistics support another head intervention?
+- **Result:** master class-gap mean=11.36 pts (std=8.71), head row-norm/class-accuracy correlation=0.745; exp_10 branch head running-var median≈1.00 at momentum 0.01 versus master 0.5055 at 0.1, with row-norm correlation 0.739/0.687.
+- **Conclusion:** no support for another head-only tweak; errors remain concentrated in visually similar classes.
+
+## exp_11 / H15 / B14 — final MaxViT stage width 128 -> 256
+- **Question:** does increasing only final-stage capacity improve validation?
+- **Prediction:** paired gain beyond the one-seed noise floor without widening the gap.
+- **Result:** smoke passed at 4.19. Probe `1230-183623` crashed in both seeds because the architecture no longer matches the epoch-20 checkpoint; no Δ or B14 result.
+- **Conclusion:** H15 inconclusive, B14 open; no full confirm and no promotion. Architecture changes require `--from 0` and a new registered from-scratch hypothesis/belief.
+
 ## Surviving mechanisms / ruled out
 - No mechanism has been promoted; master remains `539fc780b93b` at 66.9% final validation.
 - B2/B3 are established only for their diagnostic settings; B7/B8 are established only for branch probes, not full runs.
-- H5/H8 full-run improvements are refuted; H6/H7/H9/H10/H11/H12/H13/H14 do not justify promotion. H9/B8 are branch-only evidence.
-- Repeated LR-schedule windows and the head-BN momentum reduction have not produced a detectable, promotable gain; do not duplicate exp_8, exp_9, or exp_10.
+- H5/H8 full-run improvements are refuted; H6/H7/H9/H10/H11/H12/H13/H14/H15 do not justify promotion. H9/B8 are branch-only evidence.
+- Repeated LR-schedule windows, head-BN momentum reduction, and the attempted width branch do not justify promotion; do not duplicate exp_8, exp_9, exp_10, or the crashed exp_11 branch probe.
 - Frontier H-variance is only a decision hint; no regularisation mechanism is proven.
-- Next work must start with a fresh diagnostic measurement; any new candidate needs a newly registered hypothesis and belief before probing.
+- Any architecture-changing follow-up needs a new from-scratch registration; any other new candidate needs a fresh measurement and registered hypothesis/belief.

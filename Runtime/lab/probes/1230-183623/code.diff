@@ -1,0 +1,11 @@
+--- master/config.py
++++ exp_11/config.py
+@@ -28,7 +28,7 @@
+ 
+ # Model
+ STEM_CHANNELS = 64
+-BLOCK_CHANNELS = [64, 128, 128, 128]
++BLOCK_CHANNELS = [64, 128, 128, 256]
+ BLOCK_LAYERS = [2, 3, 2, 1]
+ STRIDES = [1, 2, 1, 1]
+ PARTITION_SIZES = [8, 8, 8, 8]

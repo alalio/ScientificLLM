@@ -403,5 +403,20 @@
    }
   ],
   "posterior": 0.442
+ },
+ {
+  "id": "B14",
+  "claim": "Increasing only the final MaxViT stage width from 128 to 256 channels improves paired branch20+5 validation beyond the one-seed noise floor without widening the gap.",
+  "status": "open",
+  "prior": {
+   "p_pass_if_true": 0.55,
+   "p_pass_if_false": 0.25
+  },
+  "metric": "d_val_acc_last3",
+  "op": ">",
+  "threshold": 1.34,
+  "note": "p(pass|true)=0.55: top-k remains high while top-1 errors are concentrated in visually similar classes, so added final-stage capacity may improve fine-grained separation; p(pass|false)=0.25: the 11.36-point per-class gap and data-axis ceiling may instead dominate, making a width increase ineffective; threshold 1.34 is the measured one-seed floor.",
+  "created": 1798655029,
+  "results": []
  }
 ]

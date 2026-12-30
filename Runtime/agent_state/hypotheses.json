@@ -114,5 +114,14 @@
    "1230-174424"
   ],
   "created": 1798651524
+ },
+ {
+  "id": "H15",
+  "claim": "Increasing only the final MaxViT stage width from 128 to 256 channels improves paired branch20+5 validation beyond the one-seed noise floor without widening the gap; if fine-grained representation capacity binds it will help, while data ambiguity or memorisation will not.",
+  "status": "inconclusive",
+  "ledger": [
+   "1230-183623"
+  ],
+  "created": 1798655014
  }
 ]
