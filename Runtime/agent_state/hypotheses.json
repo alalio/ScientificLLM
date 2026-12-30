@@ -1,1 +1,34 @@
-[]
+[
+ {
+  "id": "H1",
+  "claim": "The flat master val tail (ep35-40: +0.22 pts) is an LR-anneal artifact: OneCycle final_div_factor=5000 drives LR to ~2e-7, freezing a model that is still learning (train_clean only ~78%, curve fit still rising). Raising tail LR (FINAL_DIV_FACTOR 5000->50) in the ep31-40 window lifts val beyond the noise floor.",
+  "status": "refuted",
+  "ledger": [
+   "1230-150416"
+  ],
+  "created": 1798642834
+ },
+ {
+  "id": "H2",
+  "claim": "The plateau is structural: train_clean ~78% is the recipe/capacity ceiling (frontier knobs exhausted at +1.39 < floor, data asymptote ~80%, NCM ~= head). Changing the tail LR moves val within noise.",
+  "status": "confirmed",
+  "ledger": [
+   "1230-150416"
+  ],
+  "created": 1798642834
+ },
+ {
+  "id": "H3",
+  "claim": "Capacity/representation-limited: top10 95.7 >> top1 66.9 means the correct class is usually in the top-10 but rarely #1, so features are not discriminative enough. A moderate width increase (BLOCK_CHANNELS [64,128,128,128]->[96,192,192,192]) yields more discriminative features and lifts final_val_acc > promotion threshold (delta > 0.84) with gap stable/narrowing.",
+  "status": "open",
+  "ledger": [],
+  "created": 1798644692
+ },
+ {
+  "id": "H4",
+  "claim": "Budget/generalisation-limited: the model is still improving at ep40 (val +3 over last 10 ep) and the curve needs 122 ep for 90%, so within frozen 40 ep the recipe is under-trained. A capacity increase will NOT lift val (bigger model also under-trained) and will widen the gap (more memorisation on 30k imgs): delta <= 0.84 and d_gap > +0.5.",
+  "status": "open",
+  "ledger": [],
+  "created": 1798644693
+ }
+]

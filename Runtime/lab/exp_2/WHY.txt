@@ -1,0 +1,1 @@
+Capacity test: BLOCK_CHANNELS [64,128,128,128]->[96,192,192,192]. Does ~1.5x width lift val (H3 representation-limited) or widen the gap with val flat (H4 budget/generalisation-limited)?

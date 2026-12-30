@@ -1,0 +1,11 @@
+--- master/config.py
++++ exp_1/config.py
+@@ -15,7 +15,7 @@
+ WEIGHT_DECAY = 0.1
+ PCT_START = 0.3
+ DIV_FACTOR = 25.0
+-FINAL_DIV_FACTOR = 5000
++FINAL_DIV_FACTOR = 50
+ GRAD_CLIP = 0.0                # 0 = off
+ 
+ # Augmentation

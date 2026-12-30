@@ -1,0 +1,123 @@
+[
+ {
+  "id": "B1",
+  "claim": "Raising the tail LR (FINAL_DIV_FACTOR 5000->50, branch ep30, 10 epochs) lifts val_acc beyond the probe noise floor in the ep31-40 window: d_val_acc_last3 > 1.89",
+  "status": "inconclusive",
+  "prior": {
+   "p_pass_if_true": 0.85,
+   "p_pass_if_false": 0.2
+  },
+  "metric": "d_val_acc_last3",
+  "op": ">",
+  "threshold": 1.89,
+  "note": "P(pass|true)=0.85: if the model is still learning and LR binds, a ~100x tail-LR bump should clear the floor on most seeds (curve fit 'rising', train_clean 78% headroom); 0.15 slack for a bad seed. P(pass|false)=0.20: if converged, a 100x LR change usually stays within noise but can occasionally drift >floor.",
+  "created": 1798642871,
+  "results": [
+   {
+    "seed": 0,
+    "value": -0.04,
+    "pass": false,
+    "ts": 1798644006,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/tmp/b1_s0.json"
+   },
+   {
+    "seed": 1,
+    "value": -0.01,
+    "pass": false,
+    "ts": 1798644006,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/tmp/b1_s1.json"
+   }
+  ],
+  "posterior": 0.13
+ },
+ {
+  "id": "B2",
+  "claim": "The plateau is structural: the same tail-LR probe shows no improvement beyond half the floor: d_val_acc_last3 < 0.95",
+  "status": "ESTABLISHED",
+  "prior": {
+   "p_pass_if_true": 0.8,
+   "p_pass_if_false": 0.1
+  },
+  "metric": "d_val_acc_last3",
+  "op": "<",
+  "threshold": 0.95,
+  "note": "P(pass|true)=0.80: if train_clean ~78% is the recipe/capacity ceiling, tail LR is not the constraint and val stays within noise (frontier already showed knobs exhausted). P(pass|false)=0.10: if the schedule binds, it is rare for delta to fall below 0.95.",
+  "created": 1798642871,
+  "results": [
+   {
+    "seed": 0,
+    "value": -0.04,
+    "pass": true,
+    "ts": 1798644006,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/tmp/b1_s0.json"
+   },
+   {
+    "seed": 1,
+    "value": -0.01,
+    "pass": true,
+    "ts": 1798644006,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/tmp/b1_s1.json"
+   }
+  ],
+  "posterior": 0.9981
+ },
+ {
+  "id": "B3",
+  "claim": "Regularisation knobs are exhausted: the best cell of the 3x3 aug x wd frontier grid is within noise of the master cell (peak_minus_master < 1.89)",
+  "status": "ESTABLISHED",
+  "prior": {
+   "p_pass_if_true": 0.85,
+   "p_pass_if_false": 0.15
+  },
+  "metric": "peak_minus_master",
+  "op": "<",
+  "threshold": 1.89,
+  "note": "P(pass|true)=0.85: frontier measured +1.39 < floor, and wd-0.5 hurts train_clean everywhere; if knobs bound, some cell should clear the floor. P(pass|false)=0.15: a genuinely knob-bound regime would show a cell > floor. Evidence is 1-seed 5-epoch probes - treat posterior as provisional.",
+  "created": 1798642872,
+  "results": [
+   {
+    "seed": 0,
+    "value": 1.39,
+    "pass": true,
+    "ts": 1798642881,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/tmp/b3_frontier.json"
+   }
+  ],
+  "posterior": 0.9698
+ },
+ {
+  "id": "B4",
+  "claim": "A moderate capacity increase (BLOCK_CHANNELS [64,128,128,128]->[96,192,192,192], full 40-ep run) lifts final_val_acc above the promotion threshold: delta > 0.84",
+  "status": "open",
+  "prior": {
+   "p_pass_if_true": 0.6,
+   "p_pass_if_false": 0.15
+  },
+  "metric": "delta",
+  "op": ">",
+  "threshold": 0.84,
+  "note": "P(pass|true)=0.60: if features are the binding constraint (top10>>top1), a ~1.5x width bump should lift val past the 0.84 promotion bar on most seeds; 0.40 slack for a modest/noisy gain. P(pass|false)=0.15: if budget/generalisation binds, a bigger under-trained model rarely clears the bar, but a lucky seed could.",
+  "created": 1798644714,
+  "results": []
+ },
+ {
+  "id": "B5",
+  "claim": "The same capacity increase widens the train-val gap beyond +0.5: d_gap > 0.5",
+  "status": "open",
+  "prior": {
+   "p_pass_if_true": 0.6,
+   "p_pass_if_false": 0.15
+  },
+  "metric": "d_gap",
+  "op": ">",
+  "threshold": 0.5,
+  "note": "P(pass|true)=0.60: if generalisation binds on 30k imgs, ~2x params memorise more and the gap widens >0.5 on most seeds. P(pass|false)=0.15: if capacity genuinely helps features, the gap can stay flat; rare for it to widen <=0.5 by luck.",
+  "created": 1798644714,
+  "results": []
+ }
+]

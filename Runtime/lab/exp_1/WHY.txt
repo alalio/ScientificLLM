@@ -1,0 +1,1 @@
+Tail-LR test: FINAL_DIV_FACTOR 5000->50 (branch ep30, 10 ep): does a ~100x higher tail LR lift val (H1 anneal artifact) or stay within noise (H2 structural plateau)?
