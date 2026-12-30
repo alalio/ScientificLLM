@@ -1,0 +1,1 @@
+Test milder late-only LR scaling (0.8 after epoch 20) versus the master schedule

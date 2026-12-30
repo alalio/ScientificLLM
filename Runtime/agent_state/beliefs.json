@@ -271,5 +271,38 @@
    }
   ],
   "posterior": 0.3298
+ },
+ {
+  "id": "B10",
+  "claim": "A milder late-only LR scale of 0.8 after epoch 20 improves paired branch validation beyond the one-seed noise floor without widening the gap.",
+  "status": "inconclusive",
+  "prior": {
+   "p_pass_if_true": 0.65,
+   "p_pass_if_false": 0.2
+  },
+  "metric": "d_val_acc_last3",
+  "op": ">",
+  "threshold": 1.34,
+  "note": "p(pass|true)=0.65: exp_5's 0.5 scale gained early but lost late, so a milder scale should preserve plasticity and reduce memorisation; p(pass|false)=0.20: if structural error or late optimization binds, this scale will not help; threshold is the measured one-seed floor.",
+  "created": 1798640713,
+  "results": [
+   {
+    "seed": 0,
+    "value": 1.11,
+    "pass": false,
+    "ts": 1798642140,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "probes/1230-143530/b10_seed0.json"
+   },
+   {
+    "seed": 1,
+    "value": 1.0,
+    "pass": false,
+    "ts": 1798642140,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "probes/1230-143530/b10_seed1.json"
+   }
+  ],
+  "posterior": 0.3835
  }
 ]
