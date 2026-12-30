@@ -242,7 +242,7 @@
  {
   "id": "B9",
   "claim": "Delayed epoch-30 onset of 0.5 LR scaling improves paired branch validation beyond the one-seed noise floor",
-  "status": "open",
+  "status": "inconclusive",
   "prior": {
    "p_pass_if_true": 0.7,
    "p_pass_if_false": 0.2
@@ -252,6 +252,24 @@
   "threshold": 1.34,
   "note": "p(pass|true)=0.70: exp_5 gained at epochs 21-25 but lost at 32-36, so delaying onset should preserve late fitting if onset binds; p(pass|false)=0.20: if halving LR itself harms late optimization, this will not help; threshold is the measured one-seed floor.",
   "created": 1798636786,
-  "results": []
+  "results": [
+   {
+    "seed": 0,
+    "value": 0.333,
+    "pass": false,
+    "ts": 1798640048,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "probes/1230-133924/b9_seed0.json"
+   },
+   {
+    "seed": 1,
+    "value": 0.09,
+    "pass": false,
+    "ts": 1798640048,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "probes/1230-133924/b9_seed1.json"
+   }
+  ],
+  "posterior": 0.3298
  }
 ]
