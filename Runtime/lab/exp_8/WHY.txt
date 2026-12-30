@@ -1,0 +1,1 @@
+Test transient 0.8 LR scaling during epochs 21-23 followed by master LR from epoch 24

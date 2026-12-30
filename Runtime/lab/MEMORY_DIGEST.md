@@ -48,9 +48,15 @@
 - **Result:** smoke passed; probe mean +1.06 (seeds +1.11/+1.00), Δgap +0.32. The two-seed mean exceeds floor/sqrt2 0.95, but both per-seed B10 thresholds failed; B10 inconclusive. Full seed0 completed at 66.51 vs master 66.9 (Δ=-0.39), gap 10.74 (Δgap=-0.56), test 65.97.
 - **Conclusion:** H11 inconclusive; no promotion. Full curve gained around ep22-29 but fell below master after about ep30.
 
+## exp_8 / H12 / B11 — transient 0.8 LR scale during epochs 21-23
+- **Question:** does a short scale window followed by master LR from epoch 24 help?
+- **Prediction:** paired branch20+5 gain beyond the one-seed noise floor without widening the gap.
+- **Result:** scheduler boundary check passed; smoke passed at 4.57. Probe `1230-155006`: mean +0.45 (seeds +0.51/+0.39), Δgap +0.01, within floor ±0.95; epochs 24/25 were negative. Both B11 seeds failed the registered threshold, so B11 inconclusive.
+- **Conclusion:** H12 inconclusive; no full confirm and no promotion.
+
 ## Surviving mechanisms / ruled out
 - No mechanism has been promoted; master remains `539fc780b93b` at 66.9% final validation.
 - B2/B3 are established only for their diagnostic settings; B7/B8 are established only for branch probes, not full runs.
-- H5/H8 full-run improvements are refuted; H6/H7/H9/H10/H11 do not justify promotion. H9/B8 are branch-only evidence.
+- H5/H8 full-run improvements are refuted; H6/H7/H9/H10/H11/H12 do not justify promotion. H9/B8 are branch-only evidence.
 - Frontier H-variance is only a decision hint; no regularisation mechanism is proven.
-- Next unregistered idea: a windowed 0.8 late scale during ep21-30 followed by the master schedule, motivated by exp_7's late deterioration; register H12/B11 before testing.
+- Next unregistered idea: register H13/B12 for a 0.8 scale window during ep21-30 followed by master LR, using a branch20+10 probe so the probe actually covers the window; branch20+5 would duplicate exp_7 over the tested interval.

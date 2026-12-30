@@ -18,9 +18,9 @@
 - B2 ESTABLISHED (posterior 0.9529): additional step budget can reach 90 under the master recipe; measured on `harness ? / master 539fc780b93b`, master 40-epoch recipe/final_div=5000, diagnostic curves.json.
 - B3 ESTABLISHED (posterior 0.9529): more training data alone cannot reach 90 under the master recipe; measured on `harness ? / master 539fc780b93b`, diagnostic data fractions 0.25/0.5/1.0.
 - B1 inconclusive (posterior 0.36): val_ceiling_estimate=100 did not support a sub-90 ceiling; not a fact.
-- B7 ESTABLISHED (posterior 0.992): lower peak LR 5e-4 improved the branch20+5 paired probe; measured on `harness ? / master 539fc780b93b`, exp_4, seeds 0/1 deltas 2.91/3.17. This is a branch result, not a full-run fact.
-- B8 ESTABLISHED (posterior 0.992): late-only 0.5 LR scaling after ep20 improved the branch20+5 paired probe; measured on `harness ? / master 539fc780b93b`, exp_5, seeds 0/1 deltas 2.81/3.15. Not a full-run fact.
-- B4/B5/B6 inconclusive (posteriors 0.934/0.302/0.302); B9 inconclusive (0.330); B10 inconclusive (0.384). None supports a promoted mechanism.
+- B7 ESTABLISHED (posterior 0.992): lower peak LR 5e-4 improved the branch20+5 paired probe; measured on `harness ? / master 539fc780b93b`, exp_4, seeds 0/1 deltas 2.91/3.17. Branch result only.
+- B8 ESTABLISHED (posterior 0.992): late-only 0.5 LR scaling after ep20 improved the branch20+5 paired probe; measured on `harness ? / master 539fc780b93b`, exp_5, seeds 0/1 deltas 2.81/3.15. Branch result only.
+- B4/B5/B6 inconclusive (posteriors 0.934/0.302/0.302); B9 inconclusive (0.330); B10 inconclusive (0.384); B11 inconclusive (0.384). None supports a promoted mechanism.
 
 ## Experiments
 - exp_1 / H5 / B4: MBConv BN_MOMENTUM 0.01 -> 0.1. Probe `1229-153843`, branch20+5, seeds 0,1: mean Δval=+1.11 (floor/sqrt2=0.95), Δgap=+0.01; seed deltas +1.69/+0.54. Full confirm seed0: final=66.7 vs master 66.9 (Δ=-0.2), gap=11.15 (Δgap=-0.15). H5 refuted at full-run level; no promotion.
@@ -30,11 +30,12 @@
 - exp_5 / H9 / B8: late-only 0.5 LR scaling after ep20. Probe `1229-232730`, branch20+5: mean Δval=+2.98 (seeds +2.81/+3.15), Δgap=+0.14; B8 established at branch level. Full seed0 was killed incomplete at ep36, final=65.05, gap=9.5; no promotion.
 - exp_6 / H10 / B9: delayed 0.5 LR scaling from ep30. Probe `1230-133924`, branch30+5: mean Δval=+0.21 within floor ±0.95, Δgap=-0.18; per-seed deltas +0.333/+0.09. B9 inconclusive; no full confirm.
 - exp_7 / H11 / B10: late-only 0.8 LR scaling after ep20. Smoke val_acc=4.53 (pass). Probe `1230-143530`, branch20+5: mean Δval=+1.06 (seeds +1.11/+1.00), Δgap=+0.32; multi-seed mean exceeds floor/sqrt2=0.95, but both seeds fail B10's one-seed threshold 1.34, so B10 inconclusive. Full seed0 completed: final=66.51 vs master 66.9 (Δ=-0.39), gap=10.74 (Δgap=-0.56), test=65.97. H11 inconclusive; no promotion. Full curve gained around ep22-29 but was below master after about ep30.
+- exp_8 / H12 / B11: transient 0.8 LR scale only during epochs 21-23, then master LR from epoch 24. Scheduler boundary check passed; smoke val_acc=4.57 (pass). Probe `1230-155006`, branch20+5: mean Δval=+0.45 (seeds +0.51/+0.39), Δgap=+0.01, within floor ±0.95. Epochs 24/25 had negative deltas (-0.49/-0.41 seed0; -0.15/-0.03 seed1). B11 inconclusive after both seeds failed threshold 1.34; H12 inconclusive; no full confirm and no promotion.
 
 ## Current bottleneck
 - Master remains unchanged at 66.9%. The late curve is still rising and the train-val gap is 11.31 pts.
-- Global and permanent late LR reductions have not produced a promotable full-run improvement; exp_7 shows that short-branch gains can disappear late.
+- Global and permanent late LR reductions have not produced a promotable full-run improvement; exp_7 shows short-branch gains can disappear late, and exp_8's transient window is within noise.
 
 ## Next experiments (ranked; top = next run)
-1. Register H12/B11 before any candidate result for a windowed 0.8 late-only LR scale during epochs 21-30, restoring the master schedule after ep30; state competing temporary-scaling versus structural/no-effect explanations.
+1. Register H13/B12 before any candidate result for a windowed 0.8 late-only LR scale during epochs 21-30, restoring the master schedule after ep30. Use a paired branch20+10 probe (not branch20+5) to measure the window portion; full-confirm only if beyond the noise floor with acceptable gap. Competing explanations: temporary scaling preserves late plasticity; permanent/structural error or late optimization makes it ineffective.
 2. A frontier winner requires operator unfreezing plus the normal probe -> confirm -> promote path. Do not probe frozen frontier knobs through `--set`.

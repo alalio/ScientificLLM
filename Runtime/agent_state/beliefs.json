@@ -304,5 +304,38 @@
    }
   ],
   "posterior": 0.3835
+ },
+ {
+  "id": "B11",
+  "claim": "A transient 0.8 LR scale only during epochs 21-23, followed by the master schedule from epoch 24, improves paired branch20+5 validation beyond the one-seed noise floor without widening the gap.",
+  "status": "inconclusive",
+  "prior": {
+   "p_pass_if_true": 0.65,
+   "p_pass_if_false": 0.2
+  },
+  "metric": "d_val_acc_last3",
+  "op": ">",
+  "threshold": 1.34,
+  "note": "p(pass|true)=0.65: exp_7 gains were largest at ep22-23 and faded at ep24-25, so a transient window plus restoration should preserve late plasticity; p(pass|false)=0.20: if the effect is noise or structural, the window will not help; threshold is the measured one-seed floor.",
+  "created": 1798644930,
+  "results": [
+   {
+    "seed": 0,
+    "value": 0.51,
+    "pass": false,
+    "ts": 1798646854,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "probes/1230-155006/b11_seed0.json"
+   },
+   {
+    "seed": 1,
+    "value": 0.39,
+    "pass": false,
+    "ts": 1798646854,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "probes/1230-155006/b11_seed1.json"
+   }
+  ],
+  "posterior": 0.3835
  }
 ]

@@ -1,0 +1,43 @@
+--- master/engine.py
++++ exp_8/engine.py
+@@ -11,8 +11,26 @@
+ import config
+ 
+ 
++class TransientScaledOneCycleLR(optim.lr_scheduler.OneCycleLR):
++    """Apply 0.8 LR scaling only during epochs 21-23, then restore the master LR."""
++
++    def __init__(self, optimizer, steps_per_epoch, late_epoch=20, window_epochs=3,
++                 late_scale=0.8, **kwargs):
++        self.late_step = late_epoch * steps_per_epoch
++        self.late_end_step = (late_epoch + window_epochs) * steps_per_epoch
++        self.late_scale = late_scale
++        super().__init__(optimizer, steps_per_epoch=steps_per_epoch, **kwargs)
++
++    def step(self, epoch=None):
++        super().step(epoch)
++        if self.late_step < self.last_epoch <= self.late_end_step:
++            for group in self.optimizer.param_groups:
++                group["lr"] *= self.late_scale
++            self._last_lr = [group["lr"] for group in self.optimizer.param_groups]
++
++
+ def build_optimizer(model: nn.Module, steps_per_epoch: int):
+-    """AdamW with two groups (decay / no decay) and OneCycleLR stepped once per iteration."""
++    """AdamW with two groups (decay / no decay) and the transient-scaled OneCycleLR."""
+     decay, no_decay = [], []
+     for name, p in model.named_parameters():
+         is_bias = name.endswith(".bias") or "relative_position_bias_table" in name
+@@ -26,10 +44,10 @@
+          {"params": no_decay, "weight_decay": 0.0}],
+         lr=config.BASE_LEARNING_RATE,
+     )
+-    scheduler = optim.lr_scheduler.OneCycleLR(
++    scheduler = TransientScaledOneCycleLR(
+         optimizer,
++        steps_per_epoch=steps_per_epoch,
+         max_lr=config.BASE_LEARNING_RATE,
+-        steps_per_epoch=steps_per_epoch,
+         epochs=config.EPOCHS,
+         pct_start=config.PCT_START,
+         div_factor=config.DIV_FACTOR,

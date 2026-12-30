@@ -87,5 +87,14 @@
    "1230-143530"
   ],
   "created": 1798640685
+ },
+ {
+  "id": "H12",
+  "claim": "A transient 0.8 LR scale only during epochs 21-23, followed by the master schedule from epoch 24, improves paired branch20+5 validation beyond the one-seed noise floor without widening the gap; if the gain is noise or structural, it will not.",
+  "status": "inconclusive",
+  "ledger": [
+   "1230-155006"
+  ],
+  "created": 1798644917
  }
 ]
