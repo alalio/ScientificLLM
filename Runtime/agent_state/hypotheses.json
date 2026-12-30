@@ -96,5 +96,14 @@
    "1230-155006"
   ],
   "created": 1798644917
+ },
+ {
+  "id": "H13",
+  "claim": "A windowed 0.8 LR scale during epochs 21-30 followed by the master schedule after epoch 30 improves full-run validation without widening the gap; the branch20+10 probe tests the window portion, while restoration after epoch 30 requires full confirmation. If temporary scaling does not preserve late plasticity, it will not.",
+  "status": "inconclusive",
+  "ledger": [
+   "1230-164016"
+  ],
+  "created": 1798647843
  }
 ]

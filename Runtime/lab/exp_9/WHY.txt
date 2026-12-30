@@ -1,0 +1,1 @@
+Test 0.8 LR scaling during epochs 21-30 followed by master LR after epoch 30
