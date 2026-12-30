@@ -167,7 +167,7 @@
  {
   "id": "B6",
   "claim": "Wider BLOCK_CHANNELS [96,192,192,192] improves full-run final_val_acc by >0.78 pts over master 70824a4bc4bc seed 0 (68.45)",
-  "status": "open",
+  "status": "inconclusive",
   "prior": {
    "p_pass_if_true": 0.8,
    "p_pass_if_false": 0.2
@@ -177,6 +177,31 @@
   "threshold": 0.78,
   "note": "prior 0.5 (default): depth gave +1.75 and train_clean is only ~80.5% (not saturated), so capacity headroom is plausible; but width adds ~2.25x params and may widen the gap past +0.5. P(pass|true)=0.8: full-run seed delta 0.39. P(pass|false)=0.2: seed noise can exceed 0.78 ~1 in 5.",
   "created": 1798641684,
+  "results": [
+   {
+    "seed": 0,
+    "value": 1.3499999999999943,
+    "pass": true,
+    "ts": 1798645907,
+    "code_version": "harness ? / master 70824a4bc4bc",
+    "result_file": "/tmp/exp4_s0.json"
+   }
+  ],
+  "posterior": 0.9412
+ },
+ {
+  "id": "B7",
+  "claim": "Deeper BLOCK_LAYERS [4,5,4,3] improves full-run final_val_acc by >0.78 pts over master 70824a4bc4bc seed 0 (68.45)",
+  "status": "open",
+  "prior": {
+   "p_pass_if_true": 0.8,
+   "p_pass_if_false": 0.2
+  },
+  "metric": "confirm_delta_val",
+  "op": ">",
+  "threshold": 0.78,
+  "note": "prior 0.5 (default): depth 8->12 blocks gave +1.75 with acceptable gap (+0.43); a second depth step may saturate and widen the gap. P(pass|true)=0.8: full-run seed delta 0.39. P(pass|false)=0.2: seed noise can exceed 0.78 ~1 in 5.",
+  "created": 1798645907,
   "results": []
  }
 ]

@@ -54,5 +54,12 @@
   "status": "open",
   "ledger": [],
   "created": 1798641684
+ },
+ {
+  "id": "H9",
+  "claim": "More depth helps on the deeper master: BLOCK_LAYERS [3,4,3,2]->[4,5,4,3] improves full-run final_val_acc by >0.78 pts over master 70824a4bc4bc seed 0 (68.45) with mean gap widening <= +0.5",
+  "status": "open",
+  "ledger": [],
+  "created": 1798645907
  }
 ]
