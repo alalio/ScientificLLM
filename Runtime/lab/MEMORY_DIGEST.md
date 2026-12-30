@@ -1,87 +1,94 @@
-# MEMORY_DIGEST (rewritten each session start; ≤300 lines)
+# MEMORY_DIGEST (rewritten round 7; ≤300 lines; compresses memory.md)
 
-## Experiments
-No probe/confirm experiments yet (memory.md empty as of round 3, 2026-12-30).
-All measurements so far are the three harness analysis frameworks: errors, curve,
-frontier. This digest supersedes the round-2 version (which predated frontier).
+## One-line state
+master val 66.87 (gap 11.21). The only lever that lifts val (peak LR, +1.9)
+is GAP-BLOCKED (Δgap +0.84 > 0.5). Capacity hurts. Knobs + tail-LR exhausted.
+Recipe is at its ceiling within the frozen generalisation knobs + gap rule.
 
-### Analysis: `lab errors` (framework 3) → agent_state/analysis/errors.json
-- Question: where does the error live? is 90% even measurable?
-- Result (master state.pt, 5000 imgs): top1 66.82, top3 85.32, top5 91.02,
-  top10 95.66. NCM 64.9 (Δ vs head −1.92). CKA ep20→final 0.6742.
-  Error concentration: normalised_entropy 0.97 (diffuse, not concentrated).
-  Superclass: within-superclass error frac 0.428; top-5 superclasses = 48% of
-  mapped errors (people 130, aquatic_mammals 125, trees 90, ...).
-  Noise audit: top-loss tail (5%) is 100% wrong at EVERY checkpoint →
-  val_ceiling_estimate 100.0 (tail is hard-but-learnable, NOT mislabels).
-- Hint: H-data-ceiling "plausible" BUT ceiling ≈ 100 contradicts a sub-90
-  ceiling — the tail is not mislabels. Hint WEAK/ambiguous; do not conclude.
-- Conclusion: information spread across classes (diffuse errors); NCM ≈ head
-  (−1.9) so head is not the bottleneck; features carry the signal. Leans
-  H-representation/H-budget, not H-head.
+## Experiments (question → prediction → result → conclusion)
 
-### Analysis: `lab curve` (framework 1) → agent_state/analysis/curves.json
-- Question: is 90% reachable with more budget?
-- Steps axis (epochs from scratch): power-law fit val=a−b·B^−c, a=518.98,
-  budget@90 = 122 ep (3.0× current), slope@ref 0.09, rising@ref True.
-  BUT raw curve is FLAT over last ~6 ep (ep35→40: 66.65,66.57,66.60,66.50,
-  66.83,66.87) — OneCycle annealed LR to ~0 (final_div 5000 → 2e-7). The
-  "rising" verdict is the fit extrapolating past the anneal.
-- Data axis (HARNESS_DATA_FRAC): fit asymptote 79.84 < 90, budget@90 = None.
-  Verdict: H-ceiling plausible — more data alone caps ~80%, recipe/capacity bind.
-- Conclusion: two live, competing readings of the plateau:
-  (A) H-budget/schedule — flat tail is an LR-anneal artifact; more effective
-      training (gentler tail) would keep rising.
-  (B) H-capacity/ceiling — recipe+capacity structurally cap ~80%; extra
-      training won't reach 90. NOT separated by the curve alone.
+### R4 tail-LR probe (H1 vs H2) [probe 1230-150416]
+- Q: is the flat val tail an LR-anneal artifact? P: d_val>1.89 if yes.
+- R: FINAL_DIV_FACTOR 5000→50 (tail LR ~100x), ep30 branch, 10ep, 2 seeds →
+  d_val -0.04/-0.01, d_gap 0.06. WITHIN NOISE.
+- C: tail LR is NOT the constraint; plateau is structural. B2 ESTABLISHED
+  (0.998), B1 inconclusive (0.13). H1 ruled out.
 
-### Analysis: `lab frontier` (framework 2) → agent_state/analysis/frontier.json
-- Question: is the gap variance or bias? (aug × wd factorial, 9 cells,
-  5-epoch paired probes from ep20; last-3-epoch means)
-- Result: grid spans val 55.13–58.16, train_clean 60.63–65.91. Peak
-  a0.5_w0.01_s0: val 58.16, train_clean 65.91, gap 7.75. Master cell
-  a1.0_w0.1_s0: val 56.77, train_clean 63.81, gap 7.04. Peak − master =
-  +1.39 val < floor 1.89 → NOT beyond noise. Pareto front = [peak] only.
-  Lower aug + lower wd raises BOTH train_clean and val (Pareto direction,
-  not a bias-variance trade) but within noise. wd 0.5 hurts everywhere
-  (train_clean drops → bias side).
-- Hint: H-knobs-exhausted "plausible": moving knobs only trades coordinates;
-  constraint structural. (train_clean DOES vary across the grid, so not pure
-  H-bias; but no cell clears the floor.)
-- Conclusion: regularisation knobs (frozen for probe --set) are exhausted at
-  this resolution. The editable surface (LR schedule, capacity, GRAD_CLIP,
-  BN_MOMENTUM) is untested.
+### R4 frontier (framework 2) [B3]
+- Q: gap variance or bias? 9 aug×wd cells, 5-ep paired probes from ep20.
+- R: peak a0.5_w0.01 val 58.16 vs master cell 56.77 → +1.39 < floor 1.89.
+- C: regularisation knobs exhausted. B3 ESTABLISHED (0.970). Lower aug+wd
+  raises train_clean AND val (Pareto) but within noise. wd 0.5 hurts (bias).
+
+### R5 capacity test (H3 vs H4) [exp_2 confirm s0]
+- Q: does 1.5x width lift val (H3) or widen gap w/ val flat (H4)?
+- R: BLOCK_CHANNELS→[96,192,192,192], full run → KILLED ep23, val 52.15. NOT
+  diverged: on par thru ep18, then ~2-3 pts behind master from ep20 (ep20 49.2
+  vs 52.8) with WIDER gap (6.3 vs 4.8). Kill guard = genuine lag (val >1.0 below
+  master curve, 3 ep, from ep20).
+- C: wider model generalises WORSE → leans H4 (generalisation-limited; more
+  capacity → more memorisation). B4/B5 inconclusive (1 seed, killed). H3 not
+  supported.
+
+### R6 peak-LR test (H5 vs H6) [exp_3 confirm s0+s1]
+- Q: does 2x peak LR lift val (H5) or flat+wider gap (H6)?
+- R: BASE_LEARNING_RATE 2e-3 → s0 68.65 (Δ+1.78, d_gap+0.58); s1 68.89
+  (Δ+2.02, d_gap+1.09). val gain REAL; gap cost REAL.
+- C: peak LR is the one lever that lifts val (+1.9) but lifts train_clean MORE
+  (+2.5) → Δgap+0.84 > 0.5 → NOT promotable. B6 ESTABLISHED (0.996), B7
+  ESTABLISHED (0.995). H5 supported, H6 refuted.
+
+### R6 sweet-spot (H7) [exp_4 confirm s0]
+- Q: does 1.5x (1.5e-3) land between — val>0.84 AND d_gap≤0.5?
+- R: 67.77 (Δ+0.90), d_gap +0.84 (>0.5). FAIL.
+- C: H7 refuted. Gap cost ~constant (~0.84) across the LR ladder, NOT
+  proportional to bump. No promotable peak-LR point. B8 inconclusive (0.540).
+
+### R7 gap-trajectory diagnosis (MEASURE only, this round)
+- Q: where does the 2e-3 Δgap accumulate — mid-training (intrinsic) or tail?
+- R: per-epoch gap master vs exp_3: d_gap small thru ep20 (-0.9..+0.5), builds
+  ep25 +0.5, ep30 +1.2, ep34 +1.2, ep38-40 +0.6/+1.0. Present from ~ep25.
+  val AND train_clean still rising at ep40 in every run (under-trained).
+- C: gap tax is INTRINSIC memorisation from faster optimisation, baked in by
+  mid-training. A tail anneal would freeze, not remove, it.
 
 ## Surviving mechanisms
-- master: final_val_acc 66.87, best 66.87@ep40, train-val gap 11.21 pts,
-  code 539fc780b93b. 3.74M params. train_clean_acc plateaus ~78%, val ~66.9%.
-- Noise: probe floor ±1.89 pts (branch 20, 5 ep, paired rms 0.629 over 6);
-  full-run seed Δ 0.42; promotion threshold 0.84; gap may widen ≤ +0.5.
-- Controls: 539fc780b93b_f20_e5_s0 (cached master branch-20 control).
-  ckpt_ep20.pt and ckpt_ep30.pt exist → probes from 20 or 30 allowed.
-- Scheduler is REBUILT from config on resume (load_branch fast-forwards
-  last_epoch), so FINAL_DIV_FACTOR / BASE_LEARNING_RATE / PCT_START edits
-  DO take effect from a branch point. Architecture changes CANNOT branch
-  (ARCH MISMATCH exit) — must probe --from 0 or full confirm.
-- Time left this round: ~10.9 h. GPUs 0,1 (DDP). ~32 s/epoch, ~22 min/full run.
+- master: final_val_acc 66.87, best 66.87@ep40, gap 11.21, code 539fc780b93b.
+  3.74M params. train_clean plateaus ~78%, val ~66.9%. Both still rising @ep40.
+- Noise: probe floor ±1.89 (branch20, 5ep, paired rms 0.629 over 6); full-run
+  seed Δ 0.42; promotion threshold = max(0.6, 2·seedΔ) = 0.84; GAP_TOL 0.5.
+- Promotion rule (promote.py): mean Δ>0 AND mean Δ>0.84 unless 2 seeds both beat
+  master; AND mean tail_gap Δ ≤ +0.5. tail_gap = mean(train_clean−val) last 3 ep.
+- Kill guard (tools.py): val >1.0 pt below master's curve for 3 consecutive ep
+  from ep20 → KILLED. exp_2 hit this genuinely.
+- Controls: 539fc780b93b_f20_e5_s0. ckpt_ep20.pt + ckpt_ep30.pt exist → probes
+  from 20 or 30 allowed. Scheduler REBUILT from config on resume → LR/schedule
+  edits take effect from a branch point; ARCH changes cannot branch.
+- 2 GPUs (DDP), ~32 s/epoch, ~22 min/full run, ~11.5 min/seed confirm.
+- Editable: BASE_LEARNING_RATE, PCT_START, DIV_FACTOR, FINAL_DIV_FACTOR,
+  GRAD_CLIP, STEM/BLOCK_CHANNELS, BLOCK_LAYERS, STRIDES, PARTITION_SIZES,
+  HEAD_DIM, SQUEEZE/EXPANSION/MLP_RATIO, BN_MOMENTUM, ATTN_SCALE_BY_HEAD_DIM.
+  Frozen: data, EPOCHS, WEIGHT_DECAY, JITTER, MIXUP_*, CUTMIX_ALPHA,
+  LABEL_SMOOTHING, STOCHASTIC_DEPTH, MLP/ATTENTION_DROPOUT, DECAY_NORM_WEIGHTS.
 
 ## Ruled out
-- H-head (info in features, head binds): NCM ≈ head (−1.9), top10 95.7 ≫ top1
-  66.8 — head is NOT the binding constraint. (weak, from errors.json)
-- H-data-ceiling as "tail is mislabels": tail is hard-but-learnable (ceiling
-  ~100). (from errors.json)
-- Regularisation knobs as a fix: frontier peak beats master cell by only
-  +1.39 < floor 1.89; wd 0.5 hurts train_clean everywhere. (from frontier.json)
+- H1 tail-LR artifact: tail-LR probe within noise (B2 ESTABLISHED).
+- H-head (head binds): NCM ≈ head (−1.9), top10 95.7 ≫ top1 66.9 (errors.json).
+- H-data-ceiling "tail is mislabels": tail hard-but-learnable, ceiling ~100.
+- Regularisation knobs: frontier peak +1.39 < floor (B3 ESTABLISHED).
+- H3 capacity/representation: wider model generalises WORSE (exp_2, killed,
+  wider gap from ep20). Leans H4 generalisation-limited.
+- Promotable peak-LR point: gap cost ~constant ~0.84 across 1.5x/2x ladder.
+- Tail-anneal fix for the gap: gap builds from ep25, not tail-only (R7).
 
 ## Open questions / next
-- Separate H-budget (schedule artifact) from H-capacity (structural ~80% cap)
-  with a probe in the TAIL window: branch ep30, 10 epochs (ep31–40), edit
-  FINAL_DIV_FACTOR 5000→50 (tail LR ~100× higher). Δ > floor → schedule
-  binds; |Δ| ≤ floor → converged/capacity binds; Δ < −floor → annealing
-  itself is load-bearing (a third story).
-- Editable surface (NOT frozen): BASE_LEARNING_RATE, PCT_START, DIV_FACTOR,
-  FINAL_DIV_FACTOR, GRAD_CLIP, STEM/BLOCK_CHANNELS, BLOCK_LAYERS, STRIDES,
-  PARTITION_SIZES, HEAD_DIM, SQUEEZE/EXPANSION/MLP_RATIO, BN_MOMENTUM,
-  ATTN_SCALE_BY_HEAD_DIM. Frozen: data, EPOCHS, WEIGHT_DECAY, JITTER, MIXUP_*,
-  CUTMIX_ALPHA, LABEL_SMOOTHING, STOCHASTIC_DEPTH, MLP/ATTENTION_DROPOUT,
-  DECAY_NORM_WEIGHTS.
+- The recipe is at its ceiling within the rules: the val gain (+1.9 from peak
+  LR) is real but comes from fitting more (memorisation), which the gap rule
+  correctly blocks. No generalisation lever is editable (all frozen).
+- Untested-but-weakly-motivated editable knobs: GRAD_CLIP, BN_MOMENTUM,
+  PCT_START, DIV_FACTOR, ATTN_SCALE_BY_HEAD_DIM, arch (BLOCK_LAYERS/STRIDES/
+  HEAD_DIM). These affect optimisation speed / fitting, NOT generalisation, so
+  under the gap rule + H4 they are unlikely to produce a promotable gain.
+  Probing them without a measurement-explaining hypothesis = tuning (forbidden).
+- If the gap rule were relaxed (or generalisation knobs unfrozen), peak LR 2e-3
+  (+1.9 val) would be the obvious promote. That is an operator decision.
