@@ -11,8 +11,24 @@ from torch import nn, optim
 import config
 
 
+class LateScaledOneCycleLR(optim.lr_scheduler.OneCycleLR):
+    """Preserve the master cycle through epoch 20, then halve the LR."""
+
+    def __init__(self, optimizer, steps_per_epoch, late_epoch=20, late_scale=0.5, **kwargs):
+        self.late_step = late_epoch * steps_per_epoch
+        self.late_scale = late_scale
+        super().__init__(optimizer, steps_per_epoch=steps_per_epoch, **kwargs)
+
+    def step(self, epoch=None):
+        super().step(epoch)
+        if self.last_epoch >= self.late_step:
+            for group in self.optimizer.param_groups:
+                group["lr"] *= self.late_scale
+            self._last_lr = [group["lr"] for group in self.optimizer.param_groups]
+
+
 def build_optimizer(model: nn.Module, steps_per_epoch: int):
-    """AdamW with two groups (decay / no decay) and OneCycleLR stepped once per iteration."""
+    """AdamW with two groups (decay / no decay) and the late-scaled OneCycleLR."""
     decay, no_decay = [], []
     for name, p in model.named_parameters():
         is_bias = name.endswith(".bias") or "relative_position_bias_table" in name
@@ -26,10 +42,10 @@ def build_optimizer(model: nn.Module, steps_per_epoch: int):
          {"params": no_decay, "weight_decay": 0.0}],
         lr=config.BASE_LEARNING_RATE,
     )
-    scheduler = optim.lr_scheduler.OneCycleLR(
+    scheduler = LateScaledOneCycleLR(
         optimizer,
-        max_lr=config.BASE_LEARNING_RATE,
         steps_per_epoch=steps_per_epoch,
+        max_lr=config.BASE_LEARNING_RATE,
         epochs=config.EPOCHS,
         pct_start=config.PCT_START,
         div_factor=config.DIV_FACTOR,

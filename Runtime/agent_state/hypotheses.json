@@ -57,7 +57,7 @@
  {
   "id": "H8",
   "claim": "The train-validation gap is primarily variance/memorization: lowering the non-frozen peak learning rate from 1e-3 to 5e-4 will improve paired branch validation beyond the noise floor and narrow the gap. If optimization or capacity instead binds, this change will not improve validation beyond the floor.",
-  "status": "confirmed",
+  "status": "refuted",
   "ledger": [
    "1229-213024"
   ],
