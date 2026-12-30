@@ -1,10 +1,10 @@
 # Memory digest
 
 ## Diagnostic frameworks (master `539fc780b93b`)
-- **Question:** where does the error live, is 90% reachable with budget/data, and are regularization knobs binding?
+- **Question:** where does the error live, and are 90% reachable with more budget or data, or are regularization knobs binding?
 - **Prediction/result:** errors measured top-k/NCM/ceiling; curves measured step and data axes; frontier measured augmentation × weight-decay cells.
-- **Beliefs:** B2 and B3 ESTABLISHED for their diagnostic settings; B1 inconclusive.
-- **Conclusion:** budget scaling is diagnostic evidence only; data-axis asymptote 79.905 is established for that measurement. Frontier H-variance is a hint, not a promoted mechanism.
+- **Result:** B2 and B3 became ESTABLISHED for their diagnostic settings; B1 stayed inconclusive. Frontier H-variance remains a hint, not a promoted mechanism.
+- **Conclusion:** budget scaling is diagnostic evidence only; the data-axis asymptote is 79.905 for that measurement. No frontier cell was promoted.
 
 ## exp_1 / H5 / B4 — MBConv BN momentum 0.1
 - **Question:** does MBConv BN momentum 0.1 improve branch validation?

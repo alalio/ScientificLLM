@@ -132,5 +132,12 @@
    "1230-193840"
   ],
   "created": 1798659484
+ },
+ {
+  "id": "H17",
+  "claim": "Delaying the OneCycle peak from PCT_START=0.3 to 0.6 keeps more learning rate in late epochs; if late optimization/budget binds, paired branch20+5 validation improves beyond the noise floor without widening the gap, while if memorisation or structural representation binds it will not.",
+  "status": "open",
+  "ledger": [],
+  "created": 1798664165
  }
 ]

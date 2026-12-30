@@ -451,5 +451,20 @@
    }
   ],
   "posterior": 0.442
+ },
+ {
+  "id": "B16",
+  "claim": "Delaying the OneCycle peak from PCT_START=0.3 to 0.6 improves paired branch20+5 validation beyond the one-seed noise floor without widening the gap.",
+  "status": "open",
+  "prior": {
+   "p_pass_if_true": 0.65,
+   "p_pass_if_false": 0.2
+  },
+  "metric": "d_val_acc_last3",
+  "op": ">",
+  "threshold": 1.93,
+  "note": "p(pass|true)=0.65: the ep40 curve is still rising and final LR is near zero, so late undertraining may bind; p(pass|false)=0.20: top-k/NCM and the data-axis fit suggest representation or memorisation may dominate; threshold 1.93 is the current one-seed noise floor.",
+  "created": 1798664175,
+  "results": []
  }
 ]
