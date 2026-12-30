@@ -1,0 +1,1 @@
+BLOCK_CHANNELS [64,128,128,128]->[96,192,192,192]: does width help on the deeper master?

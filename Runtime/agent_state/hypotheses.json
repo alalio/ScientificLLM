@@ -44,8 +44,15 @@
  {
   "id": "H7",
   "claim": "Capacity binds fine-grained discrimination: deepening BLOCK_LAYERS [2,3,2,1]->[3,4,3,2] improves full-run final_val_acc by >0.78 pts over master seed 0",
-  "status": "open",
+  "status": "confirmed",
   "ledger": [],
   "created": 1798501011
+ },
+ {
+  "id": "H8",
+  "claim": "Width binds fine-grained discrimination on the deeper master: BLOCK_CHANNELS [64,128,128,128]->[96,192,192,192] improves full-run final_val_acc by >0.78 pts over master 70824a4bc4bc seed 0 (68.45)",
+  "status": "open",
+  "ledger": [],
+  "created": 1798641684
  }
 ]

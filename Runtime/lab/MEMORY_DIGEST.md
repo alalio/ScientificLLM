@@ -1,68 +1,59 @@
 # MEMORY_DIGEST — compressed from memory.md (≤300 lines)
 
-Generated: round 1 (fresh conversation). Source memory.md has no experiment
-entries yet (header only). This digest is rewritten each fresh session;
-it is not append-only. Measurements below come from harness frameworks,
-not probes — no hypotheses/beliefs registered yet.
+Generated: round 3 (resuming). Source memory.md now has 3 experiment entries.
 
-## Baseline (master, code 539fc780b93b, seed 0, 40 epochs, 2 GPUs)
-- final_val_acc 66.88 (= best @ ep40), test_acc 66.53, final_val_loss 1.347.
-- Train-clean acc at ep40: 78.32; train-val gap 11.42 pts (last 3 ep).
-- Val curve still creeping up at ep40 (66.45 → 66.88 over last 5 ep,
-  ~0.1 pt/ep); train-clean also still rising slowly. Not a hard plateau.
-- Params 3.74M. MaxViT-style: BLOCK_CHANNELS [64,128,128,128],
-  BLOCK_LAYERS [2,3,2,1], STRIDES [1,2,1,1], PARTITION_SIZES all 8,
-  HEAD_DIM 32, STOCHASTIC_DEPTH 0.2, EXPANSION_RATIO 4.
-- Recipe: AdamW lr 1e-3 OneCycle (pct_start 0.3, div 25, final_div 5000),
-  wd 0.1 (norm gains decayed, biases/rel-pos exempt), batch 512 (~59
-  steps/ep), Mixup alpha 0.8 / CutMix 1.0 (switch 0.5, prob 1.0),
-  label smoothing 0.1, jitter 0.2, flip + 4px crop pad. Inputs [0,1],
-  no normalization. BN_MOMENTUM 0.01 (quirk), ATTN_SCALE_BY_HEAD_DIM True,
-  DECAY_NORM_WEIGHTS True.
-- Data: 30k train (300/class), 10k val (100/class, images 300..399).
-
-## Noise floor (agent_state/noise.json, branch ep20, 5-epoch probes)
-- Paired RMS 0.504 over 6 null seeds; probe floor ±1.51 pts (1 seed).
-  k-seed mean compared with floor/sqrt(k). Full-run seed Δ 0.39 pts;
-  promotion threshold 0.78; promotion requires Δ>0 and gap widening ≤ +0.5.
-
-## Measurements (frameworks, no probes yet)
-### `lab curve` (agent_state/analysis/curves.json)
-- Steps axis: fit degenerate (asymptote 520, c=0.05); slope at ep40
-  +0.127 pt/ep, rising=True. Hint H-budget (weak — fit unreliable).
-- Data axis: 3 points (7.5k→29.12, 15k→55.68, 30k→66.88), c fixed 1.0,
-  asymptote 80.16 < 90 → hint H-ceiling (weak — 3 points, c assumed).
-  Treat both hints as unproven; do not quote 119.7-epoch or 80.16 as fact.
-### `lab errors` (agent_state/analysis/errors.json, fixed script — see below)
-- top-k @ep40 (5000 val imgs): top1 66.82, top3 85.30, top5 90.76,
-  top10 95.54. @ep20: 49.44/70.0/78.56/87.44; @ep30: 63.72/83.14/89.04/94.58.
-  → Information IS in the features; ranking (top-5→top-1) binds.
-- NCM val_acc 65.28 vs head 66.82 (Δ −1.54): head ≈ nearest-mean.
-  → "head is the bottleneck" REFUTED as stated; feature quality binds.
-- Errors diffuse: normalised entropy 0.97, top-10 classes = 18.8% of
-  errors (uniform 10%); 43% of mapped errors within-superclass.
-- CKA ep20→final 0.68: representation still moving substantially late.
-- Noise audit hint (ceiling 100.0) is degenerate: tail defined by final
-  model's top loss, so "wrong at all ckpts" is near-tautological. IGNORE.
-- Gotcha: seeded `analysis/errors.py` crashes (uint8 input, superclass
-  indexing bug). Use `analysis/errors_fixed.py` with cmd_errors' args.
+## Baseline → current master
+- Old master 539fc780b93b: final_val_acc 66.88, gap 11.42, 3.74M params,
+  BLOCK_LAYERS [2,3,2,1], BLOCK_CHANNELS [64,128,128,128].
+- Current master 70824a4bc4bc (promoted exp_3): BLOCK_LAYERS [3,4,3,2],
+  5.60M params; seed 0 68.45 (gap 12.07), seed 1 68.80 (gap 11.63);
+  mean Δ +1.75, mean Δgap +0.43. master/run has NO checkpoints → branch
+  probes blocked; confirm-only until a master run regenerates them.
+- Recipe (both): AdamW lr 1e-3 OneCycle (pct_start 0.3, div 25, final_div
+  5000), wd 0.1, batch 512, Mixup 0.8 / CutMix 1.0 (switch 0.5, prob 1.0),
+  smoothing 0.1, jitter 0.2, flip+4px pad, no normalization, BN_MOMENTUM
+  0.01, STOCHASTIC_DEPTH 0.2. Data 30k train / 10k val.
+- Noise floor: probe ±1.51 (1 seed, ep20+5ep, paired rms 0.504, n=6);
+  k-seed mean vs floor/sqrt(k). Full-run seed Δ 0.39; promotion Δ>0.78
+  (or two seeds both > master) and Δgap ≤ +0.5.
 
 ## Experiments
-None yet. No hypotheses registered, no beliefs registered, no probes,
-no confirms, no promotions.
+1. exp_1 — LR 1e-3→2e-3, probe ep20+5, 2 seeds. Predicted >+1.51.
+   Result Δval −5.27/−4.29. **WRONG.** H3 refuted, H4 confirmed.
+   Conclusion: low-aug gain is mixup-specific, not generic LR pressure.
+2. exp_2 — BN_MOMENTUM 0.01→0.1, probe ep20+5, 2 seeds. Predicted >+1.51.
+   Result +1.24/+0.60, mean +0.92 (within 2-seed floor ±1.07).
+   H5 inconclusive, H6 confirmed. Conclusion: no >floor effect.
+3. exp_3 — BLOCK_LAYERS [2,3,2,1]→[3,4,3,2], confirm seeds 0,1.
+   Predicted >+0.78. Result 68.45/68.80 (Δ +1.57/+1.92), mean Δgap +0.43.
+   B5 ESTABLISHED (0.985). **PROMOTED.**
+
+## Measurements (frameworks, master 539fc780b93b)
+- errors: top1 66.82, top3 85.30, top5 90.76, top10 95.54; NCM 65.28 ≈
+  head 66.82; errors diffuse (entropy 0.97), 43% within-superclass;
+  CKA ep20→final 0.68. Use errors_fixed.py (seeded copy crashes).
+- curve: steps fit degenerate (asymptote 520, c=0.05); slope +0.127/ep at
+  ep40, rising. Data asymptote 80.16 (3 pts, c fixed) — both hints weak.
+- frontier: aug 0.5–2.0 peak Δ +0.96 (within floor); low-aug (0.125)
+  peak +2.25/+2.74 → **B1 ESTABLISHED (0.985)**. wd irrelevant at low aug.
+  aug=0 crashes (timm assert). Peak knobs frozen → unpromotable.
 
 ## Mechanisms that survived
-None — nothing tested yet.
+- Depth helps: +12 blocks (8→12) → +1.75 mean val, gap widening +0.43.
+- Less mixup/cutmix/jitter helps at the branch point (+2.3–2.7 probe Δ),
+  mixup-specific (not LR pressure). Frozen knobs — needs operator unfreeze.
 
 ## Ruled out
-- Head-capacity bottleneck (NCM ≈ head, top-10 95.5%): the head is not
-  leaving accuracy on the table vs nearest-class-mean.
-- Data-ceiling evidence from noise_audit: the hint is degenerate (see above).
+- Head-capacity bottleneck (NCM ≈ head; top-10 95.5%).
+- Doubling peak LR at ep20 (Δ −4.8 mean).
+- BN_MOMENTUM 0.1 >floor effect (mean +0.92, within noise).
+- Data-ceiling evidence from noise_audit (hint degenerate).
+- Knobs-exhausted in general (B1: low-aug beats master cell > floor).
 
-## Open questions (round 1)
-1. Is the 11.4-pt train-val gap fixable with aug×wd knobs, or structural?
-   → `lab frontier` (next).
-2. If knobs exhausted: architecture / schedule / EMA probes (non-frozen
-   levers only: model.py, engine.py, data.py).
-3. Curve hints (H-budget vs H-ceiling) remain unproven — revisit only if
-   a probe/confirm shows budget sensitivity.
+## Open questions
+1. Does width (BLOCK_CHANNELS ×1.5) help on the deeper master? → exp_4 confirm.
+2. Does more depth ([4,5,4,3]) help further, or does the gap blow up?
+3. Low-aug recipe (+2.3–2.7 probe Δ) — only promotable if operator
+   unfreezes MIXUP_ALPHA/CUTMIX_ALPHA/JITTER/WEIGHT_DECAY.
+4. Curve hints (H-budget vs H-ceiling) still unproven; revisit only if a
+   confirm shows budget sensitivity.

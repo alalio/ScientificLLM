@@ -29,7 +29,7 @@ LABEL_SMOOTHING = 0.1
 # Model
 STEM_CHANNELS = 64
 BLOCK_CHANNELS = [64, 128, 128, 128]
-BLOCK_LAYERS = [2, 3, 2, 1]
+BLOCK_LAYERS = [3, 4, 3, 2]   # exp_3: deeper (12 blocks vs 8)
 STRIDES = [1, 2, 1, 1]
 PARTITION_SIZES = [8, 8, 8, 8]
 HEAD_DIM = 32
