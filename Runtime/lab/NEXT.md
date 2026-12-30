@@ -1,4 +1,4 @@
 # Next action
-1. Register H13 and B12 before looking at any candidate result. Use exp_7's late deterioration and exp_8's within-noise transient-window result to test a windowed 0.8 LR scale during epochs 21-30, then restore the master schedule after ep30. Competing explanations: temporary scaling preserves late plasticity and reduces memorisation; permanent/structural error or late optimization makes the window ineffective.
-2. Use a paired branch20+10 probe (not branch20+5: epochs 21-25 would be identical to exp_7 and could not test restoration). Create and smoke exp_9 with only that non-frozen schedule change; record per-seed results in B12. Full-confirm only if the probe is beyond the noise floor with acceptable gap.
-3. Keep master unchanged unless confirmation beats the promotion threshold. Do not probe frozen frontier knobs through `--set`.
+1. Completed in this round: exp_9/H13/B12 was already probed (`1230-164016`, within noise; B12 inconclusive), and exp_10/H14/B13 was created, smoked, probed (`1230-174424`, mean Δval=-0.65 within noise; B13 inconclusive), and recorded. Do not duplicate either experiment.
+2. Next round: MEASURE per-class calibration and head-BN running statistics on master and exp_10's probe outputs before choosing another head intervention. Register a new H15/B14 pair before any new candidate result; do not probe another LR window or repeat exp_10.
+3. Keep master `539fc780b93b` unchanged unless a future confirmation beats the promotion threshold with acceptable gap. Do not probe frozen frontier knobs through `--set`.
