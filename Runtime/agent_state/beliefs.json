@@ -418,5 +418,38 @@
   "note": "p(pass|true)=0.55: top-k remains high while top-1 errors are concentrated in visually similar classes, so added final-stage capacity may improve fine-grained separation; p(pass|false)=0.25: the 11.36-point per-class gap and data-axis ceiling may instead dominate, making a width increase ineffective; threshold 1.34 is the measured one-seed floor.",
   "created": 1798655029,
   "results": []
+ },
+ {
+  "id": "B15",
+  "claim": "From scratch, increasing only the final MaxViT stage width from 128 to 256 channels improves paired epoch0+5 validation beyond the measured epoch0 noise floor without widening the gap.",
+  "status": "inconclusive",
+  "prior": {
+   "p_pass_if_true": 0.55,
+   "p_pass_if_false": 0.25
+  },
+  "metric": "d_val_acc_last3",
+  "op": ">",
+  "threshold": 2.8,
+  "note": "p(pass|true)=0.55: top-k remains high while top-1 errors are concentrated in visually similar classes, so added final-stage capacity may improve fine-grained separation; p(pass|false)=0.25: the 11.36-point per-class gap and data-axis ceiling may instead dominate; threshold 2.80 is the newly measured epoch0+5 one-seed noise floor.",
+  "created": 1798659499,
+  "results": [
+   {
+    "seed": 0,
+    "value": 0.57,
+    "pass": false,
+    "ts": 1798660745,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/kaggle/working/ScientificLLM/Runtime/lab/probes/1230-193840/b15_seed0.json"
+   },
+   {
+    "seed": 1,
+    "value": -1.39,
+    "pass": false,
+    "ts": 1798660745,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/kaggle/working/ScientificLLM/Runtime/lab/probes/1230-193840/b15_seed1.json"
+   }
+  ],
+  "posterior": 0.442
  }
 ]

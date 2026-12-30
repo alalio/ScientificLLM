@@ -1,17 +1,17 @@
 {
  "full_run_seed_delta": 0.38,
- "from": 20,
+ "from": 0,
  "epochs": 5,
  "probe_samples": [
-  -0.69,
-  -0.17,
-  0.41,
-  -0.49,
-  -0.44,
-  0.31
+  1.58,
+  -0.22,
+  1.56,
+  -0.1,
+  0.35,
+  0.33
  ],
  "n_samples": 6,
- "paired_rms": 0.448,
- "floor": 1.34,
+ "paired_rms": 0.933,
+ "floor": 2.8,
  "note": "paired delta vs control seed 0; floor = max(2 * rms * SIGMA_UB80[n], 0.15), for ONE seed (a k-seed mean is compared with floor/sqrt(k))"
 }
