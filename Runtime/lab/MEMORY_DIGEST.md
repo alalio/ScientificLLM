@@ -24,8 +24,33 @@
 - **Result:** smoke passed; probe mean +0.27 within floor ±0.95 (seed last3 deltas +0.82/-0.29); B6 both seeds failed the registered threshold.
 - **Conclusion:** H7 inconclusive; no full confirm and no promotion.
 
+## exp_4 / H8 / B7 — lower peak LR to 5e-4
+- **Question:** does lower peak LR reduce memorisation?
+- **Prediction:** paired branch gain beyond the noise floor.
+- **Result:** probe mean +3.04 (seeds +2.91/+3.17), Δgap +0.11; B7 ESTABLISHED at branch level. Full runs were killed incomplete at ep20/ep25 with final 48.15/54.87.
+- **Conclusion:** H8 refuted at full-run level; no promotion.
+
+## exp_5 / H9 / B8 — late-only 0.5 LR scaling after ep20
+- **Question:** does late-only 0.5 LR scaling help?
+- **Prediction:** paired branch gain beyond the noise floor.
+- **Result:** probe mean +2.98 (seeds +2.81/+3.15), Δgap +0.14; B8 ESTABLISHED at branch level. Full seed0 was killed incomplete at ep36 with final 65.05.
+- **Conclusion:** branch mechanism only; no promotion.
+
+## exp_6 / H10 / B9 — delayed 0.5 LR scaling from ep30
+- **Question:** does delaying the scale to ep30 help?
+- **Prediction:** paired branch gain beyond the noise floor.
+- **Result:** probe mean +0.21 within floor ±0.95 (seeds +0.333/+0.09); B9 inconclusive.
+- **Conclusion:** no full confirm and no promotion.
+
+## exp_7 / H11 / B10 — milder late-only 0.8 LR scaling after ep20
+- **Question:** does a milder permanent late scale help?
+- **Prediction:** paired branch gain beyond the noise floor without widening the gap.
+- **Result:** smoke passed; probe mean +1.06 (seeds +1.11/+1.00), Δgap +0.32. The two-seed mean exceeds floor/sqrt2 0.95, but both per-seed B10 thresholds failed; B10 inconclusive. Full seed0 completed at 66.51 vs master 66.9 (Δ=-0.39), gap 10.74 (Δgap=-0.56), test 65.97.
+- **Conclusion:** H11 inconclusive; no promotion. Full curve gained around ep22-29 but fell below master after about ep30.
+
 ## Surviving mechanisms / ruled out
-- No mechanism has been promoted from these experiments.
-- H5 full-run improvement is refuted; H6 and H7 are inconclusive, not established.
-- B2/B3 are established on the measured settings; B1 remains inconclusive.
+- No mechanism has been promoted; master remains `539fc780b93b` at 66.9% final validation.
+- B2/B3 are established only for their diagnostic settings; B7/B8 are established only for branch probes, not full runs.
+- H5/H8 full-run improvements are refuted; H6/H7/H9/H10/H11 do not justify promotion. H9/B8 are branch-only evidence.
 - Frontier H-variance is only a decision hint; no regularisation mechanism is proven.
+- Next unregistered idea: a windowed 0.8 late scale during ep21-30 followed by the master schedule, motivated by exp_7's late deterioration; register H12/B11 before testing.

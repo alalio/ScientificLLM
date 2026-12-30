@@ -1,4 +1,4 @@
 # Next action
-1. Register H8 and B7 before looking at any candidate result. Form a measurement-based hypothesis from the late validation curve, LR dynamics, and frontier result; then create and smoke a new exp_4 with one non-frozen change.
-2. Run a paired branch20+5 probe (seeds 0,1) with a stated prediction and record per-seed results in B7. Only full-confirm if the probe is beyond the noise floor with acceptable gap.
+1. Register H12 and B11 before looking at any candidate result. Use exp_7's full curve (gains around ep22-29, deterioration after ep30) to test a windowed late-only 0.8 LR scale during epochs 21-30, then restore the master schedule after ep30. Competing explanations: temporary scaling preserves late plasticity and reduces memorisation; permanent/structural error or late optimization makes the window ineffective.
+2. Create and smoke exp_8 with only that non-frozen schedule change, then run a paired branch20+5 probe (seeds 0,1) with a stated prediction and record per-seed results in B11. Only full-confirm if the probe is beyond the noise floor with acceptable gap.
 3. Keep master unchanged unless confirmation beats the promotion threshold. Do not probe frozen frontier knobs through `--set`.

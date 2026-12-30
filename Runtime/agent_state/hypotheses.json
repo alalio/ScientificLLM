@@ -82,8 +82,10 @@
  {
   "id": "H11",
   "claim": "A milder late-only LR scale of 0.8 after epoch 20 improves paired branch validation beyond the noise floor without widening the gap; if late optimization rather than scale aggressiveness binds, it will not.",
-  "status": "open",
-  "ledger": [],
+  "status": "inconclusive",
+  "ledger": [
+   "1230-143530"
+  ],
   "created": 1798640685
  }
 ]
