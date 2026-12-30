@@ -43,11 +43,11 @@
    ],
    [
     10,
-    29.36
+    28.22
    ],
    [
     10,
-    30.24
+    29.36
    ],
    [
     11,
@@ -87,7 +87,7 @@
    ],
    [
     20,
-    49.04
+    48.0
    ],
    [
     20,
@@ -175,30 +175,30 @@
    ]
   ],
   "fit": {
-   "a": 521.137,
-   "b": 547.828,
+   "a": 521.45,
+   "b": 548.2702,
    "c": 0.05,
-   "sse": 2680.0015,
+   "sse": 2696.6031,
    "c_fixed": false
   },
-  "asymptote": 521.137,
-  "budget_for_target": 120.4,
+  "asymptote": 521.45,
+  "budget_for_target": 120.6,
   "target": 90.0,
-  "val_at_4x_budget": 96.09,
+  "val_at_4x_budget": 96.06,
   "ref_budget": 40,
   "slope_at_ref": 0.09666666666666666,
   "rising_at_ref": true,
-  "verdict": "H-budget plausible: curve still rising at the reference budget; reaching 90.0% needs B=120.4 (3.0x current); asymptote 521.137"
+  "verdict": "H-budget plausible: curve still rising at the reference budget; reaching 90.0% needs B=120.6 (3.0x current); asymptote 521.45"
  },
  "data": {
   "points": [
    [
     7500,
-    29.66
+    29.42
    ],
    [
     15000,
-    55.67
+    55.71
    ],
    [
     30000,
@@ -206,18 +206,18 @@
    ]
   ],
   "fit": {
-   "a": 79.905,
-   "b": 374935.7143,
+   "a": 80.045,
+   "b": 377592.8571,
    "c": 1.0,
-   "sse": 0.9002,
+   "sse": 1.092,
    "c_fixed": true
   },
-  "asymptote": 79.905,
+  "asymptote": 80.045,
   "budget_for_target": null,
   "target": 90.0,
-  "val_at_4x_budget": 76.78,
+  "val_at_4x_budget": 76.9,
   "ref_budget": 30000,
-  "verdict": "H-ceiling plausible: asymptote 79.905 < 90.0% \u2014 no budget on this axis reaches the target; recipe/capacity binding"
+  "verdict": "H-ceiling plausible: asymptote 80.045 < 90.0% \u2014 no budget on this axis reaches the target; recipe/capacity binding"
  },
  "note": "steps axis: B = epochs from scratch (master curve is free); data axis: B = training images (HARNESS_DATA_FRAC subsamples). Fit: val_acc(B) = a - b*B^(-c). Hints are decision rules, not conclusions \u2014 register a belief per axis."
 }
