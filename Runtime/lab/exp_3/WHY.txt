@@ -1,0 +1,1 @@
+Peak-LR test: BASE_LEARNING_RATE 1e-3 -> 2e-3. Does a 2x peak LR lift val (H5 under-trained/LR-limited) or leave it flat with a wider gap (H6 recipe-limited)?

@@ -1,0 +1,1 @@
+Promotable-LR sweet spot: BASE_LEARNING_RATE 1.5e-3 (1.5x). Does it land between — val > 0.84 with d_gap <= 0.5 (promotable)?

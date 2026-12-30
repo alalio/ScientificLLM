@@ -93,7 +93,7 @@
  {
   "id": "B4",
   "claim": "A moderate capacity increase (BLOCK_CHANNELS [64,128,128,128]->[96,192,192,192], full 40-ep run) lifts final_val_acc above the promotion threshold: delta > 0.84",
-  "status": "open",
+  "status": "inconclusive",
   "prior": {
    "p_pass_if_true": 0.6,
    "p_pass_if_false": 0.15
@@ -103,12 +103,22 @@
   "threshold": 0.84,
   "note": "P(pass|true)=0.60: if features are the binding constraint (top10>>top1), a ~1.5x width bump should lift val past the 0.84 promotion bar on most seeds; 0.40 slack for a modest/noisy gain. P(pass|false)=0.15: if budget/generalisation binds, a bigger under-trained model rarely clears the bar, but a lucky seed could.",
   "created": 1798644714,
-  "results": []
+  "results": [
+   {
+    "seed": 0,
+    "value": -2.73,
+    "pass": false,
+    "ts": 1798646252,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/tmp/b4_s0.json"
+   }
+  ],
+  "posterior": 0.6531
  },
  {
   "id": "B5",
   "claim": "The same capacity increase widens the train-val gap beyond +0.5: d_gap > 0.5",
-  "status": "open",
+  "status": "inconclusive",
   "prior": {
    "p_pass_if_true": 0.6,
    "p_pass_if_false": 0.15
@@ -118,6 +128,81 @@
   "threshold": 0.5,
   "note": "P(pass|true)=0.60: if generalisation binds on 30k imgs, ~2x params memorise more and the gap widens >0.5 on most seeds. P(pass|false)=0.15: if capacity genuinely helps features, the gap can stay flat; rare for it to widen <=0.5 by luck.",
   "created": 1798644714,
+  "results": [
+   {
+    "seed": 0,
+    "value": 0.38,
+    "pass": false,
+    "ts": 1798646252,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/tmp/b5_s0.json"
+   }
+  ],
+  "posterior": 0.6531
+ },
+ {
+  "id": "B6",
+  "claim": "Raising BASE_LEARNING_RATE 1e-3 -> 2e-3 (full 40-ep run) lifts final_val_acc above the promotion threshold: delta > 0.84",
+  "status": "ESTABLISHED",
+  "prior": {
+   "p_pass_if_true": 0.75,
+   "p_pass_if_false": 0.12
+  },
+  "metric": "delta",
+  "op": ">",
+  "threshold": 0.84,
+  "note": "P(pass|true)=0.75: if the model is under-trained and LR is the lever, a 2x peak bump should clear the 0.84 bar on most seeds; 0.25 slack for a modest/noisy gain. P(pass|false)=0.12: if the recipe ceiling binds, a higher LR rarely clears the bar (lucky seed only).",
+  "created": 1798646824,
+  "results": [
+   {
+    "seed": 0,
+    "value": 1.78,
+    "pass": true,
+    "ts": 1798648145,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/tmp/b6_s0.json"
+   }
+  ],
+  "posterior": 0.975
+ },
+ {
+  "id": "B7",
+  "claim": "Raising BASE_LEARNING_RATE 1e-3 -> 2e-3 widens the train-val gap beyond +0.5: d_gap > 0.5",
+  "status": "ESTABLISHED",
+  "prior": {
+   "p_pass_if_true": 0.7,
+   "p_pass_if_false": 0.12
+  },
+  "metric": "d_gap",
+  "op": ">",
+  "threshold": 0.5,
+  "note": "P(pass|true)=0.70: if the recipe ceiling binds, larger steps memorise more on 30k imgs and the gap widens >0.5 on most seeds. P(pass|false)=0.12: if LR genuinely helps fitting/generalisation, the gap can stay flat; rare to widen <=0.5 by luck.",
+  "created": 1798646824,
+  "results": [
+   {
+    "seed": 0,
+    "value": 0.58,
+    "pass": true,
+    "ts": 1798648145,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/tmp/b7_s0.json"
+   }
+  ],
+  "posterior": 0.9715
+ },
+ {
+  "id": "B8",
+  "claim": "A 1.5x peak LR (BASE_LEARNING_RATE 1.5e-3) is promotable on the gap: the train-val gap widening stays within tolerance, d_gap <= 0.5",
+  "status": "open",
+  "prior": {
+   "p_pass_if_true": 0.75,
+   "p_pass_if_false": 0.2
+  },
+  "metric": "d_gap",
+  "op": "<=",
+  "threshold": 0.5,
+  "note": "P(pass|true)=0.75: if the gap cost scales down with a smaller bump (2e-3 gave +0.58), 1.5e-3 should land <=0.5 on most seeds. P(pass|false)=0.20: if the gap cost is sticky/accelerating, even 1.5x stays >0.5 (or measurement noise dips under).",
+  "created": 1798648436,
   "results": []
  }
 ]

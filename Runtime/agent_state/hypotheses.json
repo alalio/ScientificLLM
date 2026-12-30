@@ -20,15 +20,38 @@
  {
   "id": "H3",
   "claim": "Capacity/representation-limited: top10 95.7 >> top1 66.9 means the correct class is usually in the top-10 but rarely #1, so features are not discriminative enough. A moderate width increase (BLOCK_CHANNELS [64,128,128,128]->[96,192,192,192]) yields more discriminative features and lifts final_val_acc > promotion threshold (delta > 0.84) with gap stable/narrowing.",
-  "status": "open",
-  "ledger": [],
+  "status": "refuted",
+  "ledger": [
+   "confirm_exp_2"
+  ],
   "created": 1798644692
  },
  {
   "id": "H4",
   "claim": "Budget/generalisation-limited: the model is still improving at ep40 (val +3 over last 10 ep) and the curve needs 122 ep for 90%, so within frozen 40 ep the recipe is under-trained. A capacity increase will NOT lift val (bigger model also under-trained) and will widen the gap (more memorisation on 30k imgs): delta <= 0.84 and d_gap > +0.5.",
-  "status": "open",
+  "status": "inconclusive",
   "ledger": [],
   "created": 1798644693
+ },
+ {
+  "id": "H5",
+  "claim": "Under-trained / LR-limited: train_clean (78%) and val (67%) are both still rising at ep40 (+0.5/+0.22 over last 5 ep) and top10 95.7 >> top1 66.9 means features are not yet fully discriminative. The peak LR (BASE_LEARNING_RATE=1e-3) is the optimisation-speed lever; raising it to 2e-3 accelerates fitting and extracts more progress within the frozen 40 ep, lifting final_val_acc > 0.84.",
+  "status": "confirmed",
+  "ledger": [],
+  "created": 1798646813
+ },
+ {
+  "id": "H6",
+  "claim": "Recipe-limited, not LR-limited: the frontier showed train_clean is controlled by the frozen aug/wd knobs and the tail-LR probe (FINAL_DIV_FACTOR) had no effect, so the schedule is near-optimal. Raising the peak LR to 2e-3 will NOT lift val (the recipe's regularisation ceiling binds regardless of LR) and will likely widen the gap (larger steps memorise more): delta <= 0.84 and d_gap > +0.5.",
+  "status": "refuted",
+  "ledger": [],
+  "created": 1798646813
+ },
+ {
+  "id": "H7",
+  "claim": "Promotable-LR sweet spot: the 2x bump (2e-3) lifts val +1.78 but widens the gap +0.58 (> +0.5 limit). The gap cost and val gain both scale with the LR bump, so a 1.5x bump (1.5e-3) should land between: val > 0.84 AND d_gap <= +0.5, i.e. promotable. The gap cost falls faster than the val gain as the bump shrinks.",
+  "status": "open",
+  "ledger": [],
+  "created": 1798648436
  }
 ]
