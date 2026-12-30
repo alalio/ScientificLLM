@@ -105,5 +105,12 @@
    "1230-164016"
   ],
   "created": 1798647843
+ },
+ {
+  "id": "H14",
+  "claim": "Reducing only the classifier-head BatchNorm1d momentum from 0.1 to 0.01 improves paired branch20+5 validation beyond the one-seed noise floor without widening the gap; if representation error or memorisation dominates, it will not.",
+  "status": "open",
+  "ledger": [],
+  "created": 1798651524
  }
 ]
