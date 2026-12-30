@@ -1,0 +1,1 @@
+Test 0.5 LR scaling starting at epoch 30 instead of epoch 20

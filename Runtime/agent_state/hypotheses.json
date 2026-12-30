@@ -66,8 +66,17 @@
  {
   "id": "H9",
   "claim": "Late-only LR scaling after epoch 20 improves paired branch validation beyond the noise floor without widening the gap; if optimization or capacity instead binds, it will not.",
+  "status": "confirmed",
+  "ledger": [
+   "1229-232730"
+  ],
+  "created": 1798585391
+ },
+ {
+  "id": "H10",
+  "claim": "Starting the 0.5 LR scale at epoch 30 instead of epoch 20 improves paired branch validation beyond the noise floor without widening the gap; if late optimization rather than onset binds, it will not.",
   "status": "open",
   "ledger": [],
-  "created": 1798585391
+  "created": 1798636775
  }
 ]
