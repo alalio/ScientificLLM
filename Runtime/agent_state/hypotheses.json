@@ -50,7 +50,7 @@
  {
   "id": "H7",
   "claim": "Promotable-LR sweet spot: the 2x bump (2e-3) lifts val +1.78 but widens the gap +0.58 (> +0.5 limit). The gap cost and val gain both scale with the LR bump, so a 1.5x bump (1.5e-3) should land between: val > 0.84 AND d_gap <= +0.5, i.e. promotable. The gap cost falls faster than the val gain as the bump shrinks.",
-  "status": "open",
+  "status": "refuted",
   "ledger": [],
   "created": 1798648436
  }

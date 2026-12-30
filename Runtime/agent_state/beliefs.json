@@ -161,9 +161,17 @@
     "ts": 1798648145,
     "code_version": "harness ? / master 539fc780b93b",
     "result_file": "/tmp/b6_s0.json"
+   },
+   {
+    "seed": 1,
+    "value": 2.02,
+    "pass": true,
+    "ts": 1798651867,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/tmp/b6_s1.json"
    }
   ],
-  "posterior": 0.975
+  "posterior": 0.9959
  },
  {
   "id": "B7",
@@ -186,14 +194,22 @@
     "ts": 1798648145,
     "code_version": "harness ? / master 539fc780b93b",
     "result_file": "/tmp/b7_s0.json"
+   },
+   {
+    "seed": 1,
+    "value": 1.09,
+    "pass": true,
+    "ts": 1798651868,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/tmp/b7_s1.json"
    }
   ],
-  "posterior": 0.9715
+  "posterior": 0.995
  },
  {
   "id": "B8",
   "claim": "A 1.5x peak LR (BASE_LEARNING_RATE 1.5e-3) is promotable on the gap: the train-val gap widening stays within tolerance, d_gap <= 0.5",
-  "status": "open",
+  "status": "inconclusive",
   "prior": {
    "p_pass_if_true": 0.75,
    "p_pass_if_false": 0.2
@@ -203,6 +219,16 @@
   "threshold": 0.5,
   "note": "P(pass|true)=0.75: if the gap cost scales down with a smaller bump (2e-3 gave +0.58), 1.5e-3 should land <=0.5 on most seeds. P(pass|false)=0.20: if the gap cost is sticky/accelerating, even 1.5x stays >0.5 (or measurement noise dips under).",
   "created": 1798648436,
-  "results": []
+  "results": [
+   {
+    "seed": 0,
+    "value": 0.84,
+    "pass": false,
+    "ts": 1798650598,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/tmp/b8_s0.json"
+   }
+  ],
+  "posterior": 0.5396
  }
 ]
