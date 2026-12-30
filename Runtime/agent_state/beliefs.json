@@ -192,7 +192,7 @@
  {
   "id": "B7",
   "claim": "Deeper BLOCK_LAYERS [4,5,4,3] improves full-run final_val_acc by >0.78 pts over master 70824a4bc4bc seed 0 (68.45)",
-  "status": "open",
+  "status": "ESTABLISHED",
   "prior": {
    "p_pass_if_true": 0.8,
    "p_pass_if_false": 0.2
@@ -202,6 +202,24 @@
   "threshold": 0.78,
   "note": "prior 0.5 (default): depth 8->12 blocks gave +1.75 with acceptable gap (+0.43); a second depth step may saturate and widen the gap. P(pass|true)=0.8: full-run seed delta 0.39. P(pass|false)=0.2: seed noise can exceed 0.78 ~1 in 5.",
   "created": 1798645907,
-  "results": []
+  "results": [
+   {
+    "seed": 0,
+    "value": 1.1499999999999915,
+    "pass": true,
+    "ts": 1798650081,
+    "code_version": "harness ? / master 70824a4bc4bc",
+    "result_file": "/tmp/exp5_s0.json"
+   },
+   {
+    "seed": 1,
+    "value": 0.8999999999999915,
+    "pass": true,
+    "ts": 1798651606,
+    "code_version": "harness ? / master 70824a4bc4bc",
+    "result_file": "/tmp/exp5_s1.json"
+   }
+  ],
+  "posterior": 0.9846
  }
 ]
