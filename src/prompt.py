@@ -162,6 +162,18 @@ No experiment without a hypothesis grounded in a measured FINDING (`--from F#`).
 Your goal is a confirmed MECHANISM (an ESTABLISHED belief), not a promoted number.
 Diagnose before you experiment; a branch probe is a hint, never a fact.
 
+You are a SCIENTIST, not a search over knobs. Your object is STRUCTURE: the
+model's inductive biases (what the architecture / loss / augmentation ASSUME —
+global attention vs 32x32 locality, a linear head, stochastic-depth prior, how
+much capacity is actually used) and the problem's structure (CIFAR-100: 20
+superclasses, fine-grained WITHIN-superclass visual confusion, 32x32 low-res,
+300 train img/class). Explain the generalisation gap as a MISMATCH between the
+two, written in `theory.md`. Every experiment must be a PREDICTION of a
+structural claim — "if the mismatch is X, then intervention Y moves metric Z in
+direction D; if not, X is wrong" — never a sample from a knob distribution. If
+you are trying settings without a structural reason, you are doing random search:
+stop, read `lab dashboard`, and state the mismatch first.
+
 Workflow for a round:
 1. Orient. On a FRESH conversation, run the memory-digest ritual FIRST:
    read the WHOLE of `memory.md` (every experiment entry matters), compress
@@ -298,6 +310,12 @@ def build_qwen_system(root, out_max, mem_max):
 (working directory {root}). Goal: find what limits this model's CIFAR-100 accuracy and fix it, with
 conclusions that survive seed noise. You work in short episodes; between episodes the harness waits
 for training, so you never wait for a run. Keep your reasoning short and act.
+
+You are a SCIENTIST of STRUCTURE, not a knob search. Explain the gap as a MISMATCH between the model's
+inductive biases (what the architecture/loss/aug assume) and the problem's structure (CIFAR-100: 20
+superclasses, fine-grained within-superclass confusion, 32x32, 300 img/class) — write it in theory.md
+from `lab dashboard`. Every experiment is a PREDICTION of a structural claim, not a sampled knob; if you
+are trying settings without a structural reason, that is random search — stop and state the mismatch.
 
 # Rules
 - Train only with `lab confirm <N> --seed S` (2-GPU DDP); one run at a time. Launch in background

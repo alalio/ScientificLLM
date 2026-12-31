@@ -175,6 +175,33 @@ Validated in isolation: `delta_ci` sign-flip→not-significant, consistent→sig
 "For Claude Code" command list still needs the new commands added** (maintenance
 contract) — pending. Needs a live round.
 
+### Trajectory logging + scientist-of-structure reframe (increment 7–8/n)
+
+**Logging** — a 12h run now produces a self-contained record for a fresh session:
+`trajectory.jsonl` (hand-off, NOT in the agent's context) snapshots each round's
+meta + causal state (theory.md, belief status, findings, master acc) + session/reset
+events, in both engines; `promote_refused` and `precheck_failed` are now ledgered
+(were stdout-only); `lab trajectory` renders it + the ledger into `trajectory.md`.
+Complete record = `ledger.jsonl` + `trajectory.jsonl` + analysis JSONs + round commits.
+
+**Scientist, not sampler** — honest audit: v2 is scientist-capable but still pulled
+toward the val scalar. Fixes (framing + surfacing, no gate rewrite, since the data
+already exists):
+- `theory.md` schema now separates MODEL inductive biases, PROBLEM structure, the
+  MISMATCH, ruled-out, and a next experiment stated as a PREDICTION of the mismatch.
+- `lab dashboard` surfaces explicit **problem_structure** (superclass within/across
+  error split, per-class spread, worst classes, top-k) and **model_structure** (NCM
+  vs head, Fisher, CKA drift, Hessian sharpness, attn_entropy / branch_ratio /
+  dead_channels) — all from signals `errors.py`/`dynamics.jsonl`/landscape already
+  produce.
+- both prompts: "you are a SCIENTIST of structure, not a knob search; explain the gap
+  as a model<->problem mismatch; every experiment is a PREDICTION of a structural
+  claim; trying settings without a structural reason is random search — stop."
+
+Still open (bigger, needs a decision): fully inverting the gate so a val gain only
+*corroborates* a pre-registered structural prediction (prompt framing gets ~80% of it
+now). README command list still pending. Needs a live round.
+
 ### What each listed problem maps to
 
 | problem | mechanism |

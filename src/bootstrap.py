@@ -104,11 +104,24 @@ def init_memory():
     # round. This is the object the episodic memory.md never held.
     if not THEORY.exists():
         THEORY.write_text(
-            "# theory.md — current causal model of the bottleneck (rewrite each round)\n\n"
-            "## What binds accuracy (mechanism, with the finding id it rests on)\n"
-            "(unknown yet — run `lab errors` etc., register findings, then state the model)\n\n"
-            "## Ruled out (mechanism -> the result that killed it)\n\n"
-            "## Single most informative next measurement\n")
+            "# theory.md — structural model of the bottleneck (rewrite each round)\n"
+            "# You are a SCIENTIST explaining WHY this model fails on this problem, not a\n"
+            "# search over knobs. The bottleneck is a MISMATCH between the model's\n"
+            "# inductive biases and the problem's structure. Name both, then test the mismatch.\n\n"
+            "## Model inductive biases / assumptions (what the architecture, loss, aug bake in)\n"
+            "# e.g. global attention vs 32x32 locality; linear head; stochastic-depth prior;\n"
+            "# BN momentum; what capacity is actually USED (attn_entropy, branch_ratio, dead_channels).\n"
+            "(unknown yet — read `lab dashboard`, register findings)\n\n"
+            "## Problem inductive biases / structure (what CIFAR-100 actually demands)\n"
+            "# e.g. 20 superclasses, fine-grained WITHIN-superclass visual confusion, 32x32 low-res,\n"
+            "# 300 train img/class; is the error semantic (across-superclass) or fine-grained (within)?\n"
+            "(unknown yet — `lab errors` superclass split, per-class, NCM vs head)\n\n"
+            "## The mismatch (the current mechanism, with the finding ids it rests on)\n"
+            "# a structural claim: 'the model assumes A, the task needs B, so the gap is C'.\n\n"
+            "## Ruled out (structural claim -> the result that killed it)\n\n"
+            "## Next experiment = a PREDICTION of the mismatch\n"
+            "# 'IF the mismatch is X, THEN intervention Y should change metric Z in direction D;\n"
+            "#  if it does not, X is wrong.' Not 'try knob and see val.'\n")
     if not FINDINGS.exists():
         FINDINGS.write_text("[]\n")
 

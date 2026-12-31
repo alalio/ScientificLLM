@@ -1652,6 +1652,31 @@ def cmd_dashboard(argv):
         rows = [json.loads(l) for l in dynf.read_text(errors="replace").splitlines() if l.strip()]
         if rows:
             dyn_last = rows[-1]
+    errs = read_json(ad / "errors.json") or {}
+    calib = read_json(ad / "calib.json") or {}
+    hess = read_json(ad / "hessian.json") or {}
+    act = dyn_last.get("act") or {}
+    def _dyn(k):           # model-structure fields live top-level or under "act"
+        return dyn_last.get(k, act.get(k))
+    # PROBLEM structure: is the error semantic (across-superclass) or fine-grained
+    # (within)? how uneven are the classes? -> what the task actually demands.
+    problem_structure = {
+        "within_superclass_error_frac": (errs.get("superclass") or {}).get("within_superclass_error_frac"),
+        "superclass_coverage": (errs.get("superclass") or {}).get("coverage"),
+        "per_class_acc_std": calib.get("per_class_acc_std"),
+        "worst_classes": calib.get("worst_classes"),
+        "topk": ((errs.get("per_checkpoint") or {}).get("state.pt") or {}).get("topk"),
+    }
+    # MODEL structure: representation vs head bottleneck, how much capacity / which
+    # inductive biases are actually USED, and sharpness of the minimum.
+    model_structure = {
+        "ncm_vs_head": errs.get("ncm"),              # NCM>>head: head is the bottleneck
+        "fisher_ratio": errs.get("fisher"),          # between/within class separability
+        "cka_ep20_vs_final": errs.get("cka_ep20_vs_final"),   # is representation still forming?
+        "lambda_max_sharpness": hess.get("lambda_max"),
+        "attn_entropy": _dyn("attn_entropy"), "branch_ratio": _dyn("branch_ratio"),
+        "dead_channels": _dyn("dead_channels"), "logit_std": _dyn("logit_std"),
+    }
     db = {
         "target": a.target,
         "val_acc_final": m.get("final_val_acc"),
@@ -1659,11 +1684,11 @@ def cmd_dashboard(argv):
         "train_val_gap": tail_gap(m),
         "dynamics_last_epoch": {k: dyn_last.get(k) for k in
             ("epoch", "lr", "val_loss", "train_clean_loss", "gap_pts", "val_ece") if k in dyn_last},
-        "calibration": read_json(ad / "calib.json"),
+        "problem_structure": {k: v for k, v in problem_structure.items() if v is not None},
+        "model_structure": {k: v for k, v in model_structure.items() if v is not None},
+        "calibration": calib or None,
         "grad_noise": read_json(ad / "gradnoise.json"),
-        "hessian": read_json(ad / "hessian.json"),
-        "errors": read_json(ad / "errors.json") and {
-            k: (read_json(ad / "errors.json") or {}).get(k) for k in ("ncm", "cka_ep20_vs_final")},
+        "hessian": hess or None,
         "curves": (read_json(ad / "curves.json") or {}).get("steps"),
         "frontier_peak": (read_json(ad / "frontier.json") or {}).get("peak"),
         "latest_significance": next((r for r in reversed(ledger_all())
@@ -1675,11 +1700,11 @@ def cmd_dashboard(argv):
     print(f"== dashboard [{a.target}] ==")
     print(f"val {db['val_acc_final']} (ewma {db['val_acc_ewma']}) | gap "
           f"{'n/a' if g is None else round(g, 2)} | last epoch {db['dynamics_last_epoch']}")
-    for key, label in (("calibration", "calib"), ("grad_noise", "grad"),
-                       ("hessian", "hessian")):
-        v = db[key]
-        print(f"  {label}: {json.dumps(v)[:160] if v else '(run `lab landscape`)'}")
-    print(f"  (full dashboard -> {ad / 'dashboard.json'}; update theory.md from it)")
+    print(f"  PROBLEM structure: {json.dumps(db['problem_structure'])[:200] or '(run lab errors/calib)'}")
+    print(f"  MODEL structure:   {json.dumps(db['model_structure'])[:200] or '(run lab errors/landscape)'}")
+    print(f"  grad noise: {json.dumps(db['grad_noise'])[:120] if db['grad_noise'] else '(run lab gradnoise)'}")
+    print(f"  -> explain the gap as a model<->problem mismatch in theory.md; "
+          f"the next experiment is a PREDICTION of it (full dashboard: {ad / 'dashboard.json'})")
 
 
 def cmd_trajectory(argv):
