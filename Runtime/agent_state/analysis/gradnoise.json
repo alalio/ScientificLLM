@@ -1,0 +1,9 @@
+{
+ "b_simple": 4896.1,
+ "grad_snr_cosine": 0.0537,
+ "g_big_norm": 5.76291,
+ "g_small_sq": 197.12536621,
+ "g_big_sq": 33.21115875,
+ "microbatches": 8,
+ "batch": 256
+}
