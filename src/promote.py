@@ -5,7 +5,7 @@
   apply(t, info)  archive old master, copy exp_N's code and best run into master, seal-forward, ledger
   cmd_promote(argv)  the `lab promote N` command
 """
-import shutil, sys, time
+import re, shutil, sys, time
 from pathlib import Path
 
 from utils import *
@@ -30,6 +30,22 @@ def completed_runs(d):
     return runs
 
 
+def seed_of_run(run):
+    """Seed index parsed from a run dir named full_s{N}; None if unparseable."""
+    m = re.search(r"_s(\d+)$", Path(run).name)
+    return int(m.group(1)) if m else None
+
+
+def latest_significance(t):
+    """Most recent `lab significance` ledger record for target t (exp_N or N)."""
+    keys = {str(t), f"exp_{t}", t if str(t).startswith("exp_") else f"exp_{t}"}
+    out = None
+    for r in ledger_all_rows():
+        if r.get("kind") == "significance" and str(r.get("target")) in keys:
+            out = r
+    return out
+
+
 def decide(t):
     """Return (ok, reason, info). info carries everything apply() needs."""
     d = code_dir_of(t)
@@ -39,27 +55,45 @@ def decide(t):
     if not runs:
         return False, f"exp_{t} has no completed confirm run of its current code", {}
     mm = read_json(MASTER / "run" / "metrics.json") or {}
-    mf = mm.get("final_val_acc")
-    if mf is None:
+    if mm.get("final_val_acc") is None:
         return False, "master has no final_val_acc (baseline missing?)", {}
-    # v2 point estimate: EWMA of the last epochs, not the single epoch-40 value
-    # (lower-variance estimate of the converged model). Fall back to final_val_acc.
-    m_est = tail_ewma(mm.get("curve_val_acc") or []) or mf
-    ests = [(tail_ewma(m.get("curve_val_acc") or []) or m["final_val_acc"]) for _, m in runs]
-    mean_final = sum(ests) / len(ests)
-    gain = mean_final - m_est
     thr = full_run_threshold()
-    if gain <= 0:
-        return False, f"mean EWMA val {mean_final:.2f} does not beat master {m_est:.2f}", {}
-    # v2 significance (training-noise level): the per-seed EWMA gains, as deltas vs
-    # master, must have an 80% CI that EXCLUDES 0. One seed cannot clear this.
-    seed_deltas = [e - m_est for e in ests]
-    _, ci_lo, ci_hi, significant = delta_ci(seed_deltas, thr)
+    sigma = noise_sigma(full=True)
+    # PAIRED, common-seed deltas: cand_s EWMA - master_s EWMA, matched by seed. The
+    # pairing cancels the shared seed variance, so the delta is far lower-variance
+    # than comparing two independent means.
+    pairs = []
+    for r, m in runs:
+        s = seed_of_run(r)
+        mr = read_json(master_run_for_seed(s) / "metrics.json") if s is not None else None
+        if not mr or not (mr.get("curve_val_acc") or mr.get("final_val_acc")):
+            continue
+        cand_est = tail_ewma(m.get("curve_val_acc") or []) or m["final_val_acc"]
+        m_est = tail_ewma(mr.get("curve_val_acc") or []) or mr["final_val_acc"]
+        pairs.append((s, round(cand_est - m_est, 3)))
+    if len(pairs) < 2:
+        return False, (f"need >=2 seeds paired against matched master runs "
+                       f"(have {len(pairs)}; master seeds present: "
+                       f"{[s for s in range(4) if (master_run_for_seed(s)/'metrics.json').exists()]}). "
+                       f"Run: confirm {t} --seeds 0,1"), {}
+    deltas = [d for _, d in pairs]
+    gain = sum(deltas) / len(deltas)
+    if min(deltas) <= 0:                 # require a consistent-sign win across seeds
+        return False, (f"paired gain not positive on every seed {pairs} — "
+                       f"the win does not replicate across training noise."), {}
+    # TRAINING-noise significance: paired deltas' 80% CI must exclude 0, using the
+    # reliable external sigma (6-seed noise estimate) rather than a 2-point std.
+    mean_d, ci_lo, ci_hi, significant = delta_ci(deltas, thr, sigma)
     if not significant:
-        return False, (f"gain {gain:+.2f} is not significant across seeds "
-                       f"(80% CI [{ci_lo}, {ci_hi}] includes 0; threshold {thr}). "
-                       f"Run: confirm {t} --seeds 1 ... (>=2 seeds, consistent sign). "
-                       f"For the eval-noise level, also `lab significance {t}` (McNemar)."), {}
+        return False, (f"paired gain {gain:+.2f} not significant (80% CI [{ci_lo}, {ci_hi}] "
+                       f"includes 0; sigma {sigma}). Add a seed: confirm {t} --seed 2."), {}
+    # EVAL-noise significance: a full-run per-sample McNemar must be on record.
+    sig = latest_significance(t)
+    if not (sig and sig.get("is_full") and sig.get("mcnemar_p") is not None
+            and sig["mcnemar_p"] < 0.05):
+        return False, (f"paired training-noise test passed ({gain:+.2f}, CI [{ci_lo}, {ci_hi}]), "
+                       f"but the per-sample eval test is missing or not significant. "
+                       f"Run: lab significance {t}  (need is_full and mcnemar_p < 0.05)."), {}
     mgap = tail_gap(mm)
     gaps = [g for _, m in runs if (g := tail_gap(m)) is not None]
     dgap = (sum(gaps) / len(gaps) - mgap) if (gaps and mgap is not None) else None

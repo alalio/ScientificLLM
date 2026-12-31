@@ -235,25 +235,71 @@ def tail_ewma(curve, span=5):
     return round(num / den, 3) if den else None
 
 
-def delta_ci(deltas, floor=None, z=1.28):
-    """80% confidence interval for the mean of per-seed paired deltas.
+# 80%-central (0.90 one-sided) quantiles. Normal for a KNOWN external sigma;
+# Student-t by degrees of freedom when sigma is estimated from the sample itself
+# (this is the fix for the old z=1.28-on-2-samples bug: at k=2, df=1 -> 3.078,
+# not 1.28, so a 2-seed CI is no longer ~2.4x too narrow).
+_Z80 = 1.2816
+_T80 = {1: 3.078, 2: 1.886, 3: 1.638, 4: 1.533, 5: 1.476,
+        6: 1.440, 7: 1.415, 8: 1.397, 9: 1.383, 10: 1.372}
 
-    With >=2 seeds, use the observed seed spread (sample std). With one seed,
-    fall back to the measured noise floor as a ~2-sigma proxy. Returns
-    (mean, lo, hi, excludes_zero)."""
+
+def _mult80(df=None):
+    return _Z80 if df is None else _T80.get(df, 1.30)
+
+
+def delta_ci(deltas, floor=None, sigma=None):
+    """80% CI for the mean paired delta. Builds whichever intervals the evidence
+    supports and is CONSERVATIVE: reports the widest, and calls the effect
+    significant only if EVERY interval excludes 0.
+
+    * k>=2 -> a sample-SD Student-t interval (k-1 dof) — captures the observed
+      seed disagreement, so sign-flipping seeds cannot be called significant;
+    * sigma given (reliable external SD, e.g. the 6-seed noise estimate) -> a
+      normal interval — adds power when the seeds are consistent;
+    * neither, one seed -> the noise floor as a ~2-sigma proxy.
+    Requiring both (when both exist) means an optimistic external sigma cannot
+    rescue a high-variance candidate. Returns (mean, lo, hi, excludes_zero)."""
     if not deltas:
         return (None, None, None, False)
     k = len(deltas)
     mean = sum(deltas) / k
+    intervals = []
     if k >= 2:
         var = sum((d - mean) ** 2 for d in deltas) / (k - 1)
         se = (var / k) ** 0.5
-    elif floor:
-        se = (floor / 2.0) / (k ** 0.5)     # floor ~ 2 sigma for one seed
-    else:
-        return (round(mean, 2), None, None, False)
-    lo, hi = mean - z * se, mean + z * se
-    return (round(mean, 2), round(lo, 2), round(hi, 2), lo > 0 or hi < 0)
+        m = _mult80(k - 1)
+        intervals.append((mean - m * se, mean + m * se))
+    if sigma is not None:
+        se = sigma / k ** 0.5
+        intervals.append((mean - _Z80 * se, mean + _Z80 * se))
+    if not intervals:
+        if not floor:
+            return (round(mean, 2), None, None, False)
+        se = (floor / 2.0) / k ** 0.5
+        intervals.append((mean - _Z80 * se, mean + _Z80 * se))
+    lo = min(i[0] for i in intervals)          # widest interval
+    hi = max(i[1] for i in intervals)
+    excl = all((l > 0 or h < 0) for l, h in intervals)   # all must exclude 0
+    return (round(mean, 2), round(lo, 2), round(hi, 2), excl)
+
+
+def noise_sigma(full=True):
+    """Reliable external SD of a paired per-seed delta, from noise.json. Prefer the
+    full-run seed spread for a full-run election; else the branch paired rms. None
+    if unmeasured."""
+    n = read_json(NOISE_FILE) or {}
+    if full and n.get("full_run_seed_delta") is not None:
+        return float(n["full_run_seed_delta"])
+    if n.get("paired_rms") is not None:
+        return float(n["paired_rms"])
+    return None
+
+
+def master_run_for_seed(s):
+    """master full-run metrics dir for seed s: master/run is seed 0; seed k>0 uses
+    the cached noise/full_s{k} baseline (see bootstrap.ensure_noise)."""
+    return (MASTER / "run") if int(s) == 0 else (ROOT / "noise" / f"full_s{int(s)}")
 
 
 # ============================== hashing ==============================

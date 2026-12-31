@@ -390,6 +390,20 @@ def grey_zone(rec, thr):
     return 0 < d < thr
 
 
+def paired_delta(t, s):
+    """EWMA(candidate seed s) - EWMA(matched master seed s), or None if unpairable.
+    The paired quantity the election is built on (cancels shared seed variance)."""
+    cand = read_json(code_dir_of(t) / "runs" / f"full_s{s}" / "metrics.json")
+    mr = read_json(master_run_for_seed(s) / "metrics.json")
+    if not cand or not mr:
+        return None
+    ce = tail_ewma(cand.get("curve_val_acc") or []) or cand.get("final_val_acc")
+    me = tail_ewma(mr.get("curve_val_acc") or []) or mr.get("final_val_acc")
+    if ce is None or me is None:
+        return None
+    return round(ce - me, 3)
+
+
 def confirm_run(t, s, a, master_m):
     mf, mgap = master_m.get("final_val_acc"), tail_gap(master_m)
     j = Job(f"exp_{t} seed {s}", code_dir_of(t), code_dir_of(t) / "runs" / f"full_s{s}",
@@ -461,12 +475,44 @@ def cmd_confirm(argv):
     print(f"PRECHECK OK. {len(seeds)} seed(s) on GPUs {TRAIN_GPUS}; "
       f"early kill if {KILL_PATIENCE} epochs below master by > {KILL_MARGIN}…",
       flush=True)
-    for t in targets:
-        for s in seeds:
+    if auto:
+        # Sequential, paired early-stop (SPRT-like): run seed 0; add seeds only while
+        # the paired known-sigma decision is still undecided. Spends compute only when
+        # the outcome is uncertain. Cap at 3 seeds.
+        t = targets[0]
+        sigma, thr = noise_sigma(full=True), full_run_threshold()
+        deltas = []
+        for s in (0, 1, 2):
             rec = confirm_run(t, s, a, master_m)
-            if auto and s == seeds[0] and not grey_zone(rec, full_run_threshold()):
-                print(f"seed 0 decides it; no second seed.")
+            if rec["status"] != "done":
+                print("  run did not finish; stopping sequential election.")
                 break
+            d = paired_delta(t, s)
+            if d is None:
+                print(f"  no matched master seed {s} to pair against; stopping "
+                      f"(master seeds present: "
+                      f"{[k for k in range(4) if (master_run_for_seed(k)/'metrics.json').exists()]}).")
+                break
+            deltas.append(d)
+            if s == 0 and d <= 0:
+                print(f"  seed 0 paired Δ {d:+.2f} ≤ 0 — a loser; no more seeds.")
+                break
+            if len(deltas) >= 2:
+                _, lo, hi, sig = delta_ci(deltas, thr, sigma)
+                if sig and min(deltas) > 0:
+                    print(f"  decisive WIN after {len(deltas)} seeds "
+                          f"(paired {deltas}, 80% CI [{lo}, {hi}] excludes 0).")
+                    break
+                if hi is not None and hi <= 0:
+                    print(f"  decisive non-win after {len(deltas)} seeds "
+                          f"(CI [{lo}, {hi}]).")
+                    break
+                print(f"  borderline after {len(deltas)} seeds "
+                      f"(CI [{lo}, {hi}]); running another seed.")
+    else:
+        for t in targets:
+            for s in seeds:
+                confirm_run(t, s, a, master_m)
     print(promote.promotion_rule())
 
 
