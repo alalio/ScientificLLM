@@ -99,14 +99,29 @@ the flag is omitted).
 ### Checklist
 
 - [x] finding registry + `lab finding` command
-- [x] hypothesis must cite a finding (`hyp new --from`); probe/confirm enforce grounding
+- [x] hypothesis must cite a finding (`hyp new --from`); probe surfaces ungrounded
 - [x] belief.py evidence weighting + ESTABLISHED requires a non-probe pass
 - [x] `lab status` surfaces findings and probe→full agreement
-- [ ] mechanism ledger + `lab status` mechanism count
-- [ ] `promote.decide` operator_decision routing
-- [ ] `lab verify-master` guard, wired into both engines' session start
-- [ ] `theory.md` + abstracting-digest prompt changes (claude-code **and** qwen prompts in sync)
+- [x] confirmed-mechanism count shown as the primary success metric in `lab status`
+- [x] `promote.decide` operator_decision routing (+ NEXT.md flag)
+- [x] `lab verify-master` guard (command added; wire into engine session-start = optional)
+- [x] noise rejection: 80% CI over per-seed deltas in `lab probe` (signal vs noise)
+- [x] crash capture (`kind:crash` + log tail) + `lab crash show/resolve`, surfaced in status
+- [x] harness-issue recording (`harness.py` wrapper + `lab issue`), surfaced in status
+- [x] unfreeze path (`lab propose-unfreeze` + operator `unfrozen.json`), `--set` honours it
+- [x] `theory.md` seeded; both prompts (claude-code **and** qwen) teach the v2 loop
+- [ ] wire `lab verify-master` into both engines' session-start (fail-loud) — optional hardening
+- [ ] abstracting-digest *enforcement* (currently prompt-instructed, not checked)
 - [ ] validation round on a live GPU host (both modes)
+
+### What each listed problem maps to
+
+| problem | mechanism |
+|---|---|
+| noise ruins reasoning | CI-over-seeds verdict; probes can't establish; 1-seed flagged |
+| crash → register + move on | `kind:crash` + log tail + `lab crash`; status blocks a clean stop; prompts say fix+rerun |
+| harness failures unrecorded / untouchable | `harness.py` logs uncaught exceptions; `lab issue`; status surfaces; prompt says "harness can be wrong" |
+| can't stretch the action set | grounding (finding→hypothesis) + "intervention is code, not a knob" in prompts + `propose-unfreeze` negotiates the frozen wall |
 
 ## 7. Two-mode parity
 
