@@ -393,8 +393,14 @@ def episode(kind, deadline, feedback, **ctx):
         f"tools {st.tools} | reasoning {st.reason // 1000}k | trims {st.trims} | "
         f"last: {st.final[:150]!r}")
     log("feedback:\n" + fb)
+    kloss = None
+    try:
+        import knowledge
+        kloss = knowledge.log_loss(knowledge.load(), EP_N[0])
+    except Exception as exc:
+        log(f"knowledge loss update failed: {exc}")
     trajectory_round("end", rnd=EP_N[0], kind=kind, turns=st.turns, tools=st.tools,
-                     hours_left=round(left / 3600, 2))
+                     knowledge_loss=kloss, hours_left=round(left / 3600, 2))
     return fb
 
 

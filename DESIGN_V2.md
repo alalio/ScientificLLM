@@ -202,6 +202,33 @@ Still open (bigger, needs a decision): fully inverting the gate so a val gain on
 *corroborates* a pre-registered structural prediction (prompt framing gets ~80% of it
 now). README command list still pending. Needs a live round.
 
+### Context = weights: canonical K + update rule + policy + loss (increment 9/n)
+
+Makes "learn by updating the context, not the weights" real and harness-enforced
+(plan `crispy-growing-finch`, revised).
+
+- **K = `agent_state/knowledge.json`** (new `src/knowledge.py`, standalone, modelled on
+  belief.py): the canonical state — model_biases | problem_structure | mechanisms (each
+  tied to a belief, status derived from it) | ruled_out (monotone) | open_questions |
+  loss_history. Integrates ON TOP of beliefs.json/findings.json by id (no duplication).
+- **Update rule (enforced)** — `lab know bias|problem|mechanism|ruleout|ask|resolve`
+  validate against beliefs/findings, ruled_out is append-only, and every op re-renders
+  theory.md. theory.md/facts.md/digest are now VIEWS of K, never the source — so a reset
+  reloads K verbatim (lossless persistence; no recompression of the "weights").
+- **Policy** — `lab next` = `rank_next(K)`: the most-informative open question (ruled-out
+  excluded, ordered by info value). The agent derives the next step from K, not a free knob.
+- **Loss** — `lab loss` / logged every round into loss_history + trajectory: unexplained =
+  1 − Σ explains_error_frac over ESTABLISHED mechanisms. The learning curve. Convergence =
+  loss stalled + churn 0 for N rounds -> claude-code auto-stops (`kind:converged`); qwen logs it.
+- Both prompts: Orient = load K (`lab know show`/`lab next`/`lab loss`); UPDATE = `lab know`
+  ops (K is your weights, you learn by updating it); the next step is the top of `lab next`.
+
+Verified in isolation (no GPU): pure logic (loss 1.0->0.4 on ESTABLISHED, monotone ruleout,
+rank_next excludes ruled-out + orders by info, mechanism status derived, render round-trips)
+AND a full disk round-trip (load/update/save/render/log_loss: loss 1.0->0.5 as a belief is
+established, loss_history persists, churn 0 at convergence). Both prompts render with the
+K-loop. Needs a live round to confirm K converges over 12h and survives resets.
+
 ### What each listed problem maps to
 
 | problem | mechanism |

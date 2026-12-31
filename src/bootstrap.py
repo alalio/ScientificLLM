@@ -7,7 +7,7 @@ from utils import (
     W, REPO, SRC, MASTER, MASTER_SRC, ROOT, STATE, RUNTIME,
     LEDGER, HYP, NOISE_FILE, FACTS, NEXT, CODE_MAP, HARNESS_STAMP,
     SEALED, SLOTS, GPU_BUSY, EDITABLE, EPOCHS, TRAIN_GPUS, MEMORY_DIGEST,
-    THEORY, FINDINGS,
+    THEORY, FINDINGS, KNOWLEDGE,
     ledger, read_json, gen_code_map, restore_owned, harness_hash, seal_existing,
     noise_floor, training_active,
 )
@@ -100,30 +100,17 @@ def init_memory():
             "(placeholder; the first fresh conversation rewrites it: read the\n"
             "whole memory.md, compress it here, then read the other relevant\n"
             "data before starting work)\n")
-    # v2: the causal model of the bottleneck — carried across resets, revised each
-    # round. This is the object the episodic memory.md never held.
-    if not THEORY.exists():
-        THEORY.write_text(
-            "# theory.md — structural model of the bottleneck (rewrite each round)\n"
-            "# You are a SCIENTIST explaining WHY this model fails on this problem, not a\n"
-            "# search over knobs. The bottleneck is a MISMATCH between the model's\n"
-            "# inductive biases and the problem's structure. Name both, then test the mismatch.\n\n"
-            "## Model inductive biases / assumptions (what the architecture, loss, aug bake in)\n"
-            "# e.g. global attention vs 32x32 locality; linear head; stochastic-depth prior;\n"
-            "# BN momentum; what capacity is actually USED (attn_entropy, branch_ratio, dead_channels).\n"
-            "(unknown yet — read `lab dashboard`, register findings)\n\n"
-            "## Problem inductive biases / structure (what CIFAR-100 actually demands)\n"
-            "# e.g. 20 superclasses, fine-grained WITHIN-superclass visual confusion, 32x32 low-res,\n"
-            "# 300 train img/class; is the error semantic (across-superclass) or fine-grained (within)?\n"
-            "(unknown yet — `lab errors` superclass split, per-class, NCM vs head)\n\n"
-            "## The mismatch (the current mechanism, with the finding ids it rests on)\n"
-            "# a structural claim: 'the model assumes A, the task needs B, so the gap is C'.\n\n"
-            "## Ruled out (structural claim -> the result that killed it)\n\n"
-            "## Next experiment = a PREDICTION of the mismatch\n"
-            "# 'IF the mismatch is X, THEN intervention Y should change metric Z in direction D;\n"
-            "#  if it does not, X is wrong.' Not 'try knob and see val.'\n")
     if not FINDINGS.exists():
         FINDINGS.write_text("[]\n")
+    # v2: K (knowledge.json) is the canonical knowledge state — the harness's
+    # "weights". theory.md is a RENDERED VIEW of it, so a reset reloads K verbatim
+    # and regenerates the view (no lossy recompression). Seed K if absent; otherwise
+    # just (re)render the view so it is never stale.
+    import knowledge
+    if not KNOWLEDGE.exists():
+        knowledge.save(knowledge.empty())      # writes knowledge.json AND renders theory.md
+    else:
+        knowledge.save(knowledge.load())       # re-render theory.md from K
 
 
 def ensure_lab_wrapper():

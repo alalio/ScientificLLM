@@ -150,6 +150,7 @@ def session_loop(deadline, settings):
     stale = rnd = window = 0
     noexp = 0
     cut_rounds = 0
+    kprev, kstable = None, 0        # knowledge-convergence tracking
     last_exp = exp_mark()
     sid = load_sid()
     if sid:
@@ -213,15 +214,36 @@ def session_loop(deadline, settings):
         last_exp = exp_now
         print(f"claude exited rc={res.rc} subtype={res.subtype or '-'} turns={res.turns} "
               f"changed={changed} stale={stale} noexp={noexp}", flush=True)
+        kloss = None
+        try:
+            import knowledge
+            kloss = knowledge.log_loss(knowledge.load(), rnd)   # append to the learning curve
+            print(f"  knowledge: unexplained {kloss['unexplained']} | established "
+                  f"{kloss['n_established']}/{kloss['n_mechanisms']} | churn {kloss['churn']}", flush=True)
+        except Exception as exc:
+            print(f"  knowledge loss update failed: {exc}", flush=True)
         trajectory_round("end", rnd=rnd, turns=res.turns, rc=res.rc,
-                         changed=changed, stale=stale, noexp=noexp,
+                         changed=changed, stale=stale, noexp=noexp, knowledge_loss=kloss,
                          ctx=res.last_ctx, exp_count=exp_now, cut=cut, pushed=changed)
+        # Convergence: once there is a mechanism and the loss has stalled with no
+        # structural change (churn 0) for NO_EXP_STOP_ROUNDS rounds, learning is done.
+        if kloss and kloss.get("n_mechanisms", 0) >= 1:
+            if kloss["churn"] == 0 and kprev is not None and kloss["unexplained"] >= kprev - 1e-9:
+                kstable += 1
+            else:
+                kstable = 0
+            kprev = kloss["unexplained"]
         last_res = res
         if changed:
             push_safe(reason=f"round_{rnd}")
         if cut_rounds >= MAX_CUT_ROUNDS:
             print(f"  stopping: {cut_rounds} consecutive rounds cut by the context window",
                   flush=True)
+            break
+        if kstable >= NO_EXP_STOP_ROUNDS and not training_active():
+            print(f"  stopping: knowledge converged — loss stalled at "
+                  f"{kprev} with no structural change for {kstable} rounds", flush=True)
+            ledger({"kind": "converged", "round": rnd, "unexplained": kprev, "stable": kstable})
             break
         if noexp >= NO_EXP_STOP_ROUNDS:
             print(f"  stopping: {noexp} consecutive rounds with no new experiment "

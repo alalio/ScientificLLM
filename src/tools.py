@@ -729,10 +729,20 @@ def cmd_status(argv):
         print(f"pending unfreeze requests: {sorted({r.get('knob') for r in pend})} (operator decision)")
     if appr:
         print(f"operator-UNFROZEN knobs (usable in --set): {sorted(appr)}")
-    if THEORY.exists():
-        first = next((l for l in THEORY.read_text().splitlines() if l.strip()
-                      and not l.startswith("#")), "")
-        print(f"theory.md: {first[:120]}" if first else "theory.md: (empty — write the current model)")
+    # v2 — the knowledge state K (the "weights"): loss = unexplained error structure,
+    # the learning curve. Derive the next step with `lab next`, update with `lab know`.
+    try:
+        import knowledge as _K
+        _k = _K.load()
+        _lo = _K.loss(_k, bs)
+        _top = _K.rank_next(_k)
+        print(f"knowledge K: loss(unexplained) {_lo['unexplained']} | mechanisms "
+              f"{_lo['n_established']}/{_lo['n_mechanisms']} established | open {_lo['n_open']} "
+              f"| churn {_lo['churn']}  (lab next / lab know / lab loss)")
+        if _top:
+            print(f"  next (most informative): [{_top[0]['id']}] {_top[0]['question'][:90]}")
+    except Exception:
+        pass
     # FIX 3 — surface unprobed exps before the agent creates another one.
     unprobed = unprobed_exps()
     if unprobed:
@@ -1707,6 +1717,108 @@ def cmd_dashboard(argv):
           f"the next experiment is a PREDICTION of it (full dashboard: {ad / 'dashboard.json'})")
 
 
+def cmd_know(argv):
+    """Update the canonical knowledge state K (the harness's 'weights'). Each op
+    validates against beliefs/findings and re-renders theory.md. K is the thing that
+    learns; you update it every round and derive the next step from it (`lab next`)."""
+    import knowledge as K
+    usage = ('usage: know show | bias "..." --from F# | problem "..." --from F# | '
+             'mechanism "..." --belief B# --from F#[,F#] --explains 0.3 | '
+             'ruleout "..." --by <id> | ask "..." --metric M --info 0.8 | resolve Q#')
+    if not argv:
+        sys.exit(usage)
+    sub, rest = argv[0], argv[1:]
+    k = K.load()
+    finds = {f["id"] for f in (read_json(FINDINGS) or [])}
+    bels = {b["id"] for b in (read_json(BELIEFS) or [])}
+
+    def _from(args):
+        if "--from" in args:
+            i = args.index("--from")
+            return [x.strip() for x in args[i + 1].split(",") if x.strip()], args[:i] + args[i + 2:]
+        return [], args
+
+    try:
+        if sub == "show":
+            print(K.render_theory(k, read_json(BELIEFS) or []))
+            return
+        if sub in ("bias", "problem"):
+            fids, rest = _from(rest)
+            kind = "model_biases" if sub == "bias" else "problem_structure"
+            it = K.add_structural(k, kind, " ".join(rest), fids, finds)
+            print(f"{it['id']} added")
+        elif sub == "mechanism":
+            ap = argparse.ArgumentParser(prog="know mechanism")
+            ap.add_argument("claim", nargs="+")
+            ap.add_argument("--belief", required=True)
+            ap.add_argument("--from", dest="frm", default="")
+            ap.add_argument("--explains", type=float, required=True)
+            a = ap.parse_args(rest)
+            fids = [x.strip() for x in a.frm.split(",") if x.strip()]
+            it = K.add_mechanism(k, " ".join(a.claim), a.belief, fids, a.explains, bels, finds)
+            print(f"{it['id']} added (belief {a.belief}, explains {a.explains})")
+        elif sub == "ruleout":
+            ap = argparse.ArgumentParser(prog="know ruleout")
+            ap.add_argument("claim", nargs="+")
+            ap.add_argument("--by", required=True, help="the result/belief id that killed it")
+            a = ap.parse_args(rest)
+            it = K.rule_out(k, " ".join(a.claim), a.by)
+            print("ruled out" if it else "already ruled out (monotone; no-op)")
+        elif sub == "ask":
+            ap = argparse.ArgumentParser(prog="know ask")
+            ap.add_argument("question", nargs="+")
+            ap.add_argument("--metric", default="")
+            ap.add_argument("--info", type=float, default=0.5)
+            a = ap.parse_args(rest)
+            it = K.ask(k, " ".join(a.question), a.metric, a.info)
+            print(f"{it['id']} registered (info {a.info})")
+        elif sub == "resolve":
+            K.resolve(k, rest[0] if rest else "")
+            print("resolved")
+        else:
+            sys.exit(usage)
+    except (ValueError, IndexError) as e:
+        sys.exit(f"knowledge update refused: {e}")
+    K.save(k)
+
+
+def cmd_next(argv):
+    """policy(K): the most-informative next action derived from the knowledge state.
+    Derive the next step from what is known — do not free-sample a knob."""
+    import knowledge as K
+    k = K.load()
+    ranked = K.rank_next(k)
+    lo = K.loss(k, read_json(BELIEFS) or [])
+    print(f"knowledge loss: unexplained {lo['unexplained']} | established {lo['n_established']} "
+          f"| open {lo['n_open']} | churn {lo['churn']}")
+    if not ranked:
+        if not (read_json(FINDINGS) or []):
+            print("no open questions and no findings yet -> MEASURE first (`lab dashboard`, "
+                  "`lab errors`), register findings, then `lab know ask`.")
+        else:
+            print("no open questions -> register the ignorance frontier with `lab know ask`.")
+        return
+    print("most-informative next tests (derived from K; ruled-out excluded):")
+    for q in ranked[:5]:
+        print(f"  [{q['id']}] info {q.get('info_value')}  {q['question']}  (metric {q.get('metric')})")
+    print("Pick the top one, or justify in theory.md why a lower-ranked test is better now.")
+
+
+def cmd_loss(argv):
+    """The learning curve: knowledge loss over rounds (should fall and flatten)."""
+    import knowledge as K
+    k = K.load()
+    cur = K.loss(k, read_json(BELIEFS) or [])
+    print(f"current: unexplained {cur['unexplained']} | established {cur['n_established']}"
+          f"/{cur['n_mechanisms']} mechanisms | open {cur['n_open']} | churn {cur['churn']}")
+    hist = k.get("loss_history", [])
+    if hist:
+        print("history (round: unexplained, established, churn):")
+        for e in hist[-12:]:
+            print(f"  r{e.get('round')}: {e.get('unexplained')}  est={e.get('n_established')}  "
+                  f"churn={e.get('churn')}")
+
+
 def cmd_trajectory(argv):
     """Render the 12h arc from trajectory.jsonl + ledger.jsonl into trajectory.md:
     per round — reset reasons, the experiment events that happened, the causal model
@@ -1801,4 +1913,7 @@ COMMANDS = {
     "landscape": cmd_landscape,
     "dashboard": cmd_dashboard,
     "trajectory": cmd_trajectory,
+    "know": cmd_know,
+    "next": cmd_next,
+    "loss": cmd_loss,
 }

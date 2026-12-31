@@ -44,6 +44,8 @@ FINDINGS = STATE / "findings.json"        # v2: measured observations; the only 
                                           # parent of a hypothesis (diagnosis->intervention)
 UNFROZEN = STATE / "unfrozen.json"        # v2: knobs the operator has approved for change
                                           # (an answered `lab propose-unfreeze` request)
+KNOWLEDGE = STATE / "knowledge.json"      # v2: the canonical knowledge state K (the "weights");
+                                          # theory.md is a rendered view of it (src/knowledge.py)
 HARNESS_ISSUES = STATE / "harness_issues.jsonl"  # v2: harness crashes/bugs, so they get fixed
 TRAJECTORY = STATE / "trajectory.jsonl"   # v2: the full 12h arc — one file to reconstruct the run
 FACTS = ROOT / "facts.md"
