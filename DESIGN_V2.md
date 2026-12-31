@@ -114,6 +114,30 @@ the flag is omitted).
 - [ ] abstracting-digest *enforcement* (currently prompt-instructed, not checked)
 - [ ] validation round on a live GPU host (both modes)
 
+### Significance redesign (increment 4/n)
+
+The decision rule for "does the candidate beat master" is now two levels, each
+tool on the axis it actually measures:
+
+- **Eval/sampling noise** — `lab significance N` (new `src/analysis/significance.py`,
+  CPU, modelled on errors.py): **McNemar** on per-sample val correctness (discordant
+  pairs b,c — cancels the images both agree on) + a **paired val-set bootstrap** 80%
+  CI on Δacc. One model each, no retraining, unbiased. A sub-EPOCHS run is reported
+  as a HINT and cannot establish a belief. `mcnemar_p` is belief-testable.
+- **Training/seed noise** — `promote.decide` now uses an **EWMA of the last epochs**
+  as the per-run point estimate (not the single epoch-40 value) and requires the
+  per-seed gain's **80% CI over seeds to exclude 0** (>=2 seeds, consistent sign).
+- **Not conflated with the gap rule.** McNemar/CI answer "is it real?"; the gap rule
+  (unchanged) answers "generalisation or memorisation?". MC-Dropout was rejected: it
+  samples within one trained solution (and dropout is 0.0 here), so it cannot see
+  seed-basin variance — the noise that actually caused the probe→full inversions.
+- Both prompts teach the two-level rule; the per-epoch curve is never treated as
+  independent samples (pseudo-replication).
+
+Validated in isolation (no GPU/numpy here): McNemar b=70/c=170 → p=1.6e-10,
+b=60/c=70 → p=0.43 (not significant); EWMA weights recent epochs. Needs a live
+round to confirm val-index alignment and the CPU eval cost.
+
 ### What each listed problem maps to
 
 | problem | mechanism |

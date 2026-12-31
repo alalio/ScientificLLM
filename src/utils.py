@@ -217,6 +217,24 @@ def log_tail_text(out, n=40):
     return ""
 
 
+def tail_ewma(curve, span=5):
+    """Lower-variance point estimate of the converged value: an exponentially
+    weighted mean over the last `span` epochs (recent epochs weighted more).
+    Denoises the single-epoch jitter of one run WITHOUT pretending epochs are
+    independent samples — it is an estimator, never used as a significance test."""
+    if not curve:
+        return None
+    tail = curve[-span:]
+    alpha = 2.0 / (len(tail) + 1)
+    w = 1.0
+    num = den = 0.0
+    for v in reversed(tail):            # most recent gets weight 1, older decay
+        num += w * v
+        den += w
+        w *= (1 - alpha)
+    return round(num / den, 3) if den else None
+
+
 def delta_ci(deltas, floor=None, z=1.28):
     """80% confidence interval for the mean of per-seed paired deltas.
 

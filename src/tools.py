@@ -1476,6 +1476,59 @@ def cmd_unfreeze(argv):
     print(f"unfreeze request for {a.knob} logged (operator decision). Recorded in NEXT.md.")
 
 
+def _resolve_run(spec):
+    """A target -> its run dir: master | exp_N | N | an explicit run path."""
+    spec = spec.strip()
+    if spec == "master":
+        return MASTER / "run"
+    n = spec[4:] if spec.startswith("exp_") else spec
+    if re.fullmatch(r"\d+", n):
+        d = code_dir_of(n)
+        runs = sorted((d / "runs").glob("full_s*"), key=lambda p: p.stat().st_mtime, reverse=True)
+        if not runs:
+            sys.exit(f"exp_{n} has no full run; pass a run dir instead")
+        return runs[0]
+    p = Path(spec)
+    return p if p.is_absolute() else ROOT / spec
+
+
+def cmd_significance(argv):
+    """Per-sample significance of a target vs a baseline (McNemar + val bootstrap).
+
+    The eval-noise level of the decision rule: it says whether two FIXED models
+    differ on the val set, unbiased, with no retraining. It does NOT cover seed
+    noise — the caller still needs >=2 seeds. A sub-EPOCHS run is a hint only."""
+    ap = argparse.ArgumentParser(prog="significance")
+    ap.add_argument("target", help="exp_N or a run dir (the candidate)")
+    ap.add_argument("--against", default="master", help="baseline (default master)")
+    ap.add_argument("--images", type=int, default=10000)
+    ap.add_argument("--boot", type=int, default=2000)
+    ap.add_argument("--out", default=None)
+    a = ap.parse_args(argv)
+    ra, rb = _resolve_run(a.against), _resolve_run(a.target)
+    for r in (ra, rb):
+        if not (r / "state.pt").exists():
+            sys.exit(f"{r}/state.pt missing (need a final checkpoint for both runs)")
+    script = _analysis_script("significance")
+    out = Path(a.out) if a.out else STATE / "analysis" / \
+        (re.sub(r"[^\w.-]", "_", f"sig_{a.target}_vs_{a.against}") + ".json")
+    print(f"lab significance: {rb} vs {ra} ({a.images} val images, CPU) -> {out}", flush=True)
+    p = subprocess.run([sys.executable, str(script), "--run-a", str(ra), "--run-b", str(rb),
+                        "--code", str(MASTER), "--images", str(a.images), "--boot", str(a.boot),
+                        "--epochs", str(EPOCHS), "--out", str(out)],
+                       cwd=str(MASTER), env=_cpu_env(), timeout=7200)
+    if p.returncode != 0:
+        sys.exit("significance analysis failed (see output above)")
+    r = read_json(out) or {}
+    ledger({"kind": "significance", "run_a": str(ra), "run_b": str(rb),
+            "target": a.target, "delta_acc": r.get("delta_acc"),
+            "mcnemar_b": r.get("mcnemar_b"), "mcnemar_c": r.get("mcnemar_c"),
+            "mcnemar_p": r.get("mcnemar_p"), "boot_ci80": [r.get("boot_ci80_lo"),
+            r.get("boot_ci80_hi")], "is_full": r.get("is_full"), "out": str(out)})
+    print(f"(saved to {out}; test a belief on it e.g. metric mcnemar_p op < threshold 0.05 — "
+          f"`python3 belief.py test B# SEED {out}`)")
+
+
 # ============================== COMMANDS ==============================
 COMMANDS = {
     "status": cmd_status,
@@ -1502,4 +1555,5 @@ COMMANDS = {
     "errors": cmd_errors,
     "curve": cmd_curve,
     "frontier": cmd_frontier,
+    "significance": cmd_significance,
 }

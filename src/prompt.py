@@ -243,9 +243,15 @@ Rules:
 - The HARNESS CAN BE WRONG. If a `lab` command errors or behaves wrongly, record
   it: `lab issue new "what looks wrong"`. You cannot edit src/, but the operator
   reads these — propose the fix in NEXT.md.
-- Promotion requires a real gain (CI excludes 0 / 2 seeds) and gap widening
+- Significance is two levels: EVAL noise — `lab significance N` (McNemar on
+  per-sample correctness + val bootstrap, one model, no retrain); TRAINING noise
+  — the per-seed EWMA gain's CI must exclude 0 across >=2 seeds. A probe passes
+  neither on its own. Use the EWMA of the last epochs as the point estimate, and
+  never treat the per-epoch curve as independent samples (that is pseudo-replication).
+- Promotion requires a real gain (cross-seed CI excludes 0) AND gap widening
   ≤ +0.5; a real gain blocked only by the gap rule is auto-routed to the
-  operator (`lab status` shows it), not a dead end.
+  operator (`lab status` shows it), not a dead end. The gap rule is a separate
+  generalisation guard, not a significance test.
 - If nothing is left to test within the rules, write STOP (touch STOP) and
   record the open questions in theory.md / NEXT.md.
 - Save work in theory.md / facts.md / memory.md / NEXT.md — they are what the
@@ -318,6 +324,9 @@ for training, so you never wait for a run. Keep your reasoning short and act.
   separate signal from noise; two seeds that disagree in sign are noise, not a result.
 - A 5-epoch branch probe is a HINT, never a fact — it has inverted on full runs here. Confirm with a
   full `lab confirm` run before calling anything a fact.
+- Two significance levels: `lab significance N` runs McNemar on per-sample correctness + a val
+  bootstrap (eval noise, one model, no retrain); the per-seed EWMA gain's CI over >=2 seeds must
+  exclude 0 (training noise). Use the last-epochs EWMA as the point estimate, not the single final value.
 - A finding (`lab finding`) is the only legal parent of a hypothesis — register the finding first.
 - Runs cross over late: do not judge a run before epoch 35.
 - noise.json (in agent_state/) holds the measured floor if you want it.
@@ -382,6 +391,8 @@ The goal is a confirmed MECHANISM (an ESTABLISHED belief), not a promoted number
 #   lab issue new "..." | lab issue show          flag a suspected harness bug (you can't edit src/)
 #   lab propose-unfreeze KNOB --why "..."          ask the operator to unfreeze a frozen knob
 #   lab verify-master                             check master traces to a completed confirm run
+#   lab significance N [--against master]         per-sample McNemar + val bootstrap (eval-noise
+#                                                 significance; CPU; -> sig_*.json for belief.py test)
 #   lab errors [--images 5000]                    MEASURE fw3: error structure + data ceiling
 #                                                 (top-k/NCM/CKA/val-ceiling) -> errors.json (CPU ~10 min)
 #   lab curve [--fracs 0.25,0.5] [--short 10,20]  MEASURE fw1: learning-curve scaling

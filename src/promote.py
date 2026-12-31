@@ -12,8 +12,10 @@ from utils import *
 
 
 def promotion_rule():
-    return (f"Promotion needs a mean Δ > 0, Δ > {full_run_threshold()} unless two seeds both beat master, "
-            f"and a mean Δgap <= +{GAP_TOL}.")
+    return (f"Promotion needs a mean EWMA Δval > 0 whose 80% CI over seeds EXCLUDES 0 "
+            f"(>=2 seeds, consistent sign; floor {full_run_threshold()}), and a mean Δgap "
+            f"<= +{GAP_TOL}. For the eval-noise level run `lab significance N` (McNemar). "
+            f"A real gain blocked only by the gap rule is routed to the operator.")
 
 
 def completed_runs(d):
@@ -40,15 +42,24 @@ def decide(t):
     mf = mm.get("final_val_acc")
     if mf is None:
         return False, "master has no final_val_acc (baseline missing?)", {}
-    finals = [m["final_val_acc"] for _, m in runs]
-    mean_final = sum(finals) / len(finals)
-    gain = mean_final - mf
+    # v2 point estimate: EWMA of the last epochs, not the single epoch-40 value
+    # (lower-variance estimate of the converged model). Fall back to final_val_acc.
+    m_est = tail_ewma(mm.get("curve_val_acc") or []) or mf
+    ests = [(tail_ewma(m.get("curve_val_acc") or []) or m["final_val_acc"]) for _, m in runs]
+    mean_final = sum(ests) / len(ests)
+    gain = mean_final - m_est
     thr = full_run_threshold()
     if gain <= 0:
-        return False, f"mean final_val_acc {mean_final:.2f} does not beat master {mf}", {}
-    if gain < thr and (len(runs) < 2 or min(finals) <= mf):
-        return False, (f"gain {gain:+.2f} is within noise ({thr}). Run: confirm {t} --seeds 1 ... "
-                       f"and promote if both seeds beat master."), {}
+        return False, f"mean EWMA val {mean_final:.2f} does not beat master {m_est:.2f}", {}
+    # v2 significance (training-noise level): the per-seed EWMA gains, as deltas vs
+    # master, must have an 80% CI that EXCLUDES 0. One seed cannot clear this.
+    seed_deltas = [e - m_est for e in ests]
+    _, ci_lo, ci_hi, significant = delta_ci(seed_deltas, thr)
+    if not significant:
+        return False, (f"gain {gain:+.2f} is not significant across seeds "
+                       f"(80% CI [{ci_lo}, {ci_hi}] includes 0; threshold {thr}). "
+                       f"Run: confirm {t} --seeds 1 ... (>=2 seeds, consistent sign). "
+                       f"For the eval-noise level, also `lab significance {t}` (McNemar)."), {}
     mgap = tail_gap(mm)
     gaps = [g for _, m in runs if (g := tail_gap(m)) is not None]
     dgap = (sum(gaps) / len(gaps) - mgap) if (gaps and mgap is not None) else None
