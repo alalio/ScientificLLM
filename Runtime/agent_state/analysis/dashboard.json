@@ -1,0 +1,22 @@
+{
+ "target": "master",
+ "val_acc_final": 66.9,
+ "val_acc_ewma": 66.756,
+ "train_val_gap": 11.306666666666667,
+ "dynamics_last_epoch": {
+  "epoch": 40,
+  "lr": 8.935543734251764e-09,
+  "val_loss": 1.3465,
+  "train_clean_loss": 0.9906,
+  "gap_pts": 11.3,
+  "val_ece": 0.1708
+ },
+ "problem_structure": {},
+ "model_structure": {},
+ "calibration": null,
+ "grad_noise": null,
+ "hessian": null,
+ "curves": null,
+ "frontier_peak": null,
+ "latest_significance": null
+}
