@@ -1,1 +1,0 @@
-Test whether MBConv BatchNorm momentum 0.1 improves paired branch validation over 0.01
