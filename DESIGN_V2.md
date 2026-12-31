@@ -138,6 +138,43 @@ Validated in isolation (no GPU/numpy here): McNemar b=70/c=170 → p=1.6e-10,
 b=60/c=70 → p=0.43 (not significant); EWMA weights recent epochs. Needs a live
 round to confirm val-index alignment and the CPU eval cost.
 
+### Election + dashboard redesign (increment 5/n)
+
+Stronger, cheaper promotion gate + the evidence dashboard (plan
+`crispy-growing-finch`). 5-fold CV was rejected (5× cost; folds train on less
+data → a biased, not-deployed model; CV conflates split+seed noise; eval noise
+is not the bottleneck on a 10k val set). Instead:
+
+- **Paired, common-seed election** — `promote.decide` compares `cand_s` EWMA vs
+  the **matched** master seed (`utils.master_run_for_seed`: `master/run`=s0,
+  `noise/full_s{k}`), cancelling shared seed variance; requires ≥2 seeds with
+  consistent-sign positive deltas.
+- **Fixed the k=2 CI flaw** — `utils.delta_ci` now builds a sample-SD Student-t
+  interval (t=3.078 at k=2, not z=1.28) AND a known-σ normal interval (6-seed
+  `noise.json` σ), reports the widest, and is significant only if **both** exclude
+  0 — so an optimistic external σ can't rescue sign-flipping seeds.
+- **McNemar wired into the gate** — promotion also requires a full-run
+  `lab significance` record (`is_full`, `mcnemar_p<0.05`): eval-noise AND
+  training-noise must both pass.
+- **Sequential early-stop** — `cmd_confirm` auto mode runs seed 0, stops a loser,
+  adds seeds only while the paired known-σ decision is undecided (cap 3).
+- **Evidence dashboard** — `lab dashboard` assembles dynamics / gap / calibration /
+  per-class / loss-landscape / significance into one view + `dashboard.json`; the
+  agent reads it and updates `theory.md`, so the election is a consequence of a
+  model, not a scalar threshold.
+- **Loss-landscape probes** (new `src/analysis/{perclass_calibration,grad_noise,
+  hessian_spectrum}.py`, standalone, reuse `errors.py` loaders) — also fix the
+  prompt's references to these exact filenames, which previously **did not exist**.
+  Wired as `lab calib | gradnoise | hessian | landscape`.
+- Both prompts: MEASURE starts at `lab dashboard`; cheap no-retrain robustness
+  (val-bootstrap, seeds); no CV. Leaderboard/tournament election remains future.
+
+Validated in isolation: `delta_ci` sign-flip→not-significant, consistent→significant,
+1-seed big→significant/small→not; `seed_of_run` parses `full_s{N}`; McNemar/EWMA math
+(increment 4). New analysis scripts AST-only (no numpy/torch locally). **README
+"For Claude Code" command list still needs the new commands added** (maintenance
+contract) — pending. Needs a live round.
+
 ### What each listed problem maps to
 
 | problem | mechanism |

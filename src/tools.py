@@ -1575,6 +1575,111 @@ def cmd_significance(argv):
           f"`python3 belief.py test B# SEED {out}`)")
 
 
+# ============================== v2: landscape probes + dashboard ==============================
+def _probe_run(script, run, out, extra=()):
+    p = subprocess.run([sys.executable, str(_analysis_script(script)),
+                        "--run", str(run), "--code", str(MASTER), "--out", str(out), *extra],
+                       cwd=str(MASTER), env=_cpu_env(), timeout=7200)
+    if p.returncode != 0:
+        sys.exit(f"{script} failed (see output above)")
+    return read_json(out) or {}
+
+
+def cmd_calib(argv):
+    """Per-class accuracy + calibration (ECE) of a target's final checkpoint."""
+    ap = argparse.ArgumentParser(prog="calib")
+    ap.add_argument("target", nargs="?", default="master")
+    a = ap.parse_args(argv)
+    r = _probe_run("perclass_calibration", _resolve_run(a.target),
+                   STATE / "analysis" / "calib.json")
+    ledger({"kind": "analysis", "script": "calib", "ece": r.get("ece_overall"),
+            "per_class_acc_std": r.get("per_class_acc_std"), "out": "analysis/calib.json"})
+
+
+def cmd_gradnoise(argv):
+    """Gradient-noise scale / SNR of a target's final checkpoint (optimisation dynamics)."""
+    ap = argparse.ArgumentParser(prog="gradnoise")
+    ap.add_argument("target", nargs="?", default="master")
+    a = ap.parse_args(argv)
+    r = _probe_run("grad_noise", _resolve_run(a.target), STATE / "analysis" / "gradnoise.json")
+    ledger({"kind": "analysis", "script": "gradnoise", "b_simple": r.get("b_simple"),
+            "grad_snr_cosine": r.get("grad_snr_cosine"), "out": "analysis/gradnoise.json"})
+
+
+def cmd_hessian(argv):
+    """Top Hessian eigenvalue (sharpness/flatness) of a target. Slower (double backward)."""
+    ap = argparse.ArgumentParser(prog="hessian")
+    ap.add_argument("target", nargs="?", default="master")
+    ap.add_argument("--batch", type=int, default=512)
+    ap.add_argument("--iters", type=int, default=12)
+    a = ap.parse_args(argv)
+    r = _probe_run("hessian_spectrum", _resolve_run(a.target), STATE / "analysis" / "hessian.json",
+                   ("--batch", str(a.batch), "--iters", str(a.iters)))
+    ledger({"kind": "analysis", "script": "hessian", "lambda_max": r.get("lambda_max"),
+            "out": "analysis/hessian.json"})
+
+
+def cmd_landscape(argv):
+    """Run the cheap loss-landscape probes on a target (calibration + grad noise; add
+    --hessian for the slower sharpness probe), then assemble the dashboard."""
+    ap = argparse.ArgumentParser(prog="landscape")
+    ap.add_argument("target", nargs="?", default="master")
+    ap.add_argument("--hessian", action="store_true", help="also run the (slower) Hessian probe")
+    a = ap.parse_args(argv)
+    cmd_calib([a.target])
+    cmd_gradnoise([a.target])
+    if a.hessian:
+        cmd_hessian([a.target])
+    cmd_dashboard([a.target])
+
+
+def cmd_dashboard(argv):
+    """Assemble the evidence tensor into one view (no GPU): convergence dynamics,
+    generalisation gap, calibration, per-class structure, loss-landscape probes, and
+    the latest per-sample significance. The agent reads this and updates theory.md;
+    the election is a consequence of this model, not a scalar threshold."""
+    ap = argparse.ArgumentParser(prog="dashboard")
+    ap.add_argument("target", nargs="?", default="master")
+    a = ap.parse_args(argv)
+    run = _resolve_run(a.target)
+    ad = STATE / "analysis"
+    m = read_json(run / "metrics.json") or {}
+    dyn_last = {}
+    dynf = run / "dynamics.jsonl"
+    if dynf.exists():
+        rows = [json.loads(l) for l in dynf.read_text(errors="replace").splitlines() if l.strip()]
+        if rows:
+            dyn_last = rows[-1]
+    db = {
+        "target": a.target,
+        "val_acc_final": m.get("final_val_acc"),
+        "val_acc_ewma": tail_ewma(m.get("curve_val_acc") or []),
+        "train_val_gap": tail_gap(m),
+        "dynamics_last_epoch": {k: dyn_last.get(k) for k in
+            ("epoch", "lr", "val_loss", "train_clean_loss", "gap_pts", "val_ece") if k in dyn_last},
+        "calibration": read_json(ad / "calib.json"),
+        "grad_noise": read_json(ad / "gradnoise.json"),
+        "hessian": read_json(ad / "hessian.json"),
+        "errors": read_json(ad / "errors.json") and {
+            k: (read_json(ad / "errors.json") or {}).get(k) for k in ("ncm", "cka_ep20_vs_final")},
+        "curves": (read_json(ad / "curves.json") or {}).get("steps"),
+        "frontier_peak": (read_json(ad / "frontier.json") or {}).get("peak"),
+        "latest_significance": next((r for r in reversed(ledger_all())
+                                     if r.get("kind") == "significance"), None),
+    }
+    ad.mkdir(parents=True, exist_ok=True)
+    (ad / "dashboard.json").write_text(json.dumps(db, indent=1))
+    g = db["train_val_gap"]
+    print(f"== dashboard [{a.target}] ==")
+    print(f"val {db['val_acc_final']} (ewma {db['val_acc_ewma']}) | gap "
+          f"{'n/a' if g is None else round(g, 2)} | last epoch {db['dynamics_last_epoch']}")
+    for key, label in (("calibration", "calib"), ("grad_noise", "grad"),
+                       ("hessian", "hessian")):
+        v = db[key]
+        print(f"  {label}: {json.dumps(v)[:160] if v else '(run `lab landscape`)'}")
+    print(f"  (full dashboard -> {ad / 'dashboard.json'}; update theory.md from it)")
+
+
 # ============================== COMMANDS ==============================
 COMMANDS = {
     "status": cmd_status,
@@ -1602,4 +1707,9 @@ COMMANDS = {
     "curve": cmd_curve,
     "frontier": cmd_frontier,
     "significance": cmd_significance,
+    "calib": cmd_calib,
+    "gradnoise": cmd_gradnoise,
+    "hessian": cmd_hessian,
+    "landscape": cmd_landscape,
+    "dashboard": cmd_dashboard,
 }

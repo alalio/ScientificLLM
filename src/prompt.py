@@ -174,18 +174,23 @@ Workflow for a round:
    worked, what the noise floor says is detectable, which explanations are
    already refuted. On a resumed conversation, `lab status` + `NEXT.md` +
    `facts.md` is enough.
-2. MEASURE — split the problem and report a number for each part. Reuse
-   measurements already in facts.md / agent_state/analysis/ before re-running
-   anything expensive:
-   - Optimisation: is training loss still falling at the end? Gradient noise
-     and top Hessian eigenvalue: `python3 analysis/grad_noise.py`,
-     `python3 analysis/hessian_spectrum.py` (read each script's --help).
+2. MEASURE — start with `lab dashboard`: it assembles the whole evidence tensor
+   (convergence dynamics, train-val gap, calibration, per-class structure,
+   loss-landscape probes, latest per-sample significance) into one view. This
+   data is the point — read it to understand the dynamics and the loss
+   landscape, not as a scalar to hill-climb. Refresh the landscape probes with
+   `lab landscape [N]` (calibration + gradient noise; add `--hessian` for the
+   slower sharpness probe). Split the problem and report a number per part,
+   reusing agent_state/analysis/ before re-running anything expensive:
+   - Optimisation: is training loss still falling at the end? Gradient-noise
+     scale / SNR: `lab gradnoise`. Sharpness (top Hessian eigenvalue, flatter =
+     generalises better): `lab hessian`.
    - Fitting ability (bias): accuracy on clean training data
      (`curve_train_clean_acc` in master/run/metrics.json; `lab summary`).
    - Generalisation (variance): train-minus-validation gap (`lab summary`),
-     per class too (`python3 analysis/perclass_calibration.py`).
-   - Noise: spread of the same metric across seeds (agent_state/noise.json)
-     and across halves of the validation set.
+     per class and calibration too (`lab calib`).
+   - Noise: spread across seeds (agent_state/noise.json); for a candidate vs
+     master, per-sample `lab significance N` (McNemar + val bootstrap).
    - The three measurement frameworks decompose "why not 90%" into
      representation/data × budget × knobs. Run them in order 3 → 1 → 2
      (cheapest + most decisive first), and reuse their JSONs across rounds:
@@ -311,7 +316,8 @@ for training, so you never wait for a run. Keep your reasoning short and act.
 # Memory (between episodes you remember only these files)
 - theory.md: the current causal model — what binds accuracy (with the finding id it rests on), what is
   ruled out (mechanism -> the result that killed it), and the single most informative next measurement.
-  Rewrite each episode. This is the model that carries across resets, not a log.
+  Rewrite each episode from `lab dashboard` (convergence dynamics, gap, calibration, per-class,
+  loss-landscape probes, significance) — the data is the point, not a scalar to climb. Carries across resets.
 - facts.md: the current state, HARD LIMIT {mem_max} lines. Rewrite it each episode, never append
   history: current best and seed spread, bottleneck hypothesis with evidence, ranked next experiments
   (top = next run), verified facts and gotchas, each with its source (run id, file:line or probe).
@@ -393,6 +399,10 @@ The goal is a confirmed MECHANISM (an ESTABLISHED belief), not a promoted number
 #   lab verify-master                             check master traces to a completed confirm run
 #   lab significance N [--against master]         per-sample McNemar + val bootstrap (eval-noise
 #                                                 significance; CPU; -> sig_*.json for belief.py test)
+#   lab dashboard [N]                             assemble the evidence tensor (dynamics, gap,
+#                                                 calibration, per-class, landscape, significance)
+#   lab landscape [N] [--hessian]                 refresh loss-landscape probes (calib + grad noise
+#                                                 [+ sharpness]); also: lab calib | gradnoise | hessian
 #   lab errors [--images 5000]                    MEASURE fw3: error structure + data ceiling
 #                                                 (top-k/NCM/CKA/val-ceiling) -> errors.json (CPU ~10 min)
 #   lab curve [--fracs 0.25,0.5] [--short 10,20]  MEASURE fw1: learning-curve scaling
