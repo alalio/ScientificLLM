@@ -169,6 +169,7 @@ def session_loop(deadline, settings):
                 reset_reason = f"ctx={last_res.last_ctx}>{CTX_RESET_THRESHOLD}"
             if reset_reason:
                 print(f"  conversation reset after {window} round(s) ({reset_reason})", flush=True)
+                jlog({"event": "reset", "reason": reset_reason, "after_rounds": window})
                 sid = None
                 window = 0
             elif last_res is not None:
@@ -183,6 +184,8 @@ def session_loop(deadline, settings):
         brief = prompt.build_brief(deadline, rnd, window, resuming)
         print(f"\n===== round {rnd} ({'resuming' if resuming else 'fresh'} conversation, "
               f"round {window}/{'∞' if single else n} of it, stale={stale}) =====", flush=True)
+        trajectory_round("start", rnd=rnd, window=window, resuming=resuming,
+                         hours_left=round((deadline - time.time()) / 3600, 2))
         res = run_claude(claude_cmd(brief, settings, sid, max_turns), deadline,
                          max_tools=max_tools, wall_s=wall_s)
         if resuming and res.turns == 0:
@@ -210,6 +213,9 @@ def session_loop(deadline, settings):
         last_exp = exp_now
         print(f"claude exited rc={res.rc} subtype={res.subtype or '-'} turns={res.turns} "
               f"changed={changed} stale={stale} noexp={noexp}", flush=True)
+        trajectory_round("end", rnd=rnd, turns=res.turns, rc=res.rc,
+                         changed=changed, stale=stale, noexp=noexp,
+                         ctx=res.last_ctx, exp_count=exp_now, cut=cut, pushed=changed)
         last_res = res
         if changed:
             push_safe(reason=f"round_{rnd}")
@@ -284,9 +290,16 @@ def main():
     (SLOTS / "agent.bin").unlink(missing_ok=True)
 
     (ROOT / "CLAUDE.md").write_text(prompt.build_manual())
+    jlog({"event": "session_start", "engine": "claude-code", "hours": HOURS,
+          "deadline": deadline, "master_final_val_acc":
+          (read_json(MASTER / "run" / "metrics.json") or {}).get("final_val_acc"),
+          "master_hash": code_hash(MASTER)})
     try:
         session_loop(deadline, settings)
     finally:
+        jlog({"event": "session_end", "engine": "claude-code",
+              "master_final_val_acc": (read_json(MASTER / "run" / "metrics.json") or {}).get("final_val_acc"),
+              "master_hash": code_hash(MASTER)})
         try:
             subprocess.run([sys.executable, str(SRC / "harness.py"), "kill", "--all"],
                            cwd=ROOT, timeout=30)

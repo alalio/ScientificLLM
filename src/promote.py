@@ -152,6 +152,9 @@ def cmd_promote(argv):
     t = argv[0]
     ok, reason, info = decide(t)
     if not ok:
+        # Log the refusal (and its reason) — a rejected promotion is a key part of
+        # the trajectory that used to vanish to stdout.
+        ledger({"kind": "promote_refused", "target": t, "reason": reason})
         sys.exit("REFUSED: " + reason)
     apply(t, info)
 

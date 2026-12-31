@@ -393,6 +393,8 @@ def episode(kind, deadline, feedback, **ctx):
         f"tools {st.tools} | reasoning {st.reason // 1000}k | trims {st.trims} | "
         f"last: {st.final[:150]!r}")
     log("feedback:\n" + fb)
+    trajectory_round("end", rnd=EP_N[0], kind=kind, turns=st.turns, tools=st.tools,
+                     hours_left=round(left / 3600, 2))
     return fb
 
 
@@ -402,6 +404,7 @@ def main():
 
     deadline = time.time() + HOURS * 3600
     (STATE / "deadline.json").write_text(json.dumps({"deadline": deadline}))
+    jlog({"event": "session_start", "engine": "qwen", "hours": HOURS, "deadline": deadline})
     # Pull durable state BEFORE ensure_master / ensure_baseline so they see it
     # and skip baseline retraining + noise measurement.
     try:
@@ -476,6 +479,8 @@ def main():
             seen_f.write_text(json.dumps(sorted(seen)))
         log("session finished")
     finally:
+        jlog({"event": "session_end", "engine": "qwen",
+              "master_final_val_acc": (read_json(MASTER / "run" / "metrics.json") or {}).get("final_val_acc")})
         # kill any dangling training
         try:
             subprocess.run([PY, str(SRC / "harness.py"), "kill", "--all"],

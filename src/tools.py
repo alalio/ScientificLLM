@@ -248,6 +248,7 @@ def cmd_probe(argv):
             if not errors and code_hash(d) == code_hash(MASTER) and not overrides:
                 errors.append(f"{d.name} is identical to master and there is no --set: nothing to test")
     if errors:
+        ledger({"kind": "precheck_failed", "cmd": "probe", "target": t, "errors": errors})
         print("PRECHECK FAILED:\n" + "\n".join("  - " + e for e in errors) + "\nNothing was run.")
         sys.exit(1)
 
@@ -468,6 +469,7 @@ def cmd_confirm(argv):
         if code_hash(d) == code_hash(MASTER):
             errors.append(f"{d.name} is identical to master (put --set values into its config.py)")
     if errors:
+        ledger({"kind": "precheck_failed", "cmd": "confirm", "target": a.targets, "errors": errors})
         print("PRECHECK FAILED:\n" + "\n".join("  - " + e for e in errors) + "\nNothing was run.")
         sys.exit(1)
 
@@ -1680,6 +1682,67 @@ def cmd_dashboard(argv):
     print(f"  (full dashboard -> {ad / 'dashboard.json'}; update theory.md from it)")
 
 
+def cmd_trajectory(argv):
+    """Render the 12h arc from trajectory.jsonl + ledger.jsonl into trajectory.md:
+    per round — reset reasons, the experiment events that happened, the causal model
+    (theory.md) at that point, and master accuracy. This is the hand-off artifact a
+    fresh session reads to reconstruct the run and pick the next step."""
+    ap = argparse.ArgumentParser(prog="trajectory")
+    ap.add_argument("--out", default=None)
+    ap.add_argument("--tail", type=int, default=0, help="only the last N rounds (0 = all)")
+    a = ap.parse_args(argv)
+    traj = []
+    if TRAJECTORY.exists():
+        for l in TRAJECTORY.read_text().splitlines():
+            try:
+                traj.append(json.loads(l))
+            except Exception:
+                pass
+    led = ledger_all()
+    starts = {e["rnd"]: e["ts"] for e in traj
+              if e.get("event") == "round" and e.get("phase") == "start"}
+    INTERESTING = {"finding", "belief_new", "belief_test", "probe", "confirm", "promote",
+                   "promote_refused", "significance", "analysis", "crash", "harness_issue",
+                   "unfreeze_request", "operator_decision", "precheck_failed", "new", "frontier"}
+    ends = [e for e in traj if e.get("event") == "round" and e.get("phase") == "end"]
+    if a.tail:
+        ends = ends[-a.tail:]
+    out = ["# Trajectory\n"]
+    sess = next((e for e in traj if e.get("event") == "session_start"), None)
+    if sess:
+        out.append(f"session start: {sess.get('engine')}, {sess.get('hours')}h, "
+                   f"master {sess.get('master_final_val_acc')} ({sess.get('master_hash')})\n")
+    for e in ends:
+        rnd, t1 = e.get("rnd"), e.get("ts", 0)
+        t0 = starts.get(rnd, 0)
+        evs = [r for r in led if t0 <= r.get("ts", 0) <= t1 and r.get("kind") in INTERESTING]
+        resets = [r for r in traj if r.get("event") == "reset" and t0 <= r.get("ts", 0) <= t1]
+        out.append(f"## round {rnd}  (turns {e.get('turns')}, ctx {e.get('ctx')}, "
+                   f"master {e.get('master_final_val_acc')}, "
+                   f"beliefs est={e.get('beliefs', {}).get('established')})")
+        for r in resets:
+            out.append(f"  [reset: {r.get('reason')}]")
+        if evs:
+            for r in evs:
+                out.append("  - " + summarize(r))
+        else:
+            out.append("  (no experiment events — doc edits only)")
+        th = (e.get("theory") or "").strip()
+        if th:
+            first = [l for l in th.splitlines() if l.strip() and not l.startswith("#")][:3]
+            if first:
+                out.append("  theory: " + " / ".join(x.strip() for x in first))
+    end = next((e for e in reversed(traj) if e.get("event") == "session_end"), None)
+    if end:
+        out.append(f"\nsession end: master {end.get('master_final_val_acc')} "
+                   f"({end.get('master_hash')})")
+    text = "\n".join(out) + "\n"
+    dest = Path(a.out) if a.out else ROOT / "trajectory.md"
+    dest.write_text(text)
+    print(text[-4000:])
+    print(f"(full trajectory -> {dest}; {len(ends)} rounds)")
+
+
 # ============================== COMMANDS ==============================
 COMMANDS = {
     "status": cmd_status,
@@ -1712,4 +1775,5 @@ COMMANDS = {
     "hessian": cmd_hessian,
     "landscape": cmd_landscape,
     "dashboard": cmd_dashboard,
+    "trajectory": cmd_trajectory,
 }

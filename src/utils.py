@@ -45,6 +45,7 @@ FINDINGS = STATE / "findings.json"        # v2: measured observations; the only 
 UNFROZEN = STATE / "unfrozen.json"        # v2: knobs the operator has approved for change
                                           # (an answered `lab propose-unfreeze` request)
 HARNESS_ISSUES = STATE / "harness_issues.jsonl"  # v2: harness crashes/bugs, so they get fixed
+TRAJECTORY = STATE / "trajectory.jsonl"   # v2: the full 12h arc — one file to reconstruct the run
 FACTS = ROOT / "facts.md"
 NEXT = ROOT / "NEXT.md"
 THEORY = ROOT / "theory.md"               # v2: the current causal model of the bottleneck
@@ -174,6 +175,38 @@ def ledger_tail(n=50):
         except Exception:
             pass
     return rows
+
+
+# ============================== v2: trajectory logging ==============================
+# trajectory.jsonl is the hand-off file: after a 12h run it holds the full arc so a
+# fresh session can reconstruct exactly what happened and pick the next step. It is
+# NOT read into the agent's own context during the run (unlike ledger.jsonl), so it
+# can be rich. ledger.jsonl stays the agent-facing structured stream; the two together
+# are the complete record.
+def jlog(rec):
+    try:
+        STATE.mkdir(parents=True, exist_ok=True)
+        with open(TRAJECTORY, "a") as f:
+            f.write(json.dumps(dict(rec, ts=int(time.time()))) + "\n")
+    except OSError:
+        pass
+
+
+def trajectory_round(phase, **meta):
+    """Snapshot a round boundary into trajectory.jsonl. On 'end' it embeds the causal
+    state (theory.md, NEXT.md, belief/finding status, master accuracy) so the arc is
+    self-contained without git archaeology."""
+    snap = {"event": "round", "phase": phase, **meta}
+    if phase == "end":
+        snap["theory"] = THEORY.read_text()[:4000] if THEORY.exists() else ""
+        snap["next"] = NEXT.read_text()[:1500] if NEXT.exists() else ""
+        bs = read_json(BELIEFS) or []
+        snap["beliefs"] = {"total": len(bs),
+                           "established": [b["id"] for b in bs if b.get("status") == "ESTABLISHED"],
+                           "refuted": [b["id"] for b in bs if b.get("status") == "REFUTED"]}
+        snap["findings"] = len(read_json(FINDINGS) or [])
+        snap["master_final_val_acc"] = (read_json(MASTER / "run" / "metrics.json") or {}).get("final_val_acc")
+    jlog(snap)
 
 
 # ============================== v2: robustness helpers ==============================
