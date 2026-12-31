@@ -7,6 +7,7 @@ from utils import (
     W, REPO, SRC, MASTER, MASTER_SRC, ROOT, STATE, RUNTIME,
     LEDGER, HYP, NOISE_FILE, FACTS, NEXT, CODE_MAP, HARNESS_STAMP,
     SEALED, SLOTS, GPU_BUSY, EDITABLE, EPOCHS, TRAIN_GPUS, MEMORY_DIGEST,
+    THEORY, FINDINGS,
     ledger, read_json, gen_code_map, restore_owned, harness_hash, seal_existing,
     noise_floor, training_active,
 )
@@ -99,6 +100,17 @@ def init_memory():
             "(placeholder; the first fresh conversation rewrites it: read the\n"
             "whole memory.md, compress it here, then read the other relevant\n"
             "data before starting work)\n")
+    # v2: the causal model of the bottleneck — carried across resets, revised each
+    # round. This is the object the episodic memory.md never held.
+    if not THEORY.exists():
+        THEORY.write_text(
+            "# theory.md — current causal model of the bottleneck (rewrite each round)\n\n"
+            "## What binds accuracy (mechanism, with the finding id it rests on)\n"
+            "(unknown yet — run `lab errors` etc., register findings, then state the model)\n\n"
+            "## Ruled out (mechanism -> the result that killed it)\n\n"
+            "## Single most informative next measurement\n")
+    if not FINDINGS.exists():
+        FINDINGS.write_text("[]\n")
 
 
 def ensure_lab_wrapper():

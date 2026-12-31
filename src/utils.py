@@ -42,8 +42,12 @@ HYP = STATE / "hypotheses.json"
 BELIEFS = STATE / "beliefs.json"          # pre-registered beliefs (src/belief.py)
 FINDINGS = STATE / "findings.json"        # v2: measured observations; the only legal
                                           # parent of a hypothesis (diagnosis->intervention)
+UNFROZEN = STATE / "unfrozen.json"        # v2: knobs the operator has approved for change
+                                          # (an answered `lab propose-unfreeze` request)
+HARNESS_ISSUES = STATE / "harness_issues.jsonl"  # v2: harness crashes/bugs, so they get fixed
 FACTS = ROOT / "facts.md"
 NEXT = ROOT / "NEXT.md"
+THEORY = ROOT / "theory.md"               # v2: the current causal model of the bottleneck
 CODE_MAP = ROOT / "CODE_MAP.md"
 # Session-start ritual: on a fresh conversation the agent reads the WHOLE
 # memory.md and compresses it into MEMORY_DIGEST.md (hard cap below), then
@@ -170,6 +174,68 @@ def ledger_tail(n=50):
         except Exception:
             pass
     return rows
+
+
+# ============================== v2: robustness helpers ==============================
+def log_harness_issue(context, detail):
+    """Record a harness failure (an uncaught exception in a lab command, or a bug
+    the agent flagged) so it can be fixed later, instead of being swallowed. The
+    harness is NOT infallible; these are first-class, reviewable records."""
+    try:
+        STATE.mkdir(parents=True, exist_ok=True)
+        with open(HARNESS_ISSUES, "a") as f:
+            f.write(json.dumps({"ts": int(time.time()), "context": context,
+                                "detail": str(detail)[:4000], "status": "open"}) + "\n")
+    except OSError:
+        pass
+
+
+def open_harness_issues():
+    if not HARNESS_ISSUES.exists():
+        return []
+    out = []
+    for line in HARNESS_ISSUES.read_text().splitlines():
+        try:
+            r = json.loads(line)
+            if r.get("status", "open") == "open":
+                out.append(r)
+        except Exception:
+            pass
+    return out
+
+
+def unfrozen_knobs():
+    """Knobs the operator has approved for change (answered propose-unfreeze requests)."""
+    data = read_json(UNFROZEN) or {}
+    return set(data.get("approved", []))
+
+
+def log_tail_text(out, n=40):
+    p = Path(out) / "train.log"
+    if p.exists():
+        return "\n".join(p.read_text(errors="replace").splitlines()[-n:])
+    return ""
+
+
+def delta_ci(deltas, floor=None, z=1.28):
+    """80% confidence interval for the mean of per-seed paired deltas.
+
+    With >=2 seeds, use the observed seed spread (sample std). With one seed,
+    fall back to the measured noise floor as a ~2-sigma proxy. Returns
+    (mean, lo, hi, excludes_zero)."""
+    if not deltas:
+        return (None, None, None, False)
+    k = len(deltas)
+    mean = sum(deltas) / k
+    if k >= 2:
+        var = sum((d - mean) ** 2 for d in deltas) / (k - 1)
+        se = (var / k) ** 0.5
+    elif floor:
+        se = (floor / 2.0) / (k ** 0.5)     # floor ~ 2 sigma for one seed
+    else:
+        return (round(mean, 2), None, None, False)
+    lo, hi = mean - z * se, mean + z * se
+    return (round(mean, 2), round(lo, 2), round(hi, 2), lo > 0 or hi < 0)
 
 
 # ============================== hashing ==============================

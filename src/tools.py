@@ -234,8 +234,10 @@ def cmd_probe(argv):
         errors.append("--set must be a JSON object")
         overrides = {}
     master_fz = frozen_values(MASTER / "config.py")
-    errors += [f"--set may not change frozen {k}" for k in overrides
-               if k in FROZEN or k in master_fz]
+    fz_effective = (FROZEN | set(master_fz)) - unfrozen_knobs()
+    errors += [f"--set may not change frozen {k} "
+               f"(request it: lab propose-unfreeze {k} --why ...)"
+               for k in overrides if k in fz_effective]
     t = a.target
     if not errors:
         d = code_dir_of(t)
@@ -287,7 +289,7 @@ def cmd_probe(argv):
     for s, cand in cand_jobs:
         ctrl_out, _ = ctrl_cached[s]
         if cand.rc != 0:
-            print(f"seed {s}: no result (crash)")
+            record_crash(f"probe {pid} seed {s}", cand.out, target=t, seed=s)
             continue
         rows = compare(ctrl_out, cand.out)
         if not rows:
@@ -309,13 +311,24 @@ def cmd_probe(argv):
     floor_k = None if floor is None else round(floor / k ** 0.5, 2)
     v = verdict(d_mean, floor_k, dgap_mean)
     sign_ok = None if pred is None else (pred > 0) == (d_mean > 0)
+    # v2 noise rejection: an 80% CI over the per-seed deltas (observed spread when
+    # k>=2, else the noise floor as a 2-sigma proxy). A result whose CI straddles 0
+    # is noise, however suggestive the mean — do not reason from it.
+    mean_d, ci_lo, ci_hi, significant = delta_ci(deltas, floor)
+    ci_str = (f"CI80 [{ci_lo:+.2f}, {ci_hi:+.2f}] "
+              f"{'EXCLUDES 0 (signal)' if significant else 'straddles 0 (noise)'}"
+              if ci_lo is not None else "CI80 n/a (1 seed, no floor)")
     print(f"\n== summary over {k} seed(s): Δval_acc {d_mean:+.2f} "
           f"(per seed: {per_seed}), Δgap {dgap_mean:+.2f} (limit +{GAP_TOL}) -> {v}; "
-          f"you predicted {a.predict}"
+          f"{ci_str}; you predicted {a.predict}"
           + ("" if sign_ok is None else f" (direction {'right' if sign_ok else 'WRONG'})"))
+    if not significant and k < 2:
+        print("  NOTE: one seed cannot separate signal from noise. Add --seeds 0,1 "
+              "before you trust this.")
     ledger({**rec, "status": "ok",
             "d_val_acc_last3": round(d_mean, 2), "d_val_acc_seeds": deltas,
             "d_gap_last3": round(dgap_mean, 2), "gap_ok": dgap_mean <= GAP_TOL,
+            "ci80": [ci_lo, ci_hi], "significant": significant,
             "verdict": v, "direction_right": sign_ok})
 
 
@@ -400,6 +413,8 @@ def confirm_run(t, s, a, master_m):
         if g is not None and mgap is not None:
             rec["d_gap"] = round(g - mgap, 2)
     ledger(rec)
+    if status == "crashed":
+        record_crash(f"confirm exp_{t} seed {s}", j.out, target=t, seed=s)
     print(f"exp_{t} seed {s}: {status}; final_val_acc {m.get('final_val_acc')} "
           f"(master {mf}, Δ {rec.get('delta')}); best {m.get('val_acc')} @ep{m.get('best_epoch')}; "
           f"gap {rec['gap']} (master {rec['master_gap']}, Δgap {rec.get('d_gap')})")
@@ -641,6 +656,35 @@ def cmd_status(argv):
     if tot:
         print(f"probe->full agreement: {agree}/{tot} probe-passing beliefs survived a full run"
               + ("  (probes are NOT predictive here — treat them as hints)" if agree * 2 < tot else ""))
+    # v2 — confirmed mechanisms are the PRIMARY success metric (above promotions):
+    # an ESTABLISHED belief already requires a non-probe pass under the new rule.
+    mechs = [b for b in bs if b.get("status") == "ESTABLISHED"]
+    npromote = sum(1 for r in ledger_all() if r.get("kind") == "promote")
+    print(f"confirmed mechanisms: {len(mechs)} (ESTABLISHED beliefs — the primary goal); "
+          f"promotions: {npromote}")
+    # v2 — unresolved crashes block a clean stop: fix the code and rerun.
+    cr = unresolved_crashes()
+    if cr:
+        print(f"UNRESOLVED CRASHES: {len(cr)} — fix the code and rerun, or `lab crash resolve ID --why`")
+        for c in cr[:3]:
+            print(f"  crash {c.get('id')} [{c.get('context')}]: "
+                  + (c.get("log_tail", "").splitlines() or ["(no log)"])[-1][:120])
+    # v2 — harness issues: the harness can be wrong; recorded bugs await a fix.
+    issues = open_harness_issues()
+    if issues:
+        print(f"OPEN HARNESS ISSUES: {len(issues)} (lab issue show) — recorded for the operator")
+    # v2 — pending unfreeze requests await an operator decision.
+    pend = [r for r in ledger_all() if r.get("kind") == "unfreeze_request"]
+    appr = unfrozen_knobs()
+    pend = [r for r in pend if r.get("knob") not in appr]
+    if pend:
+        print(f"pending unfreeze requests: {sorted({r.get('knob') for r in pend})} (operator decision)")
+    if appr:
+        print(f"operator-UNFROZEN knobs (usable in --set): {sorted(appr)}")
+    if THEORY.exists():
+        first = next((l for l in THEORY.read_text().splitlines() if l.strip()
+                      and not l.startswith("#")), "")
+        print(f"theory.md: {first[:120]}" if first else "theory.md: (empty — write the current model)")
     # FIX 3 — surface unprobed exps before the agent creates another one.
     unprobed = unprobed_exps()
     if unprobed:
@@ -1293,6 +1337,145 @@ def reconcile_probes():
               f"{len(deltas)}/{len(seeds)} seeds", flush=True)
 
 
+# ============================== v2: crashes, issues, unfreeze ==============================
+def ledger_all():
+    if not LEDGER.exists():
+        return []
+    rows = []
+    for line in LEDGER.read_text().splitlines():
+        try:
+            rows.append(json.loads(line))
+        except Exception:
+            pass
+    return rows
+
+
+def record_crash(context, out, target=None, seed=None):
+    """A training run crashed (rc != 0, not an early kill). Capture the log tail and
+    record it so the agent diagnoses, fixes the code, and reruns — instead of
+    logging 'no result' and moving on, which is what every branch did."""
+    cid = int(time.time())
+    tail = log_tail_text(out)
+    try:
+        rel = str(Path(out).relative_to(ROOT))
+    except ValueError:
+        rel = str(out)
+    ledger({"kind": "crash", "id": cid, "context": context, "target": target,
+            "seed": seed, "out": rel, "log_tail": tail[-2500:], "status": "open"})
+    print(f"  CRASH recorded (id {cid}, {context}). This is an UNRESOLVED crash: read the "
+          f"log tail (lab tail), FIX the code, and rerun. If it is a harness bug, "
+          f"`lab issue new \"...\"`. Only `lab crash resolve {cid} --why ...` to abandon it.",
+          flush=True)
+    if tail:
+        print("\n".join("    " + l for l in tail.splitlines()[-12:]), flush=True)
+    return cid
+
+
+def unresolved_crashes():
+    rows = ledger_all()
+    resolved = {r.get("id") for r in rows if r.get("kind") == "crash_resolved"}
+    out = []
+    for c in rows:
+        if c.get("kind") != "crash" or c.get("id") in resolved:
+            continue
+        # auto-resolve if a later run of the same target succeeded
+        later_ok = any(
+            r.get("ts", 0) > c.get("ts", 0) and str(r.get("target")) == str(c.get("target"))
+            and ((r.get("kind") == "confirm" and r.get("status") == "done")
+                 or (r.get("kind") == "probe" and str(r.get("status", "")).startswith("ok")))
+            for r in rows)
+        if not later_ok:
+            out.append(c)
+    return out
+
+
+def cmd_crash(argv):
+    """List or resolve crashed runs. A round should not end with an unresolved crash."""
+    if not argv or argv[0] not in ("show", "resolve"):
+        sys.exit('usage: crash show | crash resolve ID --why "fixed by ... / abandoned because ..."')
+    if argv[0] == "show":
+        cr = unresolved_crashes()
+        if not cr:
+            print("no unresolved crashes")
+        for c in cr:
+            print(f"crash {c.get('id')} [{c.get('context')}] target {c.get('target')} "
+                  f"seed {c.get('seed')} -> {c.get('out')}")
+            tail = (c.get("log_tail") or "").splitlines()[-6:]
+            for l in tail:
+                print("    " + l)
+        return
+    ap = argparse.ArgumentParser(prog="crash resolve")
+    ap.add_argument("id", type=int)
+    ap.add_argument("--why", required=True)
+    a = ap.parse_args(argv[1:])
+    ledger({"kind": "crash_resolved", "id": a.id, "why": a.why})
+    print(f"crash {a.id} resolved: {a.why}")
+
+
+def cmd_issue(argv):
+    """Flag / list / resolve a suspected HARNESS bug (not an experiment result).
+
+    The agent cannot edit src/ (permission-denied), and used to assume the harness
+    was infallible. It is not. Record the suspicion here; the operator (or a future
+    harness change) fixes it. Uncaught lab-command exceptions are logged here too."""
+    if not argv or argv[0] not in ("new", "show", "resolve"):
+        sys.exit('usage: issue new "what looks wrong" [--detail "..."] | issue show | issue resolve N')
+    if argv[0] == "show":
+        issues = open_harness_issues()
+        if not issues:
+            print("no open harness issues")
+        for i, r in enumerate(issues):
+            print(f"[{i}] {r.get('context', '?')}: {str(r.get('detail', ''))[:160]}")
+        return
+    if argv[0] == "resolve":
+        ap = argparse.ArgumentParser(prog="issue resolve")
+        ap.add_argument("n", type=int)
+        a = ap.parse_args(argv[1:])
+        if not HARNESS_ISSUES.exists():
+            sys.exit("no issues file")
+        rows = [json.loads(l) for l in HARNESS_ISSUES.read_text().splitlines() if l.strip()]
+        opens = [r for r in rows if r.get("status", "open") == "open"]
+        if not 0 <= a.n < len(opens):
+            sys.exit(f"index {a.n} out of range (0..{len(opens) - 1})")
+        opens[a.n]["status"] = "resolved"
+        HARNESS_ISSUES.write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+        print(f"issue [{a.n}] resolved")
+        return
+    ap = argparse.ArgumentParser(prog="issue new")
+    ap.add_argument("text", nargs="+")
+    ap.add_argument("--detail", default="")
+    a = ap.parse_args(argv[1:])
+    log_harness_issue("agent: " + " ".join(a.text), a.detail or " ".join(a.text))
+    ledger({"kind": "harness_issue", "text": " ".join(a.text)})
+    print("harness issue recorded (lab issue show). The operator will see it; "
+          "you may also propose the fix in NEXT.md.")
+
+
+def cmd_unfreeze(argv):
+    """Request the operator unfreeze a config knob. Frozen generalisation knobs
+    (wd, mixup, dropout, ...) are the only surface that can move val on a saturated
+    recipe (main's open question #2). The agent cannot flip them, but it can make a
+    grounded, logged request; the operator approves by adding the knob to
+    agent_state/unfrozen.json. This turns the frozen wall into a negotiable surface."""
+    ap = argparse.ArgumentParser(prog="propose-unfreeze")
+    ap.add_argument("knob")
+    ap.add_argument("--why", required=True, help="the finding/evidence that motivates it")
+    a = ap.parse_args(argv)
+    if a.knob not in FROZEN:
+        sys.exit(f"{a.knob} is not a frozen knob (frozen: {sorted(FROZEN)})")
+    if a.knob in unfrozen_knobs():
+        print(f"{a.knob} is already unfrozen (operator-approved); use it in --set.")
+        return
+    ledger({"kind": "unfreeze_request", "knob": a.knob, "why": a.why, "status": "pending"})
+    flag = f"\n[UNFREEZE REQUEST] {a.knob}: {a.why}\n  operator: add \"{a.knob}\" to " \
+           f"agent_state/unfrozen.json [\"approved\"] to allow it.\n"
+    try:
+        NEXT.write_text((NEXT.read_text() if NEXT.exists() else "") + flag)
+    except OSError:
+        pass
+    print(f"unfreeze request for {a.knob} logged (operator decision). Recorded in NEXT.md.")
+
+
 # ============================== COMMANDS ==============================
 COMMANDS = {
     "status": cmd_status,
@@ -1304,8 +1487,12 @@ COMMANDS = {
     "noise": cmd_noise,
     "confirm": cmd_confirm,
     "promote": promote.cmd_promote,
+    "verify-master": promote.cmd_verify_master,
     "hyp": cmd_hyp,
     "finding": cmd_finding,
+    "crash": cmd_crash,
+    "issue": cmd_issue,
+    "propose-unfreeze": cmd_unfreeze,
     "tail": cmd_tail,
     "kill": cmd_kill,
     "wait": cmd_wait,
