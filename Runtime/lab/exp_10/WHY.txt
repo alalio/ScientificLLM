@@ -1,1 +1,0 @@
-Test reducing only the classifier-head BatchNorm1d momentum from 0.1 to 0.01 (H14/B13)

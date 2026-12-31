@@ -1,1 +1,0 @@
-Test increasing only the final MaxViT stage width from 128 to 256 channels (H15/B14)

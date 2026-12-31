@@ -1,1 +1,0 @@
-Test late-only LR scaling after epoch 20 while preserving the master schedule before the branch
