@@ -40,6 +40,8 @@ NOISE_FILE = STATE / "noise.json"
 LEDGER = STATE / "ledger.jsonl"
 HYP = STATE / "hypotheses.json"
 BELIEFS = STATE / "beliefs.json"          # pre-registered beliefs (src/belief.py)
+FINDINGS = STATE / "findings.json"        # v2: measured observations; the only legal
+                                          # parent of a hypothesis (diagnosis->intervention)
 FACTS = ROOT / "facts.md"
 NEXT = ROOT / "NEXT.md"
 CODE_MAP = ROOT / "CODE_MAP.md"

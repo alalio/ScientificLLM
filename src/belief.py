@@ -11,14 +11,20 @@ result is seen, with:
 Each `test` records one seed's result, updates the posterior by Bayes' rule,
 and derives the status:
   open          — registered, no result yet
-  inconclusive  — results in, posterior between the two bounds
-  ESTABLISHED   — posterior >= 0.95  (a fact: cite code version + settings)
+  inconclusive  — results in, posterior between the bounds (OR probe-only, see below)
+  ESTABLISHED   — posterior >= 0.95 AND >=1 non-probe PASS (a fact: cite code+settings)
   REFUTED       — posterior <= 0.05
+
+Evidence is weighted by source (v2): a 5-epoch branch probe contributes half its
+log-odds and can never, on its own, reach ESTABLISHED — it caps at inconclusive
+until a full run confirms it. This is because branch probes have inverted on full
+runs on this problem (a +3 probe became a killed full run). Diagnostic measurements
+(errors/curves/frontier) count as full-weight facts about what they measured.
 
 Usage:
   python3 belief.py new ID "claim" prior P_TRUE P_FALSE METRIC OP THRESHOLD
                    [--note "one-line justification of each probability"]
-  python3 belief.py test ID SEED RESULT_JSON
+  python3 belief.py test ID SEED RESULT_JSON [--source probe|full|diagnostic]
   python3 belief.py show [ID]
 
 Standalone: stdlib only, no imports from the harness package.
@@ -33,6 +39,12 @@ from pathlib import Path
 
 ESTABLISH_T = 0.95          # posterior >= this  -> ESTABLISHED
 REFUTE_T = 0.05             # posterior <= this  -> REFUTED
+# Evidence weighting (v2): a 5-epoch branch probe is a hint, not a fact. It
+# contributes only PROBE_WEIGHT of its log-odds, and ESTABLISHED additionally
+# requires at least one non-probe PASS. This kills the pathway where a cheap
+# probe mints a 0.99 belief that the full run then refutes (mistral B7/B8).
+PROBE_WEIGHT = 0.5
+FULL_SOURCES = ("full", "diagnostic")
 OPS = {
     ">":  lambda v, t: v > t,
     ">=": lambda v, t: v >= t,
@@ -104,23 +116,36 @@ def ledger(rec):
 
 # ------------------------------ statistics ------------------------------
 def posterior(b):
-    """P(claim true | all results), by sequential Bayes with the registered priors."""
+    """P(claim true | all results), by sequential Bayes with the registered priors.
+
+    A probe result contributes only PROBE_WEIGHT of its log-odds, so cheap branch
+    evidence cannot drive the posterior to certainty on its own."""
     p_t = b["prior"]["p_pass_if_true"]
     p_f = b["prior"]["p_pass_if_false"]
     odds = p_t / p_f
     for r in b.get("results", []):
-        odds *= (p_t / p_f) if r["pass"] else ((1.0 - p_t) / (1.0 - p_f))
+        base = (p_t / p_f) if r["pass"] else ((1.0 - p_t) / (1.0 - p_f))
+        w = 1.0 if r.get("source", "probe") in FULL_SOURCES else PROBE_WEIGHT
+        odds *= base ** w
     return odds / (1.0 + odds)
+
+
+def has_full_pass(b):
+    """True if at least one PASS came from a full run or a diagnostic measurement."""
+    return any(r.get("pass") and r.get("source", "probe") in FULL_SOURCES
+               for r in b.get("results", []))
 
 
 def compute_status(b):
     if not b.get("results"):
         return "open"
     post = posterior(b)
-    if post >= ESTABLISH_T:
-        return "ESTABLISHED"
     if post <= REFUTE_T:
         return "REFUTED"
+    # ESTABLISHED needs both: high posterior AND at least one non-probe PASS.
+    # Probe-only evidence caps at inconclusive, however high the posterior.
+    if post >= ESTABLISH_T and has_full_pass(b):
+        return "ESTABLISHED"
     return "inconclusive"
 
 
@@ -188,9 +213,29 @@ def cmd_new(argv):
           f"python3 belief.py test {bid} SEED result.json")
 
 
+def infer_source(data):
+    """A full run reports epochs_done == EPOCHS; a branch probe stops earlier.
+    Diagnostic JSONs (errors/curves/frontier) have no epochs_done → 'diagnostic'."""
+    if not isinstance(data, dict):
+        return "probe"
+    ed = data.get("epochs_done")
+    if ed is None:
+        return "diagnostic"
+    return "full" if ed >= 40 else "probe"
+
+
 def cmd_test(argv):
+    source = None
+    if "--source" in argv:
+        i = argv.index("--source")
+        if i + 1 >= len(argv):
+            sys.exit("--source needs a value: probe | full | diagnostic")
+        source = argv[i + 1]
+        if source not in ("probe",) + FULL_SOURCES:
+            sys.exit("--source must be one of: probe, full, diagnostic")
+        argv = argv[:i] + argv[i + 2:]
     if len(argv) != 3:
-        sys.exit("usage: belief.py test ID SEED RESULT_JSON")
+        sys.exit("usage: belief.py test ID SEED RESULT_JSON [--source probe|full|diagnostic]")
     bid, seed_s, result_s = argv
     try:
         seed = int(seed_s)
@@ -210,8 +255,10 @@ def cmd_test(argv):
                  "REGISTER before you look at the result")
     value = extract_metric(data, b["metric"])
     passed = OPS[b["op"]](value, b["threshold"])
+    if source is None:
+        source = infer_source(data)
     hv, mc = code_version()
-    rec = {"seed": seed, "value": value, "pass": passed,
+    rec = {"seed": seed, "value": value, "pass": passed, "source": source,
            "ts": int(time.time()), "code_version": f"harness {hv} / master {mc}",
            "result_file": str(rpath)}
     old_status = b.get("status", "open")
@@ -220,11 +267,12 @@ def cmd_test(argv):
     b["status"] = compute_status(b)
     save(beliefs)
     ledger({"kind": "belief_test", "id": bid, "seed": seed, "value": value,
-            "pass": passed, "posterior": b["posterior"], "status": b["status"],
-            "code_version": rec["code_version"]})
+            "pass": passed, "source": source, "posterior": b["posterior"],
+            "status": b["status"], "code_version": rec["code_version"]})
+    wnote = " (probe = half weight)" if source not in FULL_SOURCES else ""
     print(f"{bid} seed {seed}: {b['metric']}={value:g} {b['op']} {b['threshold']:g} "
-          f"-> {'PASS' if passed else 'fail'}   posterior {b['posterior']:.3f} "
-          f"({len(b['results'])} result(s))")
+          f"-> {'PASS' if passed else 'fail'}   [{source}{wnote}]   posterior "
+          f"{b['posterior']:.3f} ({len(b['results'])} result(s))")
     print(f"  status: {old_status} -> {b['status']}   measured on: {rec['code_version']}")
     if b["status"] == "ESTABLISHED":
         print("  ESTABLISHED: this is now a fact. In facts.md, state the claim with "
@@ -232,8 +280,13 @@ def cmd_test(argv):
     elif b["status"] == "REFUTED":
         print("  REFUTED: drop this explanation; do not cite it as a fact.")
     elif b["status"] == "inconclusive":
-        print("  inconclusive: the priors do not separate yet — register a sharper "
-              "criterion or a new belief; do not call this a fact.")
+        if b["posterior"] >= ESTABLISH_T and not has_full_pass(b):
+            print("  inconclusive (probe-only): the posterior is high but every PASS is a "
+                  "branch probe. Run a FULL confirm and `belief.py test ... --source full` "
+                  "before calling this a fact — branch probes have inverted on full runs here.")
+        else:
+            print("  inconclusive: the priors do not separate yet — register a sharper "
+                  "criterion or a new belief; do not call this a fact.")
 
 
 def cmd_show(argv):

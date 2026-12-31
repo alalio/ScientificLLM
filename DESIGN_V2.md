@@ -1,0 +1,116 @@
+# Lab v2 — letting the LLM derive its action set, and making the context loop converge
+
+Target branch: `mistral-lab-v2` (off `mistral`; supports claude-code **and** qwen/mistral modes).
+Status: design + first backend increment landed. Prompt rewrites + promotion/verify-master
+guard are the next increment (see §6 checklist). **Nothing here has been run** — no GPU in the
+authoring environment; validate on a live round before trusting numbers.
+
+## 0. The problem this fixes
+
+From `ITERATIVE_LEARNING_REPORT.md`: across every backbone the loop *updates knowledge but
+cannot update behaviour*. The agent records that branch probes mislead and that the gap is
+class-specific, then keeps combing the same hyperparameter menu, because:
+
+1. the **action set is behaviourally closed** — the reward-bearing path is `lab probe --set
+   '{knob: value}'`, and the frozen-knob policy blocks the interesting levers;
+2. a **diagnosis has no edge to an experiment** — a finding can only *veto* a knob, never
+   *generate* an intervention;
+3. the **instrument is dishonest** — a 5-epoch probe mints a 0.99 "ESTABLISHED" fact that the
+   full run refutes (`belief.py` weights probe and full-run evidence equally);
+4. the **win condition is a promoted number**, so understanding never looks like progress;
+5. there is a **fabrication exit** — master can be edited with no confirm run behind it.
+
+## 1. Design principles
+
+- **The action set is code, not a knob menu.** An experiment already *is* an editable copy of
+  `config/model/engine/data.py`. v2 makes a *novel coded intervention* the first-class action
+  and demotes `--set` to "quick knob check." The agent derives what to try; the harness only
+  validates and measures.
+- **Every intervention is grounded in a finding.** You may not register a hypothesis that does
+  not cite a measured finding. This is the diagnosis→intervention edge that was missing.
+- **Evidence is weighted by how it was produced.** A probe is a hint; only a full run (or a
+  diagnostic measurement) can establish a fact.
+- **The unit of progress is a confirmed mechanism**, not only a promotion. A gate-blocked but
+  *real* gain is an operator decision, surfaced — not a silent "no".
+- **No result without a run behind it.** Master's code hash must trace to a completed confirm.
+
+## 2. New object: the finding registry (`agent_state/findings.json`)
+
+A **finding** is a measured, grounded observation — the output of `lab errors/curve/frontier/
+analyze`, a dynamics reading, or a probe/confirm result — stated as a fact with its source.
+
+```
+lab finding new "head row-norm correlates 0.745 with per-class val accuracy; gap is
+    class-specific, not global" --source analysis/errors.json --metric rownorm_acc_corr=0.745
+lab finding show
+```
+
+Each finding: `{id: F1, text, source, metric, created}`. Findings are the *only* legal parents
+of a hypothesis. This is what turns mistral's orphaned round-9 result into the thing that
+*spawns* the next experiment instead of only ruling one out.
+
+## 3. Grounding: a hypothesis must cite a finding
+
+`lab hyp new "CLAIM" --from F1[,F3]` now **requires** `--from` naming registered findings and
+stores them on the hypothesis (`findings: [...]`). `lab probe`/`lab confirm` refuse a `--hyp`
+that has no findings. Bootstrapping (before any measurement exists) is possible with
+`--from none`, which is *logged loudly* as an ungrounded hypothesis so it is visible in review.
+
+Effect: the loop becomes **measure → finding → hypothesis(cites finding) → intervention →
+probe → confirm**. A knob tweak with no finding behind it can no longer be registered, which is
+exactly the behaviour main/mistral/Glimmer defaulted to.
+
+## 4. Honest instrument: evidence weighting in `belief.py`
+
+`belief.py test ID SEED RESULT_JSON [--source probe|full|diagnostic]` (default `probe` for a
+branch result, `full` for a 40-epoch run — inferred from the result JSON's `epochs_done` when
+the flag is omitted).
+
+- **Posterior**: a probe result contributes **half its log-odds** (`weight 0.5`); full and
+  diagnostic contribute full weight. A cheap probe can no longer swing the posterior to 0.95.
+- **Status cap**: `ESTABLISHED` requires **at least one non-probe PASS**. Probe-only evidence
+  caps at `inconclusive`, with the reason printed. This structurally kills the exact pathway
+  that produced mistral's B7/B8 (0.9921 ESTABLISHED on a probe, then full run killed).
+- The belief's result records now carry `source`, so the ledger shows how each fact was earned.
+
+## 5. Win condition, operator routing, anti-fabrication (next increment)
+
+- **Mechanism ledger**: a confirmed mechanism (belief ESTABLISHED on ≥1 full run, tied to a
+  finding) is recorded as `kind: mechanism` and counted in `lab status` as the primary success
+  metric — above `promote`. Combing knobs stops looking like progress.
+- **Operator routing in `promote.decide`**: when a gain *clears the noise threshold on ≥2
+  seeds* (i.e. it is real) but `Δgap > GAP_TOL`, emit `kind: operator_decision` and write a
+  one-line flag into `NEXT.md` instead of a flat rejection. This is `main`'s correct behaviour,
+  made automatic for all branches.
+- **`lab verify-master`** (run at session start by both engines): assert master's
+  `code_hash` equals the `code_hash` of a completed, non-killed `confirm` run in the ledger.
+  If not, fail loudly — this makes the `diagnosis-first` hand-pasted recipe impossible.
+
+## 6. Causal memory: `theory.md` + abstracting digest (next increment)
+
+- Add `theory.md` (held under `Runtime/lab/`, like `facts.md`): the **current model of the
+  bottleneck** — what binds, what is ruled out, and the single most informative next
+  measurement. The prompt requires revising it each round; it is the object that carries a
+  *theory* across resets, which the episodic `memory.md`/digest never did.
+- The digest step must **abstract** ("late-LR family: futile across exp_5–9"), not reformat one
+  block per experiment. Prompt instruction + a soft check that the digest is materially shorter
+  than `memory.md`.
+
+### Checklist
+
+- [x] finding registry + `lab finding` command
+- [x] hypothesis must cite a finding (`hyp new --from`); probe/confirm enforce grounding
+- [x] belief.py evidence weighting + ESTABLISHED requires a non-probe pass
+- [x] `lab status` surfaces findings and probe→full agreement
+- [ ] mechanism ledger + `lab status` mechanism count
+- [ ] `promote.decide` operator_decision routing
+- [ ] `lab verify-master` guard, wired into both engines' session start
+- [ ] `theory.md` + abstracting-digest prompt changes (claude-code **and** qwen prompts in sync)
+- [ ] validation round on a live GPU host (both modes)
+
+## 7. Two-mode parity
+
+Every prompt change lands in **both** `build_system_prompt()`/`build_brief()` (claude-code) and
+`build_qwen_system()`/`build_qwen_episode()` (qwen/mistral) in `src/prompt.py`. Every new lab
+command is in `COMMANDS` (shared by both). `belief.py` is standalone and shared. No mode-specific
+science logic.

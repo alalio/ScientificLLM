@@ -205,9 +205,13 @@ def cmd_probe(argv):
     # measurement: the --hyp id must exist, and any --belief id must be
     # registered in beliefs.json (belief.py new) before the probe runs.
     hs = read_json(HYP) or []
-    if not any(h.get("id") == a.hyp for h in hs):
-        errors.append(f"--hyp {a.hyp} is not registered (lab hyp new \"claim\" first; "
-                      "the hypothesis must explain a measurement)")
+    hyp_rec = next((h for h in hs if h.get("id") == a.hyp), None)
+    if hyp_rec is None:
+        errors.append(f"--hyp {a.hyp} is not registered (lab hyp new \"claim\" --from F# first; "
+                      "the hypothesis must be grounded in a measured finding)")
+    elif not hyp_rec.get("findings"):
+        print(f"  NOTE: {a.hyp} is ungrounded (no finding cited). A grounded hypothesis "
+              "names the measurement it attacks — see `lab finding`.", flush=True)
     if a.belief:
         bs = read_json(BELIEFS) or []
         if not any(b.get("id") == a.belief for b in bs):
@@ -614,6 +618,29 @@ def cmd_status(argv):
             if b.get("status", "open") == "open":
                 crit = f"[{b.get('metric', '?')} {b.get('op', '?')} {b.get('threshold')}]"
                 print(f"  {b['id']}: {b.get('claim', '')[:90]} {crit}")
+    # v2 — findings registry: the grounded observations a hypothesis must cite.
+    fs = load_findings()
+    if fs:
+        print(f"findings: {len(fs)} (a hypothesis must cite one: lab hyp new \"...\" --from F#)")
+        for f in fs[-6:]:
+            print(f"  {f['id']}: {f.get('text', '')[:100]}")
+    else:
+        print("findings: none yet — `lab finding new \"...\" --source <errors.json|probe id>` "
+              "before registering a hypothesis")
+    # v2 — probe->full agreement: does a 5-epoch probe predict the full run? If this
+    # is low, stop trusting probes as facts (the whole point of source-weighting).
+    agree = tot = 0
+    for b in bs:
+        res = b.get("results", [])
+        probe_pass = any(r.get("pass") and r.get("source", "probe") == "probe" for r in res)
+        full = [r for r in res if r.get("source") in ("full", "diagnostic")]
+        if probe_pass and full:
+            tot += 1
+            if any(r.get("pass") for r in full):
+                agree += 1
+    if tot:
+        print(f"probe->full agreement: {agree}/{tot} probe-passing beliefs survived a full run"
+              + ("  (probes are NOT predictive here — treat them as hints)" if agree * 2 < tot else ""))
     # FIX 3 — surface unprobed exps before the agent creates another one.
     unprobed = unprobed_exps()
     if unprobed:
@@ -744,22 +771,84 @@ def cmd_smoke(argv):
     sys.exit(0 if ok else 1)
 
 
+def load_findings():
+    return read_json(FINDINGS) or []
+
+
+def cmd_finding(argv):
+    """v2 — register a measured observation. Findings are the only legal parent of a
+    hypothesis, so a diagnosis can *generate* an experiment, not only veto a knob."""
+    if not argv or argv[0] not in ("new", "show"):
+        sys.exit('usage: finding new "observation" --source SRC [--metric k=v] | finding show')
+    fs = load_findings()
+    if argv[0] == "show":
+        if not fs:
+            print("no findings yet (lab finding new \"...\" --source <analysis/errors.json|probe id|dynamics>)")
+        for f in fs:
+            print(f"{f['id']:5} {f.get('text', '')}")
+            print(f"      source: {f.get('source', '?')}"
+                  + (f"   metric: {f['metric']}" if f.get('metric') else ""))
+        return
+    ap = argparse.ArgumentParser(prog="finding new")
+    ap.add_argument("text", nargs="+")
+    ap.add_argument("--source", required=True,
+                    help="where it was measured: an analysis json, a probe/confirm id, "
+                         "dynamics.jsonl, or `lab errors/curve/frontier`")
+    ap.add_argument("--metric", default="", help="optional key=value the finding rests on")
+    a = ap.parse_args(argv[1:])
+    text = " ".join(a.text).strip()
+    if not text:
+        sys.exit("finding new requires an observation")
+    n = 1
+    while any(f.get("id") == f"F{n}" for f in fs):
+        n += 1
+    fid = f"F{n}"
+    fs.append({"id": fid, "text": text, "source": a.source, "metric": a.metric,
+               "created": int(time.time())})
+    FINDINGS.write_text(json.dumps(fs, indent=1))
+    ledger({"kind": "finding", "id": fid, "text": text, "source": a.source,
+            "metric": a.metric})
+    print(f"{fid} registered: {text}")
+    print(f"  source: {a.source}" + (f"   metric: {a.metric}" if a.metric else ""))
+    print(f"  A hypothesis may now cite it: lab hyp new \"...\" --from {fid}")
+
+
 def cmd_hyp(argv):
     if not argv:
-        sys.exit("usage: hyp new \"claim\" | hyp set H# --status open|confirmed|refuted|inconclusive [--ledger ID ...]")
+        sys.exit('usage: hyp new "claim" --from F#[,F#] | '
+                 "hyp set H# --status open|confirmed|refuted|inconclusive [--ledger ID ...]")
     hs = read_json(HYP) or []
     if argv[0] == "new":
-        claim = " ".join(argv[1:]).strip()
+        ap = argparse.ArgumentParser(prog="hyp new")
+        ap.add_argument("claim", nargs="+")
+        ap.add_argument("--from", dest="frm", default="none",
+                        help="finding id(s) this hypothesis is grounded in (F#[,F#]); "
+                             "omitting it (or 'none') registers an UNGROUNDED hypothesis, "
+                             "logged for review — a grounded one names the measurement it attacks")
+        a = ap.parse_args(argv[1:])
+        claim = " ".join(a.claim).strip()
         if not claim:
             sys.exit("hyp new requires a claim")
+        cited = [] if a.frm.strip().lower() == "none" else \
+            [x.strip() for x in a.frm.split(",") if x.strip()]
+        known = {f["id"] for f in load_findings()}
+        missing = [c for c in cited if c not in known]
+        if missing:
+            sys.exit(f"unknown finding(s) {missing}; register with `lab finding new ...` "
+                     f"first (known: {sorted(known) or 'none'}). A hypothesis must be "
+                     "grounded in a measurement.")
         n = 1
         while any(h.get("id") == f"H{n}" for h in hs):
             n += 1
         hid = f"H{n}"
         hs.append({"id": hid, "claim": claim, "status": "open", "ledger": [],
-                   "created": int(time.time())})
+                   "findings": cited, "created": int(time.time())})
         HYP.write_text(json.dumps(hs, indent=1))
-        print(hid)
+        if not cited:
+            print(f"{hid} (UNGROUNDED — no finding cited; this is logged for review)")
+        else:
+            print(f"{hid} grounded in {cited}")
+        ledger({"kind": "hyp_new", "id": hid, "claim": claim, "findings": cited})
         return
     if argv[0] == "set":
         ap = argparse.ArgumentParser(prog="hyp set")
@@ -1216,6 +1305,7 @@ COMMANDS = {
     "confirm": cmd_confirm,
     "promote": promote.cmd_promote,
     "hyp": cmd_hyp,
+    "finding": cmd_finding,
     "tail": cmd_tail,
     "kill": cmd_kill,
     "wait": cmd_wait,
