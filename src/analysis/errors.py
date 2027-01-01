@@ -82,8 +82,13 @@ def load_data(code_dir, images):
     tr_idx = torch.from_numpy(np.concatenate(tr_idx))
     step = max(1, math.ceil(len(va_idx) / images))
     va_idx = va_idx[::step][:images]
-    return ({"val_x": x[va_idx], "val_y": y[va_idx],
-             "train_x": x[tr_idx], "train_y": y[tr_idx],
+    # uint8 -> float[0,1], matching master/data.py `to_input` (x.float()/255). The
+    # model expects normalised float; feeding raw uint8 crashes the conv. Converting
+    # the subsampled subsets here fixes errors.py AND every script that imports this
+    # loader (significance/perclass_calibration/grad_noise/hessian_spectrum).
+    to_float = lambda t: t.float().div_(255)
+    return ({"val_x": to_float(x[va_idx]), "val_y": y[va_idx],
+             "train_x": to_float(x[tr_idx]), "train_y": y[tr_idx],
              "classes": list(tr.classes)}, config)
 
 
@@ -232,7 +237,7 @@ def main():
 
     # ---- superclass confusion (mapped subset only)
     sup = np.array([super_of[c] for c in y_np])
-    psup = np.array([super_of[classes[p]] for p in pred_np])
+    psup = np.array([super_of[p] for p in pred_np])      # p is a class index, like c
     mapped = sup != "unmapped"
     err_mapped = err & mapped
     within = (round(float((err_mapped & (sup == psup)).sum() / err_mapped.sum()), 3)
@@ -272,13 +277,23 @@ def main():
     for k in ckpts:
         all_wrong &= ~np.array(per_ckpt[k]["correct"])[tail]
     tail_wrong_frac = float(all_wrong.mean())
-    val_acc = head_acc / 100
-    ceiling = round(100 * (val_acc + (1 - val_acc) * tail_wrong_frac), 2)
+    # Ceiling over ALL val images: examples wrong at EVERY checkpoint are never
+    # learned by this recipe (likely mislabel/ambiguity). The achievable ceiling is
+    # 100% minus that never-learnable fraction. (The old formula ADDED the wrong-tail
+    # fraction to val_acc, so "more consistently wrong" pushed the ceiling UP — a
+    # self-contradiction; fixed to go DOWN as more examples are unlearnable.)
+    never_right = np.ones(len(y_np), dtype=bool)
+    for k in ckpts:
+        never_right &= ~np.array(per_ckpt[k]["correct"])
+    unlearnable_frac = float(never_right.mean())
+    ceiling = round(100 * (1 - unlearnable_frac), 2)
     noise_audit = {"tail_frac": a.tail_frac, "tail_size": int(len(tail)),
                    "tail_consistently_wrong_frac": round(tail_wrong_frac, 3),
+                   "unlearnable_frac": round(unlearnable_frac, 3),
                    "val_ceiling_estimate": ceiling,
-                   "note": "ceiling = val_acc + (1-val_acc)*frac(tail wrong at ALL ckpts): "
-                           "if the top-loss tail is mislabels/ambiguity, no recipe reaches 100%"}
+                   "note": "ceiling = 100*(1 - frac wrong at EVERY checkpoint): those "
+                           "examples are never learned (mislabel/ambiguity), so no recipe "
+                           "on this data exceeds the ceiling"}
 
     hints = {}
     top10 = final["topk"]["10"]
@@ -289,9 +304,9 @@ def main():
         if top10 - head_acc <= 5 and abs(ncm - head_acc) <= 2:
             hints["H-representation"] = (f"plausible: top10 {top10} ~= top1 {head_acc} and "
                                          f"NCM {ncm} ~= head -> features cannot separate the classes")
-    if tail_wrong_frac >= 0.5:
-        hints["H-data-ceiling"] = (f"plausible: {round(100 * tail_wrong_frac)}% of the top-loss "
-                                   f"tail is wrong at every checkpoint -> measurable ceiling ~{ceiling}")
+    if unlearnable_frac >= 0.05:
+        hints["H-data-ceiling"] = (f"plausible: {round(100 * unlearnable_frac)}% of val is wrong at "
+                                   f"EVERY checkpoint (never learned) -> ceiling ~{ceiling}, below 100%")
 
     result = {"run": str(run), "code_dir": str(code), "images": int(len(y_np)),
               "checkpoints": ckpts,
