@@ -48,7 +48,7 @@ def main():
     ap = argparse.ArgumentParser(prog="hessian_spectrum")
     ap.add_argument("--run", required=True)
     ap.add_argument("--code", required=True)
-    ap.add_argument("--batch", type=int, default=512)
+    ap.add_argument("--batch", type=int, default=64, help="small: double-backward is memory-heavy on CPU")
     ap.add_argument("--iters", type=int, default=12, help="power-iteration steps")
     ap.add_argument("--trace", type=int, default=0, help="Hutchinson samples (0 = skip)")
     ap.add_argument("--out", required=True)
@@ -67,16 +67,23 @@ def main():
     xb, yb = d["train_x"][:a.batch], d["train_y"][:a.batch]
     loss = F.cross_entropy(model(xb).float(), yb)
     grads = torch.autograd.grad(loss, params, create_graph=True)
-    lam = top_eigenvalue(grads, params, a.iters)
+    # Power iteration converges to the eigenvalue of largest MAGNITUDE (which can be
+    # negative). Its magnitude is the spectral radius = the sharpness/curvature scale
+    # (well-defined, >=0); report that, plus the signed dominant eigenvalue for
+    # transparency. (Reporting the raw signed value alone gave a misleading negative
+    # "lambda_max".)
+    dominant = top_eigenvalue(grads, params, a.iters)
     tr = hutchinson_trace(grads, params, a.trace) if a.trace else None
 
-    out = {"lambda_max": round(lam, 4), "loss": round(float(loss), 4),
-           "batch": a.batch, "iters": a.iters}
+    out = {"curvature_spectral_radius": round(abs(dominant), 4),
+           "dominant_eigenvalue": round(dominant, 4),
+           "loss": round(float(loss), 4), "batch": a.batch, "iters": a.iters}
     if tr is not None:
         out["hessian_trace_est"] = round(tr, 2)
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(json.dumps(out, indent=1))
-    print(f"hessian: lambda_max {out['lambda_max']} (sharpness; lower = flatter) "
+    print(f"hessian: curvature (|dominant eig|) {out['curvature_spectral_radius']} "
+          f"(sharpness; lower = flatter; dominant eig {out['dominant_eigenvalue']}) "
           f"at loss {out['loss']} over batch {a.batch}"
           + (f" | trace~{out['hessian_trace_est']}" if tr is not None else ""))
 
