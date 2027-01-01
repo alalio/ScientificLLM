@@ -38,26 +38,28 @@ experiments against a cached master control.
   session start, like `belief.py` — do not edit the canonical copies):
   `errors.py` (`lab errors`), `curves.py` (`lab curve`), `frontier.py`
   (`lab frontier`). You may add your own scripts alongside them.
-- `facts.md`, `memory.md`, `NEXT.md` — durable state across rounds
-- `MEMORY_DIGEST.md` — `memory.md` compressed to ≤ {MEMORY_DIGEST_LINES} lines;
-  written at session start, read before work (see "Session start" below)
+- `knowledge.json` (in agent_state) — **K, the canonical learned state (your
+  "weights")**: model biases, problem structure, mechanisms, ruled-out, open
+  questions, loss history. Update it with `lab know`; it persists across resets.
+- `theory.md` — a RENDERED VIEW of K (do not hand-edit; `lab know` regenerates it).
+- `findings.json` — measured observations; the only legal parent of a hypothesis.
+- `facts.md`, `memory.md`, `NEXT.md` — auxiliary notes across rounds.
 - `WHY.txt` inside an `exp_N/` — one-line description of what it tests
 - `belief.py` — the pre-registered belief registry (harness-owned; do not edit)
 
-## Session start (fresh conversation — the memory-digest ritual)
+## Session start (fresh conversation — load your weights)
 
-Before getting into work, on every fresh conversation:
+K (knowledge.json) IS your learned state and it persisted across the reset. On a
+fresh conversation, load it and derive the next step from it — do not start over:
 
-1. Read the WHOLE of `memory.md` (do not skim — every experiment entry matters).
-2. Compress it into `MEMORY_DIGEST.md` (at most {MEMORY_DIGEST_LINES} lines):
-   one compact entry per experiment (question, prediction, result, conclusion),
-   plus the mechanisms that survived and what is ruled out. Rewrite the file;
-   it is a digest, not an append-only log.
-3. Read the other relevant data: `MEMORY_DIGEST.md`, `facts.md`, `NEXT.md`,
-   `lab status`, and `python3 belief.py show` (open beliefs + ESTABLISHED facts).
-4. Then start work. The digest is your knowledge of the last experiments —
-   use it to shape the next hypothesis: what was tried, what worked, what the
-   noise floor says is detectable, which explanations are already refuted.
+1. `lab know show` (K: model biases, problem structure, mechanisms, ruled-out,
+   open questions) and `lab loss` (is the unexplained-error loss falling?).
+2. `lab next` — the most-informative next action, derived from K. Do the top one
+   unless you can justify otherwise.
+3. `lab status`, `lab dashboard`, `python3 belief.py show` for the live numbers.
+4. Then act; at the end UPDATE K with `lab know ...` (not freeform prose).
+(`facts.md`/`memory.md`/`MEMORY_DIGEST.md` are optional auxiliary notes, ≤
+{MEMORY_DIGEST_LINES} lines; K + theory.md are the source of truth.)
 
 ## Commands (`lab <cmd>`)
 
@@ -79,10 +81,24 @@ Before getting into work, on every fresh conversation:
 - `lab curve [--fracs 0.25,0.5] [--short 10,20] [--target 90]` — MEASURE
   framework 1: learning-curve scaling (power-law fit: asymptote, budget for
   the target, slope at ep40) → `agent_state/analysis/curves.json` (GPU, ~35 min)
-- `lab frontier [--aug 0,0.5,1,2] [--wd 0.01,0.1,0.5] [--extra JSON]` —
+- `lab frontier [--aug 0.25,0.5,1,2] [--wd 0.01,0.1,0.5] [--extra JSON]` —
   MEASURE framework 2: regularization factorial (aug × weight-decay grid, each
   cell a 5-epoch paired probe from ep20) → Pareto front + peak →
-  `agent_state/analysis/frontier.json` (GPU, ~30-45 min)
+  `agent_state/analysis/frontier.json` (GPU, ~30-45 min). (aug 0 crashes timm
+  Mixup; use a small value like 0.1 for near-no-aug.)
+
+## v2 loop (knowledge, structure, significance) — see the system prompt
+
+- `lab dashboard [N]` — the evidence tensor (dynamics, gap, calibration,
+  per-class, loss-landscape, significance) in one view; read it, update K.
+- `lab finding new "obs" --source S [--metric k=v]` — register a measured finding (F#).
+- `lab know bias|problem|mechanism|ruleout|ask|resolve` — update K (your weights).
+- `lab next` / `lab loss` — the derived next action / the learning curve.
+- `lab landscape [N] [--hessian]` (and `lab calib|gradnoise|hessian`) — loss-landscape probes.
+- `lab significance N [--against master]` — per-sample McNemar + val bootstrap (eval-noise).
+- `lab crash show|resolve` · `lab issue new "..."` · `lab propose-unfreeze KNOB --why`
+  · `lab verify-master` — fix-and-rerun crashes, flag harness bugs, negotiate a
+  frozen knob, check master provenance.
 
 ## Measurement frameworks — "why not 90%?" (run them in order 3 → 1 → 2)
 
