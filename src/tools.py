@@ -483,18 +483,23 @@ def cmd_confirm(argv):
         # the outcome is uncertain. Cap at 3 seeds.
         t = targets[0]
         sigma, thr = noise_sigma(full=True), full_run_threshold()
+        # Only seeds with a matched master full run can be PAIRED (master/run=s0,
+        # noise/full_s{k}). Don't train a seed we can't pair — it would just waste a
+        # ~22-min run. Typically that's seeds 0 and 1.
+        cand_seeds = [s for s in range(4) if (master_run_for_seed(s) / "metrics.json").exists()]
+        if len(cand_seeds) < 2:
+            print(f"  only {cand_seeds} have a matched master run; a paired election needs >=2. "
+                  f"Running those; add master seeds via the baseline/noise step for more.")
         deltas = []
-        for s in (0, 1, 2):
+        for s in cand_seeds:
             rec = confirm_run(t, s, a, master_m)
             if rec["status"] != "done":
                 print("  run did not finish; stopping sequential election.")
                 break
             d = paired_delta(t, s)
             if d is None:
-                print(f"  no matched master seed {s} to pair against; stopping "
-                      f"(master seeds present: "
-                      f"{[k for k in range(4) if (master_run_for_seed(k)/'metrics.json').exists()]}).")
-                break
+                print(f"  seed {s} could not be paired; skipping.")
+                continue
             deltas.append(d)
             if s == 0 and d <= 0:
                 print(f"  seed 0 paired Δ {d:+.2f} ≤ 0 — a loser; no more seeds.")
@@ -707,7 +712,8 @@ def cmd_status(argv):
     # v2 — confirmed mechanisms are the PRIMARY success metric (above promotions):
     # an ESTABLISHED belief already requires a non-probe pass under the new rule.
     mechs = [b for b in bs if b.get("status") == "ESTABLISHED"]
-    npromote = sum(1 for r in ledger_all() if r.get("kind") == "promote")
+    allrows = ledger_all()          # read the ledger ONCE; reuse below (was read ~3x/call)
+    npromote = sum(1 for r in allrows if r.get("kind") == "promote")
     print(f"confirmed mechanisms: {len(mechs)} (ESTABLISHED beliefs — the primary goal); "
           f"promotions: {npromote}")
     # v2 — unresolved crashes block a clean stop: fix the code and rerun.
@@ -722,7 +728,7 @@ def cmd_status(argv):
     if issues:
         print(f"OPEN HARNESS ISSUES: {len(issues)} (lab issue show) — recorded for the operator")
     # v2 — pending unfreeze requests await an operator decision.
-    pend = [r for r in ledger_all() if r.get("kind") == "unfreeze_request"]
+    pend = [r for r in allrows if r.get("kind") == "unfreeze_request"]
     appr = unfrozen_knobs()
     pend = [r for r in pend if r.get("knob") not in appr]
     if pend:

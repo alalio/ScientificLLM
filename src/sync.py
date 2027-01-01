@@ -52,6 +52,15 @@ INCLUDE_FILES = [
     "Runtime/agent_state/harness.json",
     "Runtime/agent_state/session.json",
     "Runtime/agent_state/analysis/master_run.json",
+    # --- v2 learned state: the "weights" that MUST persist across sessions, or
+    # the context-as-model design is silently broken (K reset to empty, grounded
+    # hypotheses cite missing findings, the hand-off trajectory is lost).
+    "Runtime/agent_state/knowledge.json",      # K — the canonical knowledge state
+    "Runtime/agent_state/findings.json",       # findings hypotheses are grounded in
+    "Runtime/lab/theory.md",                   # rendered view of K
+    "Runtime/agent_state/trajectory.jsonl",    # the 12h hand-off log
+    "Runtime/agent_state/harness_issues.jsonl",  # recorded harness bugs
+    "Runtime/agent_state/unfrozen.json",       # operator-approved knob unfreezes
 ]
 
 INCLUDE_GLOBS = [
