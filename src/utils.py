@@ -119,9 +119,13 @@ N_ROUNDS_BEFORE_RESET = int(os.environ.get("HARNESS_N_ROUNDS_BEFORE_RESET", "1")
 # FIX 1 — was 32 / 20 / 900 / 32. A context reset costs ~4–6 tool calls of
 # orientation (status, facts, NEXT, ledger path). 20 tools is too tight for
 # edit + verify + launch. Qwen4 is 256k context — we can afford ~10x.
-ROUND_TURNS = 150
-ROUND_TOOLS = 60
-ROUND_WALL_S = 3600
+# Round budget: the local serving models are slow (single reasoning steps can run
+# minutes), so a 1h wall cut rounds off mid-work. Give a round 3h and scale the
+# tool/turn caps up so the WALL is the binding limit, not tools/turns. Override
+# via env if needed.
+ROUND_TURNS = int(os.environ.get("HARNESS_ROUND_TURNS", "400"))
+ROUND_TOOLS = int(os.environ.get("HARNESS_ROUND_TOOLS", "200"))
+ROUND_WALL_S = int(os.environ.get("HARNESS_ROUND_WALL_S", "10800"))   # 3h (was 3600)
 ROUND_MAX_STALE = 3
 # Stop the session after this many consecutive rounds with NO new experiment.
 # An "experiment" = a ledger record of kind probe_started / probe / confirm /
