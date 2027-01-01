@@ -1250,7 +1250,9 @@ def cmd_frontier(argv):
     ap.add_argument("--from", dest="frm", type=int, default=20)
     ap.add_argument("--epochs", type=int, default=5)
     ap.add_argument("--seeds", default="0")
-    ap.add_argument("--aug", default="0,0.5,1,2", help="augmentation-strength multipliers")
+    ap.add_argument("--aug", default="0.25,0.5,1,2",
+                    help="augmentation-strength multipliers (avoid 0: timm Mixup with "
+                         "alpha=0 crashes; use a small value like 0.1 for near-no-aug)")
     ap.add_argument("--wd", default="0.01,0.1,0.5", help="weight-decay values")
     ap.add_argument("--extra", default="{}",
                     help="JSON overrides applied to every cell (e.g. LABEL_SMOOTHING, "
@@ -1627,7 +1629,8 @@ def cmd_hessian(argv):
     a = ap.parse_args(argv)
     r = _probe_run("hessian_spectrum", _resolve_run(a.target), STATE / "analysis" / "hessian.json",
                    ("--batch", str(a.batch), "--iters", str(a.iters)))
-    ledger({"kind": "analysis", "script": "hessian", "lambda_max": r.get("lambda_max"),
+    ledger({"kind": "analysis", "script": "hessian",
+            "curvature_spectral_radius": r.get("curvature_spectral_radius"),
             "out": "analysis/hessian.json"})
 
 
@@ -1681,9 +1684,9 @@ def cmd_dashboard(argv):
     # inductive biases are actually USED, and sharpness of the minimum.
     model_structure = {
         "ncm_vs_head": errs.get("ncm"),              # NCM>>head: head is the bottleneck
-        "fisher_ratio": errs.get("fisher"),          # between/within class separability
+        "fisher_ratio": (errs.get("ncm") or {}).get("mean_fisher_ratio"),  # between/within separability
         "cka_ep20_vs_final": errs.get("cka_ep20_vs_final"),   # is representation still forming?
-        "lambda_max_sharpness": hess.get("lambda_max"),
+        "curvature_sharpness": hess.get("curvature_spectral_radius"),
         "attn_entropy": _dyn("attn_entropy"), "branch_ratio": _dyn("branch_ratio"),
         "dead_channels": _dyn("dead_channels"), "logit_std": _dyn("logit_std"),
     }
