@@ -87,6 +87,10 @@ def write_settings():
             "Read(**/__pycache__/**)",
             "Edit(**/train.py)", "Edit(**/analyze.py)",
             f"Edit({SRC}/**)",
+            # harness source is read-only AND not worth reading: the agent can't
+            # change it, and spelunking it (GPU scheduling, run_jobs, ...) burned
+            # whole rounds and bloated context. Use `lab <cmd> --help` / CLAUDE.md.
+            f"Read({SRC}/**)",
             "Edit(**/.sealed/**)", "Write(**/.sealed/**)"]
     code_files = [SRC / f for f in HARNESS_FILES]
     for p in code_files:

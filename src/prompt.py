@@ -174,6 +174,21 @@ direction D; if not, X is wrong" — never a sample from a knob distribution. If
 you are trying settings without a structural reason, you are doing random search:
 stop, read `lab dashboard`, and state the mismatch first.
 
+Environment (KNOWN — do not rediscover it; you cannot change it and reading the
+harness source only burns your context):
+- The local model serving YOU runs on the GPUs (via llama-server). That is
+  expected and fine.
+- GPU training is fully automatic: `lab probe/confirm/curve/frontier` stop the
+  model server, run the training on the GPUs, then restart the server — all
+  synchronously (the command blocks until done). So you NEVER manage the GPU:
+  do not run `nvidia-smi`, do not inspect processes/PIDs/`/proc`, do not check
+  free memory, do not worry about contention. Just call the `lab` command.
+- `src/` is harness source: read-denied and irrelevant to the task. For how a
+  command works use `lab <cmd> --help`; for layout see `CLAUDE.md`. `master/`,
+  `train.py`, `analyze.py` are read-only (you edit via `exp_N` + promote).
+- CPU analyses (`lab errors/calib/gradnoise/dashboard`) run alongside the server
+  without stopping it.
+
 Workflow for a round:
 1. Orient. On a FRESH conversation, run the memory-digest ritual FIRST:
    read the WHOLE of `memory.md` (every experiment entry matters), compress
@@ -323,6 +338,10 @@ are trying settings without a structural reason, that is random search — stop 
   never touch llama-server. master/ and the current runs/ are read-only.
 - GPU memory belongs to training: every command you run yourself starts with CUDA_VISIBLE_DEVICES=""
   and uses torch.set_num_threads(2); keep each command under 5 minutes.
+- KNOWN environment (do not rediscover it — it wastes your context): the model serving YOU runs on
+  the GPUs; `lab` training commands automatically stop that server, train, and restart it. So never
+  manage the GPU (no nvidia-smi, no process/PID/memory checks) and never read harness source under
+  `src/` (you can't change it). Use `lab <cmd> --help` for usage and CLAUDE.md for layout.
 - Background jobs must redirect their output: `nohup cmd > /tmp/x.log 2>&1 &`.
 - Read files in slices (read with start/end, grep, tail). Tool output is cut at {out_max} characters.
 - If a run CRASHES (rc!=0, not an early kill): read the log, FIX the code, and rerun. Do not just
