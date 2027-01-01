@@ -751,15 +751,17 @@ def cmd_status(argv):
             w = ROOT / x / "WHY.txt"
             if w.exists():
                 print(f"  {x}: {w.read_text().strip()[:100]}")
-    lines = LEDGER.read_text().splitlines()[-15:] if LEDGER.exists() else []
-    print("recent experiments:" if lines else "no experiments yet")
+    # Keep status compact (it used to emit ~17k chars and is read every round,
+    # which bloated context): last 8 records, each line capped.
+    lines = LEDGER.read_text().splitlines()[-8:] if LEDGER.exists() else []
+    print("recent experiments (last 8):" if lines else "no experiments yet")
     for line in lines:
         try:
-            print("  " + summarize(json.loads(line)))
+            print("  " + summarize(json.loads(line))[:160])
         except Exception:
             pass
     if NEXT.exists():
-        print("NEXT.md says: " + NEXT.read_text().strip()[:200])
+        print("NEXT.md says: " + NEXT.read_text().strip()[:160])
 
 
 def cmd_summary(argv):
