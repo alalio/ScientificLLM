@@ -1,0 +1,1 @@
+Finer local attention: PARTITION_SIZES [4,4,4,4] vs [8,8,8,8] for within-superclass detail (F3/F21)

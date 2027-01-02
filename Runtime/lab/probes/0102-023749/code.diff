@@ -1,0 +1,84 @@
+--- master/config.py
++++ exp_8/config.py
+@@ -25,6 +25,9 @@
+ MIXUP_PROB = 1.0
+ MIXUP_SWITCH_PROB = 0.5
+ LABEL_SMOOTHING = 0.1
++MIXUP_ALPHA_DECAY_START = 20  # epoch where mixup/cutmix alphas start decaying
++MIXUP_ALPHA_DECAY_END = 40    # epoch where alphas reach the floor multiplier
++MIXUP_ALPHA_DECAY_FLOOR = 0.1  # alpha multiplier at DECAY_END (exp_2 used 0.25)
+ 
+ # Model
+ STEM_CHANNELS = 64
+--- master/engine.py
++++ exp_8/engine.py
+@@ -3,6 +3,9 @@
+ On a branch (probe), train.py rebuilds the optimizer and schedule from config and keeps only
+ the AdamW moments, so changes to LR, WD, betas or schedule shape take effect at the branch point.
+ """
++import os
++import re
++
+ import torch
+ import torch.nn.functional as F
+ from timm.data.mixup import Mixup
+@@ -38,15 +41,51 @@
+     return optimizer, scheduler
+ 
+ 
++class MixupAlphaDecay:
++    """Linearly decay mixup/cutmix alphas from their config values at
++    MIXUP_ALPHA_DECAY_START to FLOOR x config values at MIXUP_ALPHA_DECAY_END
++    (absolute epochs; branch probes seed the counter from HARNESS_RESUME's
++    ckpt_ep<N>.pt). Partial softening: some margin sharpening, less
++    memorisation than switching mixup off entirely."""
++
++    def __init__(self, mixup):
++        self._mixup = mixup
++        steps_per_epoch = -(-config.TRAIN_IMAGES_PER_CLASS * config.NUM_CLASSES
++                           // config.BATCH_SIZE)  # ceil
++        self._spe = steps_per_epoch
++        self._start = int(getattr(config, "MIXUP_ALPHA_DECAY_START", 20))
++        self._end = int(getattr(config, "MIXUP_ALPHA_DECAY_END", 40))
++        self._floor = float(getattr(config, "MIXUP_ALPHA_DECAY_FLOOR", 0.25))
++        self._calls = 0
++        m = re.search(r"ckpt_ep(\d+)\.pt$", os.environ.get("HARNESS_RESUME") or "")
++        if m:
++            self._calls = int(m.group(1)) * steps_per_epoch
++
++    def __call__(self, x, y):
++        epoch = self._calls // self._spe + 1
++        self._calls += 1
++        if epoch <= self._start:
++            mult = 1.0
++        elif epoch >= self._end:
++            mult = self._floor
++        else:
++            mult = 1.0 - (1.0 - self._floor) * (epoch - self._start) / (self._end - self._start)
++        self._mixup.mixup_alpha = config.MIXUP_ALPHA * mult
++        self._mixup.cutmix_alpha = config.CUTMIX_ALPHA * mult
++        return self._mixup(x, y)
++
++
+ def build_mixup():
+-    return Mixup(
+-        mixup_alpha=config.MIXUP_ALPHA,
+-        cutmix_alpha=config.CUTMIX_ALPHA,
+-        prob=config.MIXUP_PROB,
+-        switch_prob=config.MIXUP_SWITCH_PROB,
+-        mode="batch",
+-        label_smoothing=config.LABEL_SMOOTHING,
+-        num_classes=config.NUM_CLASSES,
++    return MixupAlphaDecay(
++        Mixup(
++            mixup_alpha=config.MIXUP_ALPHA,
++            cutmix_alpha=config.CUTMIX_ALPHA,
++            prob=config.MIXUP_PROB,
++            switch_prob=config.MIXUP_SWITCH_PROB,
++            mode="batch",
++            label_smoothing=config.LABEL_SMOOTHING,
++            num_classes=config.NUM_CLASSES,
++        )
+     )
+ 
+ 

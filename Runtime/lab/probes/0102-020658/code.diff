@@ -1,0 +1,11 @@
+--- master/config.py
++++ exp_7/config.py
+@@ -31,7 +31,7 @@
+ BLOCK_CHANNELS = [64, 128, 128, 128]
+ BLOCK_LAYERS = [2, 3, 2, 1]
+ STRIDES = [1, 2, 1, 1]
+-PARTITION_SIZES = [8, 8, 8, 8]
++PARTITION_SIZES = [4, 4, 4, 4]
+ HEAD_DIM = 32
+ STOCHASTIC_DEPTH = 0.2
+ SQUEEZE_RATIO = 0.25

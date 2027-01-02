@@ -1,0 +1,1 @@
+ATTN_SCALE_BY_HEAD_DIM True->False: attention logit scale feat_dim^-0.5 (original) vs head_dim^-0.5

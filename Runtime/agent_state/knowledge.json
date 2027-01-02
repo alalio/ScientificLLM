@@ -15,6 +15,16 @@
     "F5"
    ],
    "created": 1798838543
+  },
+  {
+   "id": "MB3",
+   "text": "The 11.3pt gap is fitting/bias, not variance: frontier train_clean caps at 60-66 across all aug x wd cells and val tracks train_clean; removing mixup raises train_clean and val together; extra capacity underfits",
+   "finding_ids": [
+    "F10",
+    "F12",
+    "F16"
+   ],
+   "created": 1798854750
   }
  ],
  "problem_structure": [
@@ -33,6 +43,14 @@
     "F1"
    ],
    "created": 1798838543
+  },
+  {
+   "id": "PS3",
+   "text": "The never-learned val tail is partly under-training, not pure label noise: a clean-target decay phase learned ~4.4pts of val that master never learned at any checkpoint (ceiling estimate is recipe-dependent: 71.88 master -> 76.28 exp_1)",
+   "finding_ids": [
+    "F21"
+   ],
+   "created": 1798855485
   }
  ],
  "mechanisms": [
@@ -45,30 +63,58 @@
    ],
    "explains_error_frac": 0.4,
    "created": 1798842462
+  },
+  {
+   "id": "M2",
+   "claim": "Partial softening (mixup-alpha decay ep20->40 to 0.25x) retains about half the clean-phase val gain (+1.2 vs +2.3) with no gap cost (+0.48) - the margin-sharpening benefit is dose-dependent, not binary",
+   "belief_id": "B3",
+   "finding_ids": [
+    "F13",
+    "F15"
+   ],
+   "explains_error_frac": 0.25,
+   "created": 1798854702
   }
  ],
- "ruled_out": [],
+ "ruled_out": [
+  {
+   "claim": "Late-stage capacity (widen [64,128,192,256], deepen [2,3,3,2]) under the frozen 40-epoch recipe",
+   "killed_by": "B4",
+   "created": 1798854702
+  },
+  {
+   "claim": "Earlier OneCycle peak (pct_start 0.1) as a fitting fix",
+   "killed_by": "B5",
+   "created": 1798854702
+  },
+  {
+   "claim": "BN_MOMENTUM 0.1 as a final-val fix (branch probe gain inverts on full run)",
+   "killed_by": "B6",
+   "created": 1798854702
+  },
+  {
+   "claim": "ATTN_SCALE_BY_HEAD_DIM False (original feat_dim scaling)",
+   "killed_by": "B7",
+   "created": 1798854702
+  },
+  {
+   "claim": "Regularisation knobs (aug x wd) as a gap fix - frontier peak within noise of master cell",
+   "killed_by": "F10",
+   "created": 1798854702
+  },
+  {
+   "claim": "Partition size 4 (finer local attention) as a fine-grained fix",
+   "killed_by": "B8",
+   "created": 1798857197
+  }
+ ],
  "open_questions": [
   {
-   "id": "Q1",
-   "question": "Is 90% reachable with more budget (power-law asymptote) or is the recipe/capacity ceiling below it?",
+   "id": "Q4",
+   "question": "Can alpha-decay + a second orthogonal lever (e.g. partition size) stack to >+2 val with gap <= +0.5?",
    "metric": "val_acc",
-   "info_value": 0.9,
-   "created": 1798838543
-  },
-  {
-   "id": "Q2",
-   "question": "Does the 28.1% never-learned val tail reflect label noise/ambiguity (hard ceiling) or under-training of hard examples?",
-   "metric": "val_ceiling",
-   "info_value": 0.8,
-   "created": 1798838543
-  },
-  {
-   "id": "Q3",
-   "question": "Is the 11.3pt gap variance (regularisation) or bias (features cannot separate within-superclass classes)?",
-   "metric": "train_val_gap",
-   "info_value": 0.8,
-   "created": 1798838544
+   "info_value": 0.6,
+   "created": 1798854703
   }
  ],
  "loss_history": [
@@ -80,7 +126,16 @@
    "churn": 5,
    "_items": 5,
    "round": 1
+  },
+  {
+   "unexplained": 0.6,
+   "n_established": 1,
+   "n_mechanisms": 2,
+   "n_open": 1,
+   "churn": 9,
+   "_items": 14,
+   "round": 2
   }
  ],
- "updated": 1798848474
+ "updated": 1798859722
 }

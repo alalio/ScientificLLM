@@ -36,12 +36,66 @@
  {
   "id": "H4",
   "claim": "Late-stage capacity binds: widening stages 3-4 to 192/256 channels and deepening to [2,3,3,2] improves final val vs the 128-channel master, because features (Fisher 0.61, NCM ~= head) under-separate within-superclass classes",
-  "status": "open",
+  "status": "refuted",
   "ledger": [],
   "findings": [
    "F2",
    "F3"
   ],
   "created": 1798847944
+ },
+ {
+  "id": "H5",
+  "claim": "Warmup waste binds fitting: pct_start 0.3 keeps LR below 4e-4 until epoch ~10, so the model spends a quarter of the budget under-trained; pct_start 0.1 (peak at epoch 4) fits faster and improves final val",
+  "status": "refuted",
+  "ledger": [],
+  "findings": [
+   "F5",
+   "F9",
+   "F16"
+  ],
+  "created": 1798851585
+ },
+ {
+  "id": "H6",
+  "claim": "BN_MOMENTUM 0.01 makes running stats adapt over ~100 steps (1.7 epochs); with 59 steps/epoch the eval-time BN statistics lag the training distribution, costing val accuracy. Restoring 0.1 (PyTorch default) improves branch+5ep val vs control",
+  "status": "refuted",
+  "ledger": [],
+  "findings": [
+   "F5"
+  ],
+  "created": 1798852141
+ },
+ {
+  "id": "H7",
+  "claim": "Attention logit scale binds: head_dim^-0.5 (0.177) doubles attention logits vs the original feat_dim^-0.5 (0.088), over-sharpening attention and starving fine-grained feature mixing; restoring the original scale improves branch+5ep val",
+  "status": "refuted",
+  "ledger": [],
+  "findings": [
+   "F2"
+  ],
+  "created": 1798854228
+ },
+ {
+  "id": "H8",
+  "claim": "Finer local attention binds fine-grained detail: partition size 4 (vs 8) gives 4x4 windows at 16x16 and 2x2 at 8x8, so window attention sees local texture instead of near-global context; final val improves vs master",
+  "status": "refuted",
+  "ledger": [],
+  "findings": [
+   "F3",
+   "F21"
+  ],
+  "created": 1798855517
+ },
+ {
+  "id": "H9",
+  "claim": "Dose-response of the established softening mechanism: alpha-decay floor 0.1x (vs 0.25x) gives more val gain than exp_2 (+1.2) while keeping gap widening <= +0.5",
+  "status": "open",
+  "ledger": [],
+  "findings": [
+   "F13",
+   "F15"
+  ],
+  "created": 1798857298
  }
 ]

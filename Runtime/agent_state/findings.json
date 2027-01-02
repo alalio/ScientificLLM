@@ -103,5 +103,61 @@
   "source": "probes/0101-231240",
   "metric": "delta_val_ewma_s1=0.665",
   "created": 1798845488
+ },
+ {
+  "id": "F16",
+  "text": "Capacity confirm exp_3 (10.3M params, [64,128,192,256]x[2,3,3,2]): both seeds early-killed at ep22-23 lagging master by 4.1-4.8 EWMA pts on val AND train_clean (55.9 vs 61.1 at ep22) - under the frozen 40-epoch recipe extra capacity underfits rather than overfits; schedule, not capacity, binds",
+  "source": "exp_3/runs/full_s0",
+  "metric": "delta_val_ewma_s1=-4.83",
+  "created": 1798851506
+ },
+ {
+  "id": "F17",
+  "text": "pct_start 0.1 probe (5ep, seeds 0,1): EWMA delta +0.30/-1.13, mean -0.41, val_loss worse at ep4-5 (+0.11/+0.30) - earlier peak destabilises early training, no warmup-waste benefit detectable",
+  "source": "probes/0102-010124",
+  "metric": "delta_val_ewma_s1=-1.13",
+  "created": 1798852083
+ },
+ {
+  "id": "F18",
+  "text": "BN_MOMENTUM 0.1 probe (branch 20, +5ep, seeds 0,1): EWMA delta +1.36/+0.62, both positive, gap +0.15; smoke val 9.34% at 2 epochs vs master ~4.5% - faster BN adaptation helps early and late, no gap cost",
+  "source": "probes/0102-011512",
+  "metric": "delta_val_ewma_s1=0.62",
+  "created": 1798852565
+ },
+ {
+  "id": "F19",
+  "text": "BN_MOMENTUM 0.1 full confirm: 66.69/67.22 vs master 66.9 (EWMA delta -0.21/+0.32) - branch probe gain +0.88 did NOT survive full run; BN momentum affects early transient only, not asymptote",
+  "source": "exp_5/runs/full_s0",
+  "metric": "final_val_acc=66.69",
+  "created": 1798854177
+ },
+ {
+  "id": "F20",
+  "text": "ATTN_SCALE_BY_HEAD_DIM False probe (branch 20, +5ep, seeds 0,1): EWMA delta +0.37/-0.11, mean +0.13, CI straddles 0 - attention logit scale is not binding",
+  "source": "probes/0102-012700",
+  "metric": "delta_val_ewma_s0=0.37",
+  "created": 1798854629
+ },
+ {
+  "id": "F21",
+  "text": "exp_1 clean-phase run vs master: unlearnable_frac 23.7% (ceiling 76.28) vs 28.1% (71.88) - clean phase learned ~4.4pts of val that master never learned at any checkpoint; Fisher ratio 0.79 vs 0.61; within-superclass error frac unchanged 0.437 vs 0.427",
+  "source": "agent_state/analysis/errors_exp1_s0.json",
+  "metric": "fisher_ratio_exp1=0.792",
+  "created": 1798855485
+ },
+ {
+  "id": "F22",
+  "text": "Partition 4 full confirm: seed 0 final 66.58 (delta -0.32), seed 1 early-killed ep27 lagging -1.2/-2.6/-1.9 - finer windows do not help; global/window mix at partition 8 is not the binding constraint",
+  "source": "exp_7/runs/full_s0",
+  "metric": "final_val_acc=66.58",
+  "created": 1798857197
+ },
+ {
+  "id": "F23",
+  "text": "Alpha-decay floor 0.1x full confirm: 68.34/68.44 (delta +1.44/+1.54, mean +1.49) vs floor 0.25x 67.86/68.25 (mean +1.16); mean gap widening +0.53, just over the +0.5 limit - dose-response confirmed, gap cost appears at deeper softening",
+  "source": "exp_8/runs/full_s0",
+  "metric": "delta_gap_mean=0.53",
+  "created": 1798859249
  }
 ]

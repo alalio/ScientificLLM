@@ -1,0 +1,9 @@
+--- master/config.py
++++ exp_6/config.py
+@@ -42,5 +42,5 @@
+ 
+ # Inherited quirks. Defaults reproduce the original recipe (see CLAUDE.md).
+ BN_MOMENTUM = 0.01             # MBConv BatchNorm; PyTorch default is 0.1
+-ATTN_SCALE_BY_HEAD_DIM = True # False: logits * feat_dim**-0.5 (original); True: head_dim**-0.5
++ATTN_SCALE_BY_HEAD_DIM = False # False: logits * feat_dim**-0.5 (original); True: head_dim**-0.5
+ DECAY_NORM_WEIGHTS = True      # True: LayerNorm/BatchNorm weights get weight decay (original)

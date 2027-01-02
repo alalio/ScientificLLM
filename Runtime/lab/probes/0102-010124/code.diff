@@ -1,0 +1,11 @@
+--- master/config.py
++++ exp_4/config.py
+@@ -13,7 +13,7 @@
+ # Optimizer (AdamW) and OneCycleLR
+ BASE_LEARNING_RATE = 1e-3      # peak of the cycle
+ WEIGHT_DECAY = 0.1
+-PCT_START = 0.3
++PCT_START = 0.1
+ DIV_FACTOR = 25.0
+ FINAL_DIV_FACTOR = 5000
+ GRAD_CLIP = 0.0                # 0 = off

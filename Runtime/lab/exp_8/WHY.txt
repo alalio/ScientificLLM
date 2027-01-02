@@ -1,0 +1,1 @@
+Alpha-decay dose: floor 0.1x (vs exp_2 0.25x) - dose-response prediction of established softening mechanism

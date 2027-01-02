@@ -143,7 +143,7 @@
  {
   "id": "B4",
   "claim": "Wider/deeper late stages improve final val vs master",
-  "status": "open",
+  "status": "inconclusive",
   "prior": {
    "p_pass_if_true": 0.65,
    "p_pass_if_false": 0.3
@@ -153,6 +153,219 @@
   "threshold": 0.6,
   "note": "If late-stage capacity binds (128ch x 1 layer at 8x8), +2.3M params in the discriminative stages should give >0.6pt EWMA gain (P~0.65); if the recipe/optimisation binds instead, extra capacity only adds variance and P~0.3",
   "created": 1798847944,
-  "results": []
+  "results": [
+   {
+    "seed": 0,
+    "value": -4.08,
+    "pass": false,
+    "source": "full",
+    "ts": 1798851506,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/tmp/b4_s0.json"
+   },
+   {
+    "seed": 1,
+    "value": -4.83,
+    "pass": false,
+    "source": "full",
+    "ts": 1798851506,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/tmp/b4_s1.json"
+   }
+  ],
+  "posterior": 0.3514
+ },
+ {
+  "id": "B5",
+  "claim": "Earlier OneCycle peak (pct_start 0.1) improves final val vs master",
+  "status": "inconclusive",
+  "prior": {
+   "p_pass_if_true": 0.65,
+   "p_pass_if_false": 0.3
+  },
+  "metric": "delta_val_ewma",
+  "op": ">",
+  "threshold": 0.6,
+  "note": "If warmup waste binds (short compressed-schedule runs beat master at same epoch), earlier peak should give >0.6pt EWMA gain (P~0.65); if data/optimisation binds instead, schedule reshaping only trades bias for variance and P~0.3",
+  "created": 1798851585,
+  "results": [
+   {
+    "seed": 0,
+    "value": 0.3,
+    "pass": false,
+    "source": "probe",
+    "ts": 1798852083,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/tmp/b5_s0.json"
+   },
+   {
+    "seed": 1,
+    "value": -1.13,
+    "pass": false,
+    "source": "probe",
+    "ts": 1798852083,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/tmp/b5_s1.json"
+   }
+  ],
+  "posterior": 0.52
+ },
+ {
+  "id": "B6",
+  "claim": "BN_MOMENTUM 0.1 improves val vs 0.01",
+  "status": "inconclusive",
+  "prior": {
+   "p_pass_if_true": 0.6,
+   "p_pass_if_false": 0.35
+  },
+  "metric": "delta_val_ewma",
+  "op": ">",
+  "threshold": 0.6,
+  "note": "Stale BN stats should cost ~1pt+ at branch+5ep if the lag binds (P~0.6); if BN stats are not binding (DDP broadcast of rank-0 buffers at eval), delta ~0 and P~0.35",
+  "created": 1798852141,
+  "results": [
+   {
+    "seed": 0,
+    "value": 1.363,
+    "pass": true,
+    "source": "probe",
+    "ts": 1798852565,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/tmp/b6_s0.json"
+   },
+   {
+    "seed": 1,
+    "value": 0.62,
+    "pass": true,
+    "source": "probe",
+    "ts": 1798852565,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/tmp/b6_s1.json"
+   },
+   {
+    "seed": 0,
+    "value": -0.21,
+    "pass": false,
+    "source": "full",
+    "ts": 1798854177,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/tmp/b6_full_s0.json"
+   },
+   {
+    "seed": 1,
+    "value": 0.32,
+    "pass": false,
+    "source": "full",
+    "ts": 1798854177,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/tmp/b6_full_s1.json"
+   }
+  ],
+  "posterior": 0.5267
+ },
+ {
+  "id": "B7",
+  "claim": "ATTN_SCALE_BY_HEAD_DIM False improves val vs True",
+  "status": "inconclusive",
+  "prior": {
+   "p_pass_if_true": 0.55,
+   "p_pass_if_false": 0.35
+  },
+  "metric": "delta_val_ewma",
+  "op": ">",
+  "threshold": 0.6,
+  "note": "If over-sharpened attention binds, halving logits should give >0.6pt EWMA gain (P~0.55); if attention scale is not binding, delta ~0 (P~0.35)",
+  "created": 1798854228,
+  "results": [
+   {
+    "seed": 0,
+    "value": 0.37,
+    "pass": false,
+    "source": "probe",
+    "ts": 1798854629,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/tmp/b7_s0.json"
+   },
+   {
+    "seed": 1,
+    "value": -0.11,
+    "pass": false,
+    "source": "probe",
+    "ts": 1798854629,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/tmp/b7_s1.json"
+   }
+  ],
+  "posterior": 0.5211
+ },
+ {
+  "id": "B8",
+  "claim": "Partition size 4 improves final val vs 8",
+  "status": "inconclusive",
+  "prior": {
+   "p_pass_if_true": 0.55,
+   "p_pass_if_false": 0.35
+  },
+  "metric": "delta_val_ewma",
+  "op": ">",
+  "threshold": 0.6,
+  "note": "If local detail binds within-superclass separation (42.7% of errors within superclass), finer windows should give >0.6pt EWMA gain (P~0.55); if global context binds or the change is neutral, P~0.35",
+  "created": 1798855517,
+  "results": [
+   {
+    "seed": 0,
+    "value": -0.32,
+    "pass": false,
+    "source": "full",
+    "ts": 1798857196,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/tmp/b8_s0.json"
+   },
+   {
+    "seed": 1,
+    "value": -2.0,
+    "pass": false,
+    "source": "full",
+    "ts": 1798857196,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/tmp/b8_s1.json"
+   }
+  ],
+  "posterior": 0.4296
+ },
+ {
+  "id": "B9",
+  "claim": "Alpha-decay floor 0.1x improves val more than floor 0.25x",
+  "status": "inconclusive",
+  "prior": {
+   "p_pass_if_true": 0.6,
+   "p_pass_if_false": 0.35
+  },
+  "metric": "delta_val_ewma",
+  "op": ">",
+  "threshold": 0.6,
+  "note": "Dose-response (F14: gain scales with clean-epoch dose) predicts deeper softening gives >0.6pt EWMA gain vs master (P~0.6); if the benefit saturates at 0.25x or gap explodes, P~0.35",
+  "created": 1798857298,
+  "results": [
+   {
+    "seed": 0,
+    "value": 1.44,
+    "pass": true,
+    "source": "full",
+    "ts": 1798859248,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/tmp/b9_s0.json"
+   },
+   {
+    "seed": 1,
+    "value": 1.54,
+    "pass": true,
+    "source": "full",
+    "ts": 1798859248,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/tmp/b9_s1.json"
+   }
+  ],
+  "posterior": 0.8344
  }
 ]
