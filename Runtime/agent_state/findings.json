@@ -1,0 +1,107 @@
+[
+ {
+  "id": "F1",
+  "text": "Final checkpoint top-1 66.86 but top-5 90.78 and top-10 95.7: true class is usually ranked in top-10, rank-1 decision is the failure",
+  "source": "agent_state/analysis/errors.json",
+  "metric": "top10=95.7",
+  "created": 1798838498
+ },
+ {
+  "id": "F2",
+  "text": "Nearest-centroid readout on final features scores 65.12, only 1.74 below the trained head (66.86); mean Fisher ratio 0.61 - head is not obviously binding vs a centroid readout",
+  "source": "agent_state/analysis/errors.json",
+  "metric": "fisher_ratio=0.61",
+  "created": 1798838498
+ },
+ {
+  "id": "F3",
+  "text": "42.7% of mapped val errors are within the same superclass (3250/5000 images mapped): confusion is fine-grained within superclasses, not across them",
+  "source": "agent_state/analysis/errors.json",
+  "metric": "within_superclass_error_frac=0.427",
+  "created": 1798838499
+ },
+ {
+  "id": "F4",
+  "text": "28.1% of val images are wrong at every checkpoint (ep20, ep30, final) giving a naive ceiling estimate 71.88; confounded by under-training since ep20 top-1 is only 48.74",
+  "source": "agent_state/analysis/errors.json",
+  "metric": "val_ceiling_estimate=71.88",
+  "created": 1798838499
+ },
+ {
+  "id": "F5",
+  "text": "At ep40 train_clean_acc is still rising (77.5 to 78.2 over last 5 epochs) while val_acc is flat (66.5-66.9) and val_loss flat ~1.35; gap 11.31 pts; CKA ep20 vs final 0.6797 (representation still moving late)",
+  "source": "master/run/metrics.json",
+  "metric": "cka_ep20_vs_final=0.6797",
+  "created": 1798838499
+ },
+ {
+  "id": "F6",
+  "text": "Final val ECE 0.1708 (poorly calibrated, overconfident relative to accuracy)",
+  "source": "master/run/metrics.json",
+  "metric": "val_ece=0.1708",
+  "created": 1798838499
+ },
+ {
+  "id": "F7",
+  "text": "Steps axis: val still rising at ep40 (slope ~0.10 pt/epoch) but power-law fit is degenerate (asymptote 522, c=0.05); nominal B*=120.5 epochs for 90% is extrapolation, not evidence",
+  "source": "agent_state/analysis/curves.json",
+  "metric": "budget_for_target=120.5",
+  "created": 1798839871
+ },
+ {
+  "id": "F8",
+  "text": "Data axis: val rises steeply with data (7500->29.75, 15000->55.68, 30000->66.9) but fitted asymptote 79.87 < 90 (c fixed at 1.0, 3 points, subsample runs confound steps)",
+  "source": "agent_state/analysis/curves.json",
+  "metric": "asymptote_data=79.865",
+  "created": 1798839871
+ },
+ {
+  "id": "F9",
+  "text": "Short from-scratch runs beat the master curve at the same epoch count (ep10: 29.36 vs 26.04; ep20: 49.5 vs 48.3), consistent with schedule compression helping early, not with a hard capacity wall",
+  "source": "agent_state/analysis/curves.json",
+  "metric": "ep20_short=49.5",
+  "created": 1798839871
+ },
+ {
+  "id": "F10",
+  "text": "Frontier (branch 20, +5ep, 1 seed): peak a0.25_w0.1 val 58.12/train_clean 65.83 vs master cell a1.0_w0.1 val 56.98/train_clean 63.91 - delta +1.14 within floor 1.81; val tracks train_clean across all 12 cells, no cell with high val and low train: fitting binds, knobs trade bias for variance",
+  "source": "agent_state/analysis/frontier.json",
+  "metric": "floor=1.81",
+  "created": 1798841230
+ },
+ {
+  "id": "F11",
+  "text": "Frontier train_clean caps at 60.3-65.8 across the whole aug x wd grid at branch+5ep: no regularisation setting unlocks fitting; stronger aug/wd only shrink the gap while lowering val",
+  "source": "agent_state/analysis/frontier.json",
+  "metric": "train_clean_range=60.33-65.83",
+  "created": 1798841230
+ },
+ {
+  "id": "F12",
+  "text": "Probe exp_1 (clean from ep20, +5ep, seeds 0,1): delta val EWMA +2.26 and +4.04 vs mixup control, CI80 [+1.13,+5.10] excludes 0, delta val_loss consistently negative; but gap widened +4.08 (limit +0.5) and train_clean rose +6.5/+10.5 - a fit gain with real val improvement, not pure memorisation",
+  "source": "probes/0101-221902",
+  "metric": "delta_gap=4.08",
+  "created": 1798842462
+ },
+ {
+  "id": "F13",
+  "text": "Full confirm exp_1 (clean after ep20, seeds 0,1): final val 69.09/69.40 vs master 66.9 (EWMA delta +2.34/+2.58) but train_clean 93.4 and gap ~24.1 vs master 11.31 - val gain survives full run, memorisation cost is large; promotion blocked by gap rule",
+  "source": "exp_1/runs/full_s0",
+  "metric": "gap=24.18",
+  "created": 1798844299
+ },
+ {
+  "id": "F14",
+  "text": "Dose probe (clean only ep24-25, seeds 0,1): EWMA delta +0.42/+1.96 vs full-clean +2.26/+4.04; mean +1.09, CI80 straddles 0, gap +1.29 - gain scales roughly with clean-epoch dose, not disproportionate in the last 2 epochs",
+  "source": "probes/0101-225840",
+  "metric": "delta_val_ewma_s1=1.958",
+  "created": 1798844804
+ },
+ {
+  "id": "F15",
+  "text": "Alpha-decay probe (first 5 decay epochs only, alpha 1.0->0.69x): EWMA delta +0.00/+0.67, mean +0.43, gap -0.16 - no detectable benefit in the mild-decay window; full-run effect (alpha to 0.25x) untested by this probe",
+  "source": "probes/0101-231240",
+  "metric": "delta_val_ewma_s1=0.665",
+  "created": 1798845488
+ }
+]

@@ -1,0 +1,1 @@
+Late-stage capacity: widen [64,128,192,256] + deepen [2,3,3,2] - features under-separated (Fisher 0.61, F2)

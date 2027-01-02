@@ -1,0 +1,242 @@
+{
+ "manifest": "/kaggle/working/ScientificLLM/Runtime/lab/frontier/539fc780/manifest.json",
+ "floor": 1.81,
+ "n_cells": 12,
+ "cells": [
+  {
+   "tag": "a0.25_w0.01_s0",
+   "aug": 0.25,
+   "wd": 0.01,
+   "set": {
+    "MIXUP_ALPHA": 0.2,
+    "CUTMIX_ALPHA": 0.25,
+    "JITTER": 0.05,
+    "WEIGHT_DECAY": 0.01
+   },
+   "val_acc": 57.64,
+   "train_clean_acc": 65.39,
+   "gap": 7.75,
+   "metrics": "/kaggle/working/ScientificLLM/Runtime/lab/frontier/539fc780/a0.25_w0.01_s0",
+   "is_master_cell": false
+  },
+  {
+   "tag": "a0.25_w0.1_s0",
+   "aug": 0.25,
+   "wd": 0.1,
+   "set": {
+    "MIXUP_ALPHA": 0.2,
+    "CUTMIX_ALPHA": 0.25,
+    "JITTER": 0.05,
+    "WEIGHT_DECAY": 0.1
+   },
+   "val_acc": 58.12,
+   "train_clean_acc": 65.83,
+   "gap": 7.71,
+   "metrics": "/kaggle/working/ScientificLLM/Runtime/lab/frontier/539fc780/a0.25_w0.1_s0",
+   "is_master_cell": false
+  },
+  {
+   "tag": "a0.25_w0.5_s0",
+   "aug": 0.25,
+   "wd": 0.5,
+   "set": {
+    "MIXUP_ALPHA": 0.2,
+    "CUTMIX_ALPHA": 0.25,
+    "JITTER": 0.05,
+    "WEIGHT_DECAY": 0.5
+   },
+   "val_acc": 56.3,
+   "train_clean_acc": 63.28,
+   "gap": 6.98,
+   "metrics": "/kaggle/working/ScientificLLM/Runtime/lab/frontier/539fc780/a0.25_w0.5_s0",
+   "is_master_cell": false
+  },
+  {
+   "tag": "a0.5_w0.01_s0",
+   "aug": 0.5,
+   "wd": 0.01,
+   "set": {
+    "MIXUP_ALPHA": 0.4,
+    "CUTMIX_ALPHA": 0.5,
+    "JITTER": 0.1,
+    "WEIGHT_DECAY": 0.01
+   },
+   "val_acc": 57.98,
+   "train_clean_acc": 65.53,
+   "gap": 7.55,
+   "metrics": "/kaggle/working/ScientificLLM/Runtime/lab/frontier/539fc780/a0.5_w0.01_s0",
+   "is_master_cell": false
+  },
+  {
+   "tag": "a0.5_w0.1_s0",
+   "aug": 0.5,
+   "wd": 0.1,
+   "set": {
+    "MIXUP_ALPHA": 0.4,
+    "CUTMIX_ALPHA": 0.5,
+    "JITTER": 0.1,
+    "WEIGHT_DECAY": 0.1
+   },
+   "val_acc": 58.08,
+   "train_clean_acc": 65.61,
+   "gap": 7.53,
+   "metrics": "/kaggle/working/ScientificLLM/Runtime/lab/frontier/539fc780/a0.5_w0.1_s0",
+   "is_master_cell": false
+  },
+  {
+   "tag": "a0.5_w0.5_s0",
+   "aug": 0.5,
+   "wd": 0.5,
+   "set": {
+    "MIXUP_ALPHA": 0.4,
+    "CUTMIX_ALPHA": 0.5,
+    "JITTER": 0.1,
+    "WEIGHT_DECAY": 0.5
+   },
+   "val_acc": 56.05,
+   "train_clean_acc": 62.73,
+   "gap": 6.68,
+   "metrics": "/kaggle/working/ScientificLLM/Runtime/lab/frontier/539fc780/a0.5_w0.5_s0",
+   "is_master_cell": false
+  },
+  {
+   "tag": "a1.0_w0.01_s0",
+   "aug": 1.0,
+   "wd": 0.01,
+   "set": {
+    "MIXUP_ALPHA": 0.8,
+    "CUTMIX_ALPHA": 1.0,
+    "JITTER": 0.2,
+    "WEIGHT_DECAY": 0.01
+   },
+   "val_acc": 56.78,
+   "train_clean_acc": 63.65,
+   "gap": 6.87,
+   "metrics": "/kaggle/working/ScientificLLM/Runtime/lab/frontier/539fc780/a1.0_w0.01_s0",
+   "is_master_cell": false
+  },
+  {
+   "tag": "a1.0_w0.1_s0",
+   "aug": 1.0,
+   "wd": 0.1,
+   "set": {
+    "MIXUP_ALPHA": 0.8,
+    "CUTMIX_ALPHA": 1.0,
+    "JITTER": 0.2,
+    "WEIGHT_DECAY": 0.1
+   },
+   "val_acc": 56.98,
+   "train_clean_acc": 63.91,
+   "gap": 6.93,
+   "metrics": "/kaggle/working/ScientificLLM/Runtime/lab/controls/539fc780b93b_f20_e5_s0",
+   "is_master_cell": true
+  },
+  {
+   "tag": "a1.0_w0.5_s0",
+   "aug": 1.0,
+   "wd": 0.5,
+   "set": {
+    "MIXUP_ALPHA": 0.8,
+    "CUTMIX_ALPHA": 1.0,
+    "JITTER": 0.2,
+    "WEIGHT_DECAY": 0.5
+   },
+   "val_acc": 55.27,
+   "train_clean_acc": 61.44,
+   "gap": 6.17,
+   "metrics": "/kaggle/working/ScientificLLM/Runtime/lab/frontier/539fc780/a1.0_w0.5_s0",
+   "is_master_cell": false
+  },
+  {
+   "tag": "a2.0_w0.01_s0",
+   "aug": 2.0,
+   "wd": 0.01,
+   "set": {
+    "MIXUP_ALPHA": 1.6,
+    "CUTMIX_ALPHA": 2.0,
+    "JITTER": 0.4,
+    "WEIGHT_DECAY": 0.01
+   },
+   "val_acc": 56.62,
+   "train_clean_acc": 62.33,
+   "gap": 5.71,
+   "metrics": "/kaggle/working/ScientificLLM/Runtime/lab/frontier/539fc780/a2.0_w0.01_s0",
+   "is_master_cell": false
+  },
+  {
+   "tag": "a2.0_w0.1_s0",
+   "aug": 2.0,
+   "wd": 0.1,
+   "set": {
+    "MIXUP_ALPHA": 1.6,
+    "CUTMIX_ALPHA": 2.0,
+    "JITTER": 0.4,
+    "WEIGHT_DECAY": 0.1
+   },
+   "val_acc": 56.37,
+   "train_clean_acc": 62.17,
+   "gap": 5.8,
+   "metrics": "/kaggle/working/ScientificLLM/Runtime/lab/frontier/539fc780/a2.0_w0.1_s0",
+   "is_master_cell": false
+  },
+  {
+   "tag": "a2.0_w0.5_s0",
+   "aug": 2.0,
+   "wd": 0.5,
+   "set": {
+    "MIXUP_ALPHA": 1.6,
+    "CUTMIX_ALPHA": 2.0,
+    "JITTER": 0.4,
+    "WEIGHT_DECAY": 0.5
+   },
+   "val_acc": 55.17,
+   "train_clean_acc": 60.33,
+   "gap": 5.16,
+   "metrics": "/kaggle/working/ScientificLLM/Runtime/lab/frontier/539fc780/a2.0_w0.5_s0",
+   "is_master_cell": false
+  }
+ ],
+ "pareto_front": [
+  "a0.25_w0.1_s0"
+ ],
+ "peak": {
+  "tag": "a0.25_w0.1_s0",
+  "aug": 0.25,
+  "wd": 0.1,
+  "set": {
+   "MIXUP_ALPHA": 0.2,
+   "CUTMIX_ALPHA": 0.25,
+   "JITTER": 0.05,
+   "WEIGHT_DECAY": 0.1
+  },
+  "val_acc": 58.12,
+  "train_clean_acc": 65.83,
+  "gap": 7.71,
+  "metrics": "/kaggle/working/ScientificLLM/Runtime/lab/frontier/539fc780/a0.25_w0.1_s0",
+  "is_master_cell": false
+ },
+ "master_cell": {
+  "tag": "a1.0_w0.1_s0",
+  "aug": 1.0,
+  "wd": 0.1,
+  "set": {
+   "MIXUP_ALPHA": 0.8,
+   "CUTMIX_ALPHA": 1.0,
+   "JITTER": 0.2,
+   "WEIGHT_DECAY": 0.1
+  },
+  "val_acc": 56.98,
+  "train_clean_acc": 63.91,
+  "gap": 6.93,
+  "metrics": "/kaggle/working/ScientificLLM/Runtime/lab/controls/539fc780b93b_f20_e5_s0",
+  "is_master_cell": true
+ },
+ "master_ref": {
+  "val_acc": 56.98,
+  "train_clean_acc": 63.91
+ },
+ "hints": {
+  "H-knobs-exhausted": "plausible: the front's peak (a0.25_w0.1_s0: train_clean 65.83, val 58.12) sits at or beside the master cell and moving knobs only trades one coordinate for the other \u2014 the constraint is structural"
+ },
+ "note": "cells are 5-epoch paired probes from the branch point; (train_clean_acc, val_acc) are last-3-epoch means. Hints are decision rules \u2014 register a belief per hint. The peak cell is promoted only via probe->confirm->promote."
+}

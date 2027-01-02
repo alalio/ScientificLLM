@@ -1,0 +1,158 @@
+[
+ {
+  "id": "B1",
+  "claim": "Clean-target (mixup-off) decay phase improves val vs mixup control",
+  "status": "ESTABLISHED",
+  "prior": {
+   "p_pass_if_true": 0.8,
+   "p_pass_if_false": 0.25
+  },
+  "metric": "delta_val_ewma",
+  "op": ">",
+  "threshold": 0.6,
+  "note": "If soft mixed targets blunt within-superclass margins (top-10 95.7 vs top-1 66.9), 5 clean decay-phase epochs should give >0.6pt EWMA gain with prob ~0.8; if mixup is regularising, clean phase overfits and P(delta>0.6) ~0.25 (paired rms 0.6 noise alone ~0.16 plus possible small real gain)",
+  "created": 1798841831,
+  "results": [
+   {
+    "seed": 0,
+    "value": 2.258,
+    "pass": true,
+    "source": "probe",
+    "ts": 1798842422,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/tmp/b1_s0.json"
+   },
+   {
+    "seed": 1,
+    "value": 4.035,
+    "pass": true,
+    "source": "probe",
+    "ts": 1798842422,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/tmp/b1_s1.json"
+   },
+   {
+    "seed": 0,
+    "value": 2.34,
+    "pass": true,
+    "source": "full",
+    "ts": 1798844016,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/tmp/b1_full_s0.json"
+   },
+   {
+    "seed": 1,
+    "value": 2.578,
+    "pass": true,
+    "source": "full",
+    "ts": 1798844016,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/tmp/b1_full_s1.json"
+   }
+  ],
+  "posterior": 0.9906
+ },
+ {
+  "id": "B2",
+  "claim": "Short clean tail (2 clean epochs) retains val gain with gap widening < half of full-clean",
+  "status": "inconclusive",
+  "prior": {
+   "p_pass_if_true": 0.7,
+   "p_pass_if_false": 0.3
+  },
+  "metric": "delta_val_ewma",
+  "op": ">",
+  "threshold": 0.6,
+  "note": "If margin sharpening is late/LR-driven, 2 clean epochs should still give >0.6pt EWMA gain (P~0.7); if gain scales with clean-epoch count, 2 epochs give ~40% of +3.1 ~1.2pt (P~0.5, so set 0.3 conservatively for the joint val+gap claim)",
+  "created": 1798844300,
+  "results": [
+   {
+    "seed": 0,
+    "value": 0.422,
+    "pass": false,
+    "source": "probe",
+    "ts": 1798844804,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/tmp/b2_s0.json"
+   },
+   {
+    "seed": 1,
+    "value": 1.958,
+    "pass": true,
+    "source": "probe",
+    "ts": 1798844804,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/tmp/b2_s1.json"
+   }
+  ],
+  "posterior": 0.7
+ },
+ {
+  "id": "B3",
+  "claim": "Mixup-alpha decay (20->40, floor 0.25x) improves val vs control",
+  "status": "inconclusive",
+  "prior": {
+   "p_pass_if_true": 0.65,
+   "p_pass_if_false": 0.3
+  },
+  "metric": "delta_val_ewma",
+  "op": ">",
+  "threshold": 0.6,
+  "note": "Partial softening should retain part of the established clean-phase gain (P~0.65 for >0.6pt in the first 5 decay epochs, where alpha only falls 1.0->0.69x); if the gain needs near-zero mixing, 5 epochs of mild decay give ~0 (P~0.3)",
+  "created": 1798845065,
+  "results": [
+   {
+    "seed": 0,
+    "value": 0.003,
+    "pass": false,
+    "source": "probe",
+    "ts": 1798845487,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/tmp/b3_s0.json"
+   },
+   {
+    "seed": 1,
+    "value": 0.665,
+    "pass": true,
+    "source": "probe",
+    "ts": 1798845487,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/tmp/b3_s1.json"
+   },
+   {
+    "seed": 0,
+    "value": 0.997,
+    "pass": true,
+    "source": "full",
+    "ts": 1798847029,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/tmp/b3_full_s0.json"
+   },
+   {
+    "seed": 1,
+    "value": 1.427,
+    "pass": true,
+    "source": "full",
+    "ts": 1798847029,
+    "code_version": "harness ? / master 539fc780b93b",
+    "result_file": "/tmp/b3_full_s1.json"
+   }
+  ],
+  "posterior": 0.9137
+ },
+ {
+  "id": "B4",
+  "claim": "Wider/deeper late stages improve final val vs master",
+  "status": "open",
+  "prior": {
+   "p_pass_if_true": 0.65,
+   "p_pass_if_false": 0.3
+  },
+  "metric": "delta_val_ewma",
+  "op": ">",
+  "threshold": 0.6,
+  "note": "If late-stage capacity binds (128ch x 1 layer at 8x8), +2.3M params in the discriminative stages should give >0.6pt EWMA gain (P~0.65); if the recipe/optimisation binds instead, extra capacity only adds variance and P~0.3",
+  "created": 1798847944,
+  "results": []
+ }
+]

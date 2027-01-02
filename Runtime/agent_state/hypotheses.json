@@ -1,0 +1,47 @@
+[
+ {
+  "id": "H1",
+  "claim": "Removing Mixup/CutMix (clean label-smoothed targets only) in the decay phase sharpens rank-1 fine-grained decisions: branch+5ep val rises vs the mixup control, because soft mixed targets blunt margins between within-superclass classes",
+  "status": "open",
+  "ledger": [],
+  "findings": [
+   "F1",
+   "F3",
+   "F10"
+  ],
+  "created": 1798841831
+ },
+ {
+  "id": "H2",
+  "claim": "A short clean tail (clean targets only in the last 2 epochs of a 5-epoch decay window) captures a disproportionate share of the full-clean val gain with much less gap widening, because margin sharpening happens late when LR is low",
+  "status": "open",
+  "ledger": [],
+  "findings": [
+   "F12",
+   "F13"
+  ],
+  "created": 1798844300
+ },
+ {
+  "id": "H3",
+  "claim": "Decaying mixup/cutmix alphas linearly from epoch 20 to 0.25x by epoch 40 gives partial margin sharpening: branch+5ep val rises vs control with less gap widening than the full clean phase",
+  "status": "open",
+  "ledger": [],
+  "findings": [
+   "F12",
+   "F14"
+  ],
+  "created": 1798845065
+ },
+ {
+  "id": "H4",
+  "claim": "Late-stage capacity binds: widening stages 3-4 to 192/256 channels and deepening to [2,3,3,2] improves final val vs the 128-channel master, because features (Fisher 0.61, NCM ~= head) under-separate within-superclass classes",
+  "status": "open",
+  "ledger": [],
+  "findings": [
+   "F2",
+   "F3"
+  ],
+  "created": 1798847944
+ }
+]

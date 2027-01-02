@@ -1,0 +1,86 @@
+{
+ "model_biases": [
+  {
+   "id": "MB1",
+   "text": "Trained linear head (66.86) barely beats nearest-centroid on the same features (65.12, Fisher ratio 0.61): the head is not the binding constraint; feature geometry is",
+   "finding_ids": [
+    "F2"
+   ],
+   "created": 1798838543
+  },
+  {
+   "id": "MB2",
+   "text": "At ep40 the model is still fitting (train_clean_acc 78.2 and rising, CKA ep20->final 0.68) yet val is flat with an 11.3pt gap: late training moves the representation without improving generalisation",
+   "finding_ids": [
+    "F5"
+   ],
+   "created": 1798838543
+  }
+ ],
+ "problem_structure": [
+  {
+   "id": "PS1",
+   "text": "CIFAR-100 errors are fine-grained: 42.7% of mapped errors fall within the same superclass, so the discriminative signal needed is within-superclass detail, not coarse category",
+   "finding_ids": [
+    "F3"
+   ],
+   "created": 1798838543
+  },
+  {
+   "id": "PS2",
+   "text": "Only 300 train images/class at 32x32; the true class is in the top-10 of the final model for 95.7% of val but rank-1 only 66.9%, so ranking information exists but fine-grained separation at rank 1 fails",
+   "finding_ids": [
+    "F1"
+   ],
+   "created": 1798838543
+  }
+ ],
+ "mechanisms": [
+  {
+   "id": "M1",
+   "claim": "Soft Mixup/CutMix targets blunt within-superclass margins in the decay phase: switching to clean label-smoothed targets from ep20 raises val (+3.1 mean over 2 seeds) and fitting together, at the cost of a wider train-val gap",
+   "belief_id": "B1",
+   "finding_ids": [
+    "F12"
+   ],
+   "explains_error_frac": 0.4,
+   "created": 1798842462
+  }
+ ],
+ "ruled_out": [],
+ "open_questions": [
+  {
+   "id": "Q1",
+   "question": "Is 90% reachable with more budget (power-law asymptote) or is the recipe/capacity ceiling below it?",
+   "metric": "val_acc",
+   "info_value": 0.9,
+   "created": 1798838543
+  },
+  {
+   "id": "Q2",
+   "question": "Does the 28.1% never-learned val tail reflect label noise/ambiguity (hard ceiling) or under-training of hard examples?",
+   "metric": "val_ceiling",
+   "info_value": 0.8,
+   "created": 1798838543
+  },
+  {
+   "id": "Q3",
+   "question": "Is the 11.3pt gap variance (regularisation) or bias (features cannot separate within-superclass classes)?",
+   "metric": "train_val_gap",
+   "info_value": 0.8,
+   "created": 1798838544
+  }
+ ],
+ "loss_history": [
+  {
+   "unexplained": 0.6,
+   "n_established": 1,
+   "n_mechanisms": 1,
+   "n_open": 3,
+   "churn": 5,
+   "_items": 5,
+   "round": 1
+  }
+ ],
+ "updated": 1798848474
+}

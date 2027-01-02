@@ -1,0 +1,79 @@
+--- master/config.py
++++ exp_1/config.py
+@@ -25,6 +25,7 @@
+ MIXUP_PROB = 1.0
+ MIXUP_SWITCH_PROB = 0.5
+ LABEL_SMOOTHING = 0.1
++MIXUP_CLEAN_AFTER_EPOCHS = 20  # epochs of Mixup/CutMix, then clean (one-hot, smoothed) targets only
+ 
+ # Model
+ STEM_CHANNELS = 64
+--- master/engine.py
++++ exp_1/engine.py
+@@ -3,6 +3,9 @@
+ On a branch (probe), train.py rebuilds the optimizer and schedule from config and keeps only
+ the AdamW moments, so changes to LR, WD, betas or schedule shape take effect at the branch point.
+ """
++import os
++import re
++
+ import torch
+ import torch.nn.functional as F
+ from timm.data.mixup import Mixup
+@@ -38,15 +41,48 @@
+     return optimizer, scheduler
+ 
+ 
++class MixupCurriculum:
++    """Mixup/CutMix for the first MIXUP_CLEAN_AFTER_EPOCHS epochs, then clean
++    (one-hot, label-smoothed) targets only. Soft mixed targets blunt the margin
++    between within-superclass classes; the clean phase sharpens rank-1 decisions.
++    Counts calls per process: every rank iterates steps_per_epoch times per
++    epoch, so all ranks switch at the same epoch boundary. A branch probe
++    starts the counter at 0, so --set MIXUP_CLEAN_AFTER_EPOCHS=0 makes the
++    whole probe clean (the branch-phase contrast vs the mixup control)."""
++
++    def __init__(self, mixup, clean_after_epochs):
++        self._mixup = mixup
++        steps_per_epoch = -(-config.TRAIN_IMAGES_PER_CLASS * config.NUM_CLASSES
++                           // config.BATCH_SIZE)  # ceil
++        self._clean_after = int(clean_after_epochs) * steps_per_epoch
++        # Branch probes resume from ckpt_ep<N>.pt (HARNESS_RESUME); seed the
++        # counter at the branch epoch so clean_after is an absolute epoch.
++        self._calls = 0
++        m = re.search(r"ckpt_ep(\d+)\.pt$", os.environ.get("HARNESS_RESUME") or "")
++        if m:
++            self._calls = int(m.group(1)) * steps_per_epoch
++
++    def __call__(self, x, y):
++        self._calls += 1
++        if self._calls <= self._clean_after:
++            return self._mixup(x, y)
++        t = F.one_hot(y, num_classes=config.NUM_CLASSES).float()
++        t = t * (1 - config.LABEL_SMOOTHING) + config.LABEL_SMOOTHING / config.NUM_CLASSES
++        return x, t
++
++
+ def build_mixup():
+-    return Mixup(
+-        mixup_alpha=config.MIXUP_ALPHA,
+-        cutmix_alpha=config.CUTMIX_ALPHA,
+-        prob=config.MIXUP_PROB,
+-        switch_prob=config.MIXUP_SWITCH_PROB,
+-        mode="batch",
+-        label_smoothing=config.LABEL_SMOOTHING,
+-        num_classes=config.NUM_CLASSES,
++    return MixupCurriculum(
++        Mixup(
++            mixup_alpha=config.MIXUP_ALPHA,
++            cutmix_alpha=config.CUTMIX_ALPHA,
++            prob=config.MIXUP_PROB,
++            switch_prob=config.MIXUP_SWITCH_PROB,
++            mode="batch",
++            label_smoothing=config.LABEL_SMOOTHING,
++            num_classes=config.NUM_CLASSES,
++        ),
++        getattr(config, "MIXUP_CLEAN_AFTER_EPOCHS", 20),
+     )
+ 
+ 

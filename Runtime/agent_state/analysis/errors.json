@@ -1,0 +1,84 @@
+{
+ "run": "/kaggle/working/ScientificLLM/Runtime/lab/master/run",
+ "code_dir": "/kaggle/working/ScientificLLM/Runtime/lab/master",
+ "images": 5000,
+ "checkpoints": [
+  "ckpt_ep20.pt",
+  "ckpt_ep30.pt",
+  "state.pt"
+ ],
+ "per_checkpoint": {
+  "ckpt_ep20.pt": {
+   "topk": {
+    "1": 48.74,
+    "3": 70.18,
+    "5": 78.64,
+    "10": 87.44
+   },
+   "val_acc": 48.74
+  },
+  "ckpt_ep30.pt": {
+   "topk": {
+    "1": 63.66,
+    "3": 83.08,
+    "5": 89.2,
+    "10": 94.82
+   },
+   "val_acc": 63.66
+  },
+  "state.pt": {
+   "topk": {
+    "1": 66.86,
+    "3": 85.44,
+    "5": 90.78,
+    "10": 95.7
+   },
+   "val_acc": 66.86
+  }
+ },
+ "error_concentration": {
+  "top10_class_share_of_errors": 0.191,
+  "uniform_share": 0.1,
+  "normalised_entropy": 0.97,
+  "note": "entropy 1 = diffuse, low = concentrated; top10_share 0.10 = uniform"
+ },
+ "superclass": {
+  "coverage": "3250/5000 images mapped",
+  "within_superclass_error_frac": 0.427,
+  "top5_superclasses_share_of_mapped_errors": 0.482,
+  "per_superclass_errors": {
+   "aquatic_mammals": 127,
+   "fish": 80,
+   "flowers": 70,
+   "food_containers": 76,
+   "fruit_and_vegetables": 60,
+   "household_electrical_devices": 88,
+   "household_furniture": 73,
+   "insects": 68,
+   "large_carnivores": 81,
+   "large_natural_outdoor_scenes": 56,
+   "medium_man-made_outdoor_things": 72,
+   "people": 130,
+   "trees": 90
+  },
+  "note": "coverage < 100%: only the embedded (unambiguous) superclasses count"
+ },
+ "ncm": {
+  "val_acc": 65.12,
+  "head_acc": 66.86,
+  "delta_vs_head": -1.74,
+  "mean_fisher_ratio": 0.61
+ },
+ "cka_ep20_vs_final": 0.6797,
+ "noise_audit": {
+  "tail_frac": 0.05,
+  "tail_size": 250,
+  "tail_consistently_wrong_frac": 1.0,
+  "unlearnable_frac": 0.281,
+  "val_ceiling_estimate": 71.88,
+  "note": "ceiling = 100*(1 - frac wrong at EVERY checkpoint): those examples are never learned (mislabel/ambiguity), so no recipe on this data exceeds the ceiling"
+ },
+ "hints": {
+  "H-data-ceiling": "plausible: 28% of val is wrong at EVERY checkpoint (never learned) -> ceiling ~71.88, below 100%"
+ }
+}
